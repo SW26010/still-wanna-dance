@@ -2350,6 +2350,13 @@
       "reason": "离线 WebUI 的首页时间轴提供块状态图例、视图控制按钮和可点击外部关闭的块详情浮层。"
     },
     {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1321146,
+      "sha256": "e58c12c44afc61b1785dcf780e56f7de0326736694a3a33ace975c814a3e0d74",
+      "reason": "离线 WebUI 随块详情的选择状态卸载浮层，避免关闭后留下空白面板。"
+    },
+    {
       "path": "docs/images/webui-acceleration.png",
       "kind": "readme-screenshot",
       "bytes": 82820,

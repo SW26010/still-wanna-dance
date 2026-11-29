@@ -407,7 +407,8 @@ const TimelineViewport = memo(function TimelineViewport({ data, active, expanded
       hoverBlocks(blocks, x, y);
     }} />}
     <span className="timeline-selection-status" role="status" aria-atomic="true">{selectedBlock && selectedNeedBy && `${videoLabel(selectedBlock)}，块 ${blockNumber(selectedBlock)}，${blockStateNames[selectedBlock.state]}，${selectedNeedBy.label} ${selectedNeedBy.time ? absoluteTime(selectedNeedBy.time) : '无期限'}。`}</span>
-    <Popover open={!!selectedBlock && active} onOpenChange={(event, value) => {
+    {/* Keep the surface tied to the selected block so a close cannot leave an empty portal. */}
+    {selectedBlock && active && <Popover open onOpenChange={(event, value) => {
       if (value.open) return;
       // Both canvases handle taps themselves: hit-testing selects a block or dismisses on empty space.
       if ((event.type === 'click' || event.type === 'touchstart') && event.target instanceof HTMLCanvasElement && root.current?.contains(event.target)) return;
@@ -421,7 +422,7 @@ const TimelineViewport = memo(function TimelineViewport({ data, active, expanded
           <BlockProperties key={selectedID} id={selectedID} block={selectedBlock} active={active && !!selectedBlock} clock={data} paintTime={reducedMotion ? paintTime : undefined} />
         </>}
       </PopoverSurface>
-    </Popover>
+    </Popover>}
   </div>;
 });
 

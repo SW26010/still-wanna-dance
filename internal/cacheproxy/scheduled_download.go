@@ -115,6 +115,12 @@ func (w *downloadSession) plan(now time.Time) (map[int64]blockUse, <-chan struct
 		w.leaseUntil = now.Add(sourceLease)
 	}
 	blocks := blockCount(w.v.size, w.s.cfg.BlockSize)
+	local := w.f.ranges
+	needsExecution := func(block int64) bool {
+		// A completed write can precede Done. Keep an existing execution's
+		// demand until its result has been observed.
+		return block >= 0 && block < blocks && (w.jobs[block] != nil || local == nil || !local.has(block))
+	}
 	w.s.mu.Lock()
 	w.sourceAt = w.s.refreshDownloadDeadlinesLocked(w.f, w.v.key, now, w.f.ranges.firstMissing)
 	plan, active := w.s.collectUsePlanLocked(w.v.key, now)
@@ -124,6 +130,12 @@ func (w *downloadSession) plan(now time.Time) (map[int64]blockUse, <-chan struct
 	// leases to this confirmation's fixed horizon; shorter handoffs retain
 	// their original deadlines and continue to contribute nextExpiry.
 	for block, use := range plan {
+		// Check availability before consumption can release and reclaim a block
+		// from this snapshot of ordinary usage.
+		if !needsExecution(block) {
+			delete(plan, block)
+			continue
+		}
 		if use.need.LeaseUntil.After(w.leaseUntil) {
 			use.need.LeaseUntil = w.leaseUntil
 		}
@@ -138,21 +150,8 @@ func (w *downloadSession) plan(now time.Time) (map[int64]blockUse, <-chan struct
 		w.refreshAddresses(w.addressCtx, true)
 	}
 	for block := range w.reads.Requested() {
-		if _, ok := plan[block]; !ok {
+		if _, ok := plan[block]; !ok && needsExecution(block) {
 			plan[block] = blockUse{} // The scheduler owns the independent read request.
-		}
-	}
-	local := w.f.ranges
-	for b := range plan {
-		// A completed write can precede Done. Keep an existing execution's
-		// demand through that final cleanup; availability prevents new work,
-		// rather than canceling a successful task before its result is observed.
-		if b < 0 || b >= blocks {
-			delete(plan, b)
-			continue
-		}
-		if local != nil && local.has(b) && w.jobs[b] == nil {
-			delete(plan, b)
 		}
 	}
 	return plan, changed, active

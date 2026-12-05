@@ -153,7 +153,7 @@ export function useConsole(enabled: boolean, page: string) {
       restartWait.current?.controller.abort();
       setMessage('正在退出应用并处理游戏连接。');
     }else{
-      setMessage('正在重启应用，连接恢复后自动刷新。');
+      setMessage('正在重启 SWD，连接恢复后网页会自动刷新。');
       return waitForRestart();
     }
   }

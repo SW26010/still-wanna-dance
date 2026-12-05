@@ -3,7 +3,7 @@ import { Button, Card, Link, Spinner, Tooltip, Text, Subtitle2, Caption1, tokens
 import { GaugeChart } from '@fluentui/react-charts';
 import { ArrowSync20Regular, Play20Filled, Stop20Filled } from '@fluentui/react-icons';
 import { APIError, request } from './api';
-import { Feedback, Notification, Panel, StatusBadge, pageHref, sectionHref } from './ui';
+import { Feedback, Hint, Notification, Panel, StatusBadge, pageHref, sectionHref } from './ui';
 import {useApp,useResource} from './hooks';
 import {date,dated} from './types';
 import {subscribeDiagnostics,type DiagnosticKind,type DiagnosticState} from './diagnostic-stream';
@@ -99,12 +99,12 @@ function Speed({state:s,discard,action,otherActivity}: {state?:Calibration;disca
   const speed=live ? s.liveSpeedBPS ?? (singleStage?single:full) : full;
   const ratio=valid(speed) && (result.referenceBitrateBPS || 0)>0 ? speed*8/result.referenceBitrateBPS! : undefined;
   const usable=valid(ratio) && (result!==s || ['running','completed'].includes(s?.phase || ''));
-  const advice=usable?(ratio>2?'可用':ratio>1?'不稳定':'不可用'):'', maximum=Math.max(3,Math.ceil(ratio || 0));
+  const advice=usable?(ratio>2?'余量充足':ratio>1?'余量较小':'带宽不足'):'', maximum=Math.max(3,Math.ceil(ratio || 0));
   const recommendation=!live&&usable&&valid(single)&&valid(full)?ratio<=1?
     <>当前下载速度不足，建议尝试<Link href={sectionHref('network-proxy')}>切换上游</Link>。</>:
     ratio<=2?'当前下载速度余量较小，部分视频可能播放卡顿。':
     single*8/1e6<0.5?'当前预加载后通常可流畅播放，但未提前加载的视频可能出现卡顿。':
-    '当前下载速度较充足，可正常提供播放。':undefined;
+    '本次测速的下载带宽充足。':undefined;
   const stages:Record<string,string>={single_warmup:'单连接预热…',single:'单连接测速…',ramping:'逐渐增加连接…',full_warmup:'多连接预热…',full:'多连接测速…',complete:'正在结束…'};
   const label = canceled ? s?.running?'正在停止…':s?.phase==='failed'?previous?'未完成，保留上次结果':'测速未完成':previous?'已恢复上次结果':'已放弃检测' : s?.phase==='preparing'?'准备在线测速样本…'+(s.preparationProgress?` ${s.preparationProgress}%`:''): s?.running?stages[s.measurementStage || ''] || '测速中…':complete?'测速完成':s?.phase==='completed'?previous?'未完成，保留上次结果':'测速未完成':previous?'上次有效结果':'尚未测速';
   const restored=canceled||(s?.phase==='completed'&&!complete), finished=s?.finished, savedFinished=previous?.finished;
@@ -113,13 +113,14 @@ function Speed({state:s,discard,action,otherActivity}: {state?:Calibration;disca
     {otherActivity&&<Caption1 as="p" className="secondary">当前有其他网络请求，测速结果可能受影响。</Caption1>}
     {s?.phase==='failed' && s.reason==='preparation_insufficient' && <Feedback error>可用测速样本不足，请检查曲库与连通性后重试。</Feedback>}
     <div className="metrics"><div>单连接速度 <output><Text block size={600} font="numeric">{valid(single)?`${metric(single,8/1e6)} Mbps`:'—'}</Text></output></div><div>多连接速度<output><Text block size={600} font="numeric">{valid(full)?`${metric(full,8/1e6)} Mbps`:'—'}</Text></output></div></div>
-    {usable ? <div role="group" aria-label={`${live?'当前':'多连接'} ${metric(ratio)} 倍，${advice}${live?'（测量中）':''}`}>
+    {usable ? <div className="speed-gauge" role="group" aria-label={`${live?'当前':'多连接'} ${metric(ratio)} 倍，${advice}${live?'（测量中）':''}`}>
       <GaugeChart chartValue={ratio} maxValue={maximum} chartValueFormat={()=>metric(ratio)+'×'} sublabel={advice}
         segments={[
-          {legend:'不可用',size:1,color:tokens.colorPaletteRedBackground3,accessibilityData:{ariaLabel:'≤1 倍不可用'}},
-          {legend:'不稳定',size:1,color:tokens.colorPaletteYellowBackground3,accessibilityData:{ariaLabel:'1 至 2 倍不稳定'}},
-          {legend:'可用',size:maximum-2,color:tokens.colorPaletteGreenBackground3,accessibilityData:{ariaLabel:'>2 倍可用'}},
+          {legend:'带宽不足',size:1,color:tokens.colorPaletteRedBackground3,accessibilityData:{ariaLabel:'≤1 倍带宽不足'}},
+          {legend:'余量较小',size:1,color:tokens.colorPaletteYellowBackground3,accessibilityData:{ariaLabel:'大于 1 倍至 2 倍余量较小'}},
+          {legend:'余量充足',size:maximum-2,color:tokens.colorPaletteGreenBackground3,accessibilityData:{ariaLabel:'>2 倍余量充足'}},
         ]} />
+      <span className="speed-gauge-hint"><Hint label="测速倍率说明">倍率表示下载速度相当于参考视频码率的几倍。</Hint></span>
     </div> : null}
     {recommendation&&<p role="status">{recommendation}</p>}
     {dated(finished)&&<p className="secondary">最后测试：{date(finished)}</p>}

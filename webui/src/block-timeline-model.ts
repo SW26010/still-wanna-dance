@@ -135,8 +135,8 @@ export function needByAt(value: RollingTime & { needBy: number; fixedNeedBy?: nu
   return rolling ? Math.min(value.fixedNeedBy || Infinity, rolling) : value.needBy;
 }
 export function blockNeedByDisplay(block: BlockView, now: number) {
-  if (block.timeBasis === 'last-need-by') return { label: '原 need-by', time: block.at };
-  return { label: 'need-by', time: needByAt(block, now) };
+  if (block.timeBasis === 'last-need-by') return { label: '上次预计使用时间', time: block.at };
+  return { label: '预计使用时间', time: needByAt(block, now) };
 }
 export function demandLabel(demand: BlockDemand) {
   if (demand.kind === 'formal') return '正式播放';

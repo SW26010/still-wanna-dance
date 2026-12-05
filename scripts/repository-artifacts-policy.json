@@ -7,6 +7,13 @@
     {
       "path": "internal/console/assets/webui/app.js",
       "kind": "large-text",
+      "bytes": 1322073,
+      "sha256": "491882d8ceb537222618e033a1a0efa5ed91f0ee4f7b831e3c774901d9fc1649",
+      "reason": "离线 WebUI 更新退出、导入和请求状态等提示，并通过信息图标解释测速倍率。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
       "bytes": 1321590,
       "sha256": "baa52aae8d74be5706264bd9c7a2a9f36844578c8d049179d531ee136c5b5ce2",
       "reason": "离线 WebUI 的首页游戏提示支持悬停、点击及键盘查看房间 CDN 和 Unity 播放器设置说明。"

@@ -454,11 +454,11 @@ function BlockProperties({ id, block, active, clock, paintTime }: { id: string; 
       <dt>本地保护</dt><dd>{b.protected ? b.protectionUntil && !b.inUse ? `保护至 ${absoluteTime(b.protectionUntil)}` : '保护中' : b.protectionStart ? `开始于 ${absoluteTime(b.protectionStart)}` : '未保护'}</dd>
       <dt>字节范围</dt><dd>{b.byteOffset.toLocaleString()} – {b.bytes ? (b.byteOffset + b.bytes - 1).toLocaleString() : '末端待定'}</dd>
     </dl>
-    {b.timeBasis === 'ended' && <Caption1 as="p">需求于 {absoluteTime(b.at)} 结束，时间轴按此定位。此前的 need-by 未记录。</Caption1>}
-    {b.timeBasis === 'last-need-by' && <Caption1 as="p">{b.inUse ? '短期交接期间沿用原 need-by 的位置。' : '沿用最后一次 need-by 的位置；当前已无需求。'}</Caption1>}
+    {b.timeBasis === 'ended' && <Caption1 as="p">需求于 {absoluteTime(b.at)} 结束，时间轴按此定位。此前的预计使用时间未记录。</Caption1>}
+    {b.timeBasis === 'last-need-by' && <Caption1 as="p">{b.inUse ? '短期交接期间按上次预计使用时间定位。' : '按上次预计使用时间定位；当前已无需求。'}</Caption1>}
     {b.opportunistic && b.inUse && <Caption1 as="p">同时允许机会下载。</Caption1>}
     <Text weight="semibold" className="timeline-source-heading">需求来源 · {b.sources}</Text>
-    {error ? <Feedback error>来源连接中断，正在重连。</Feedback> : detail === undefined ? <Spinner size="tiny" label="读取来源" /> : detail === null ? <p>需求已结束。</p> : detail.sources.length ? <ul className="timeline-sources">{detail.sources.map(source => <li key={source.id}><strong>{sourceName(source)}</strong>{(source.title || source.songID) && <span>{source.title || `歌曲 ${source.songID}`}</span>}<span>need-by：{source.needBy ? absoluteTime(needByAt(source, now)) : '无期限'}{source.windowClosed ? ' · 尚未入窗' : ''}</span>{source.expiresAt > 0 && <span>交接截止：{absoluteTime(source.expiresAt)}</span>}</li>)}</ul> : <p className="hint">已无使用需求，本地数据仍在延续保护期。</p>}
+    {error ? <Feedback error>来源连接中断，正在重连。</Feedback> : detail === undefined ? <Spinner size="tiny" label="读取来源" /> : detail === null ? <p>需求已结束。</p> : detail.sources.length ? <ul className="timeline-sources">{detail.sources.map(source => <li key={source.id}><strong>{sourceName(source)}</strong>{(source.title || source.songID) && <span>{source.title || `歌曲 ${source.songID}`}</span>}<span>预计使用时间：{source.needBy ? absoluteTime(needByAt(source, now)) : '无期限'}{source.windowClosed ? ' · 尚未到提前准备时间' : ''}</span>{source.expiresAt > 0 && <span>交接截止：{absoluteTime(source.expiresAt)}</span>}</li>)}</ul> : <p className="hint">已无使用需求，本地数据仍在延续保护期。</p>}
     <Caption1 as="p" className="timeline-resource">资源 <span className="resource-id">{b.resource}</span></Caption1>
   </div>;
 }

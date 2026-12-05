@@ -110,7 +110,7 @@ for(const [width,scheme] of [[1280,'light'],[390,'dark'],[320,'light']] as const
   await row.getByRole('button',{name:'请求 1 的明细',exact:true}).hover();
   await expect(page.getByRole('group',{name:'请求 1 的明细',exact:true})).toContainText('a'.repeat(32));
   await page.keyboard.press('Escape');await page.mouse.move(0,0);
-  await page.getByRole('button',{name:'全部保留期',exact:true}).click();await expect(summary).toContainText('缓存 50%');
+  await page.getByRole('button',{name:'查询全部记录',exact:true}).click();await expect(summary).toContainText('缓存 50%');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.evaluate(()=>scrollTo(0,0));
   await page.screenshot({path:info.outputPath('response-sources.png'),fullPage:true,animations:'disabled'});
@@ -291,7 +291,7 @@ test('history pages beyond 500 without growing the DOM; statistics follow page r
   await page.getByLabel('开始',{exact:true}).fill('2026-10-21T01:00');await page.getByLabel('结束',{exact:true}).fill('2026-10-22T01:00');
   await page.getByRole('button',{name:'查询历史',exact:true}).click();await expect(page.getByText('第1页',{exact:true})).toBeVisible();
   expect(queries.at(-1)?.get('cursor')).toBe('');expect(Number(queries.at(-1)?.get('to'))-Number(queries.at(-1)?.get('from'))).toBe(86400000);await expect.poll(()=>latencyReads).toBeGreaterThan(1);
-  await page.getByRole('button',{name:'全部保留期',exact:true}).click();await expect.poll(()=>queries.at(-1)?.has('from')).toBe(false);
+  await page.getByRole('button',{name:'查询全部记录',exact:true}).click();await expect.poll(()=>queries.at(-1)?.has('from')).toBe(false);
 });
 
 for(const [width,scheme] of [[1280,'light'],[390,'dark'],[320,'light']] as const)test(`timeline fits ${width}px ${scheme} and preserves unknown facts`,async({page},info)=>{
@@ -358,7 +358,7 @@ for(const width of [320,1280])test(`date errors stay with their field without ov
     expect(Math.abs(labelBox!.y+labelBox!.height/2-inputBox!.y-inputBox!.height/2)).toBeLessThanOrEqual(1);
   }
   if(width===1280){
-    const controls=await Promise.all([from,to,query,page.getByRole('button',{name:'全部保留期',exact:true})].map(control=>control.boundingBox()));
+    const controls=await Promise.all([from,to,query,page.getByRole('button',{name:'查询全部记录',exact:true})].map(control=>control.boundingBox()));
     for(const box of controls)expect(Math.abs(box!.y-controls[0]!.y)).toBeLessThanOrEqual(1);
   }
   await from.fill('2026-10-23T01:00');await to.fill('2026-10-22T01:00');

@@ -2,7 +2,7 @@ import {expect,type Page} from '@playwright/test';
 
 export async function navigate(page:Page,name:string) {
   if(name==='帮助'||name==='使用条款'){
-    await navigate(page,'关于');await page.getByRole('tab',{name:name==='帮助'?'使用帮助':'用户协议',exact:true}).click();return;
+    await navigate(page,'关于');await page.getByRole('tab',{name:name==='帮助'?'使用帮助':'使用条款',exact:true}).click();return;
   }
   const toggle=page.getByRole('button',{name:'展开页面导航',exact:true});
   if(page.viewportSize()!.width<=640)await toggle.click();

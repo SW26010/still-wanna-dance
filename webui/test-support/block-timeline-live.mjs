@@ -49,7 +49,7 @@ try {
   await canvas.focus(); await canvas.press('Home');
   await expect(detail).toContainText('播放请求 #');
   await expect(detail).toContainText('读取急需');
-  await expect(detail).toContainText('need-by');
+  await expect(detail).toContainText('预计使用时间');
   await expect(detail).toContainText('块 1/4');
   await expect.poll(async () => (await page.request.get(url + '/__timeline/streams')).json()).toBe(4);
   await second.close();
@@ -75,7 +75,7 @@ try {
   await expect(panel).toContainText('块任务 0 / 4096');
   await expect(panel.locator('.demand-row')).toHaveCount(0);
   await expect(detail).toContainText('已无使用需求，本地数据仍在延续保护期');
-  await expect(detail).toContainText('沿用最后一次 need-by');
+  await expect(detail).toContainText('按上次预计使用时间定位');
   await expect(detail).toContainText('块 1/4');
   await page.screenshot({ path: path.join(evidence, 'real-protection.png'), fullPage: true });
   await page.getByRole('button', { name: '关闭块详情' }).click();

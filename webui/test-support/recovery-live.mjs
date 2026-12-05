@@ -22,7 +22,7 @@ try {
   await page.screenshot({path:join(output,'recovery-narrow.png'),fullPage:true,animations:'disabled'});
   await page.setViewportSize({width:1280,height:900});
   await page.goto(baseURL+'/#/about');
-  await page.getByRole('tab',{name:'用户协议'}).click();
+  await page.getByRole('tab',{name:'使用条款'}).click();
   await expect(page.getByText('本机已确认当前条款。')).toHaveCount(0);
   expect(errors).toEqual([]);
   expect(statusReads).toEqual([]);

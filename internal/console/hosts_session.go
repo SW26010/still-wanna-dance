@@ -190,10 +190,10 @@ func (c *hostsClient) request(request hostsRequest) error {
 	}
 	_ = c.conn.SetDeadline(time.Now().Add(hostsReplyTimeout))
 	if err := json.NewEncoder(c.conn).Encode(request); err != nil {
-		return fail(fmt.Errorf("hosts 助手连接已中断，请重新打开应用后修复游戏连接：%w", err))
+		return fail(fmt.Errorf("hosts 助手连接已中断，请重新启动 SWD 后修复游戏连接：%w", err))
 	}
 	if !c.scan.Scan() {
-		return fail(fmt.Errorf("hosts 助手未确认操作结果，请重新打开应用后检查游戏连接：%w", errors.Join(io.ErrUnexpectedEOF, c.scan.Err())))
+		return fail(fmt.Errorf("hosts 助手未确认操作结果，请重新启动 SWD 后检查游戏连接：%w", errors.Join(io.ErrUnexpectedEOF, c.scan.Err())))
 	}
 	var reply hostsReply
 	if err := json.Unmarshal(c.scan.Bytes(), &reply); err != nil {

@@ -40,7 +40,7 @@ for(const restore of [true,false])test(`exit uses the active restore policy (${r
   await page.setViewportSize({width:restore?1280:320,height:900});await page.goto('/');
   const exit=page.getByRole('button',{name:'退出程序',exact:true}),tip=page.getByRole('tooltip');
   await exit.hover();await expect(tip).toContainText('所有服务和后台任务将停止。');
-  await expect(tip).toContainText(restore?'退出时自动恢复本程序的游戏接入':'退出后保留游戏接入');
+  await expect(tip).toContainText(restore?'退出时会恢复游戏直连':'退出时会保留已有的游戏接入设置');
   await expect(exit).toHaveAccessibleDescription(/所有服务和后台任务将停止/);
   const box=await tip.boundingBox();expect(box!.x).toBeGreaterThanOrEqual(0);expect(box!.x+box!.width).toBeLessThanOrEqual(restore?1280:320);
   await page.screenshot({path:info.outputPath('exit-tooltip.png'),animations:'disabled'});
@@ -48,6 +48,21 @@ for(const restore of [true,false])test(`exit uses the active restore policy (${r
   await exit.click();await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('listitem',{name:'正在退出应用并处理游戏连接。',exact:true})).toBeVisible();
   expect(api.calls.filter(c=>/^(activation\/|hosts\/|queue\/|start$|stop$|exit$)/.test(c.path)).map(c=>c.path)).toEqual(['exit']);
+});
+
+test('recent requests only shows an empty state after the first response',async({page})=>{
+  await mockAPI(page);
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/requests?limit=1',async route=>{
+    await pending;
+    await route.fulfill({json:{requests:[]}});
+  });
+  await page.goto('/');
+  try {
+    await expect(page.getByText('最近请求：正在读取…',{exact:true})).toBeVisible();
+  } finally {release();}
+  await expect(page.getByText('最近请求：暂无记录',{exact:true})).toBeVisible();
 });
 
 test('opening the network page does not restart acceleration or request detection',async({page})=>{
@@ -117,7 +132,7 @@ for(const width of [320,1440])test(`existing connection accelerates without perm
   expect(api.calls.filter(c=>c.path==='activation/enable')).toHaveLength(1);
 });
 
-for(const error of ['hosts 助手连接已中断，请重新打开应用后修复游戏连接','hosts 授权未完成（可能取消了 UAC）：无法连接助手'])test(`restore repair retains failure instructions: ${error}`,async({page})=>{
+for(const error of ['hosts 助手连接已中断，请重新启动 SWD 后修复游戏连接','hosts 授权未完成（可能取消了 UAC）：无法连接助手'])test(`restore repair retains failure instructions: ${error}`,async({page})=>{
   const api=await mockAPI(page);api.state.running=true;api.state.hosts={ready:true,managed:true,exitRestorePrepared:false,message:'已配置'};
   await page.route('**/api/hosts/prepare',route=>route.fulfill({status:400,json:{error}}));
   await page.goto('/');

@@ -178,7 +178,7 @@ function SettingsForm({section='application',children,editor}:{editor:SettingsEd
             <option value="off">关闭</option><option value="error">仅错误（Error）</option><option value="warn">警告及错误（Warn）</option><option value="info">信息（Info，默认）</option><option value="debug">详细调试（Debug）</option>
           </Select>
         </ValidationField>
-        {numberField('logBudgetBytes','程序日志大小上限',1,maxLogBudgetMiB,'启动和换片时按上限清理最旧的日志分片。','MiB')}
+        {numberField('logBudgetBytes','程序日志大小上限',1,maxLogBudgetMiB,'程序启动或开始写入新日志文件时，如果日志总大小超过上限，就会删除最旧的日志。','MiB')}
       </div>{s.fileLogError&&<Feedback error>程序日志暂不可用。{s.fileLogError}</Feedback>}</>}
       {section==='network'&&<>      <fieldset aria-label="网络连接"><NetworkFields editor={editor} />
       </fieldset>
@@ -186,14 +186,14 @@ function SettingsForm({section='application',children,editor}:{editor:SettingsEd
       {section==='downloads'&&<><fieldset disabled={disabled}><legend>下载</legend><div className="settings-columns">
       {numberField('downloadConcurrencySoftLimit','同时下载数量',1,64,'普通下载的并发上限；播放正在等待的数据可突破此限制。')}
       {numberField('downloadGrowIntervalMS','并发增长间隔',0,2000,'有下载积压时，每隔此时间最多增加一路并发；设为 0 时按需直接使用并发上限。','毫秒')}
-      </div><Text size={200} className="secondary">通常无需调整，修改前请了解其影响。</Text></fieldset>
+      </div></fieldset>
       <Divider /><fieldset disabled={disabled} aria-label="缓存"><legend className="inline">缓存<Text size={200} weight="regular" className="secondary" aria-live="polite">{cacheEstimate}</Text></legend>
       <StorageLocationFields section="cache" editor={editor} />
       <div className="settings-columns">
       {numberField('prepareAheadSeconds','提前准备时间',100,16000,'提前保护预计即将使用的视频数据，并安排下载缺失的部分。','秒')}
       {numberField('localProtectionGraceSeconds','延续保护时间',0,10000,'需求结束后继续保护缓存的时间；设为 0 时不延续保护。','秒')}
       </div>
-      <Text size={200} className="secondary">通常无需调整，修改前请了解其影响。</Text></fieldset></>}
+      </fieldset></>}
     </form></Panel></FieldErrors.Provider></FieldIssues.Provider>;
   return children(form,actions);
 }
@@ -204,9 +204,8 @@ export function ImportPanel({storageBudget}: {storageBudget:ReactNode}) {
   const [selecting, setSelecting] = useState(false);
   useEffect(() => setCleanup(false), [job.id,job.running]);
   return <Panel id="video-import" title="导入视频">{storageBudget}
-    <p>导入缺少的视频。请勿修改源视频。</p>
     <p className="wrap">本次导入到完整视频目录：{displayStoragePath(job.videoDir || s.activeSettings.videoDir,s)}</p>
-    <form className="form-grid" onSubmit={async e => { e.preventDefault(); if ((s.settings.videoDir !== s.activeSettings.videoDir || s.settings.databasePath !== s.activeSettings.databasePath) && !await app.confirm('新的数据位置尚未生效', <>本次将导入到当前完整视频目录：{displayStoragePath(s.activeSettings.videoDir,s)}。若要使用新目录，请取消并先重启应用。</>)) return; await app.action('import/start',{source:source.trim()}); }}>
+    <form className="form-grid" onSubmit={async e => { e.preventDefault(); if ((s.settings.videoDir !== s.activeSettings.videoDir || s.settings.databasePath !== s.activeSettings.databasePath) && !await app.confirm('新的数据位置尚未生效', <>本次将导入到当前完整视频目录：{displayStoragePath(s.activeSettings.videoDir,s)}。若要使用新目录，请取消并先重启 SWD。</>)) return; await app.action('import/start',{source:source.trim()}); }}>
       <DirectoryField purpose="import-directory" label="外部目录" value={job.source || source} disabled={app.unavailable || !!job.present || !!job.running} onChange={setSource} onPending={setSelecting}
         labelSuffix={<ImportSpaceHint source={job.source || source} videoDir={job.videoDir || s.activeSettings.videoDir} unavailable={app.unavailable}/>}/>
       <div className="actions">

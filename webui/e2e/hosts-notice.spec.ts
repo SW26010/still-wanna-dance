@@ -14,6 +14,7 @@ for(const width of [320,1280])test(`authorized helper offers a focused exit sett
   // A tray/automatic authorization reaches any page through the ordinary status snapshot.
   Object.assign(state.hosts,{managed:true,authorizationID:'authorization-first'});
   await expect(page.getByRole('listitem',{name:noticeTitle,exact:true})).toBeVisible({timeout:10000});
+  await expect(page.getByRole('listitem',{name:noticeTitle,exact:true})).toContainText(/下次启动加速可无需UAC。\n可在设置中关闭“停止加速或退出时恢复游戏直连”。/,{useInnerText:true});
   await expect(page.getByRole('link',{name:'打开退出设置',exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.getByRole('link',{name:'打开退出设置',exact:true}).click();

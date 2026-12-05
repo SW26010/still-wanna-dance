@@ -362,9 +362,9 @@ test('an expired download keeps its original time on the timeline until the hand
   await f.canvas.click({ position: { x: await f.xAt(missing.at), y: singleY } });
   const popup = page.getByRole('group', { name: '块需求详情' });
   const original = await page.evaluate(at => new Date(at).toLocaleString('zh-CN', { hour12: false }), f.at);
-  await expect(popup.locator('dt:text-is("原 need-by") + dd')).toHaveText(original);
-  await expect(popup).toContainText('短期交接期间沿用原 need-by 的位置');
-  await expect(f.panel.locator('.timeline-selection-status')).toContainText(`原 need-by ${original}`);
+  await expect(popup.locator('dt:text-is("上次预计使用时间") + dd')).toHaveText(original);
+  await expect(popup).toContainText('短期交接期间按上次预计使用时间定位');
+  await expect(f.panel.locator('.timeline-selection-status')).toContainText(`上次预计使用时间 ${original}`);
 
   await f.emit({ at: expiresAt, removed: [missing.id], removedDemands: [handoff.id], used: 0 });
   await expect(f.canvas).toBeHidden();
@@ -936,7 +936,7 @@ test('protection-only blocks are muted and translucent, and sparse demands keep 
   await f.canvas.click({ position: { x: await f.xAt(protectedBlock.at), y: singleY } });
   const endedAt = await page.evaluate(at => new Date(at).toLocaleString('zh-CN', { hour12: false }), protectedBlock.at);
   await expect(popup).toContainText(`需求于 ${endedAt} 结束`);
-  await expect(popup).toContainText('此前的 need-by 未记录');
+  await expect(popup).toContainText('此前的预计使用时间未记录');
   await f.canvas.press('Escape');
   await expect(strips.first()).toHaveAccessibleName(/需要 2 个块，视频共 20 块/);
   const width = await strips.first().evaluate(c => c.clientWidth), x = (index: number) => 20 + index * (width - 40) / 19;

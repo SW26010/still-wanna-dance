@@ -94,9 +94,9 @@ export const accelerationLabel = (s: Status) => s.running && s.hosts.ready ? '�
 // Describe the current runtime policy, never a saved but unapplied choice.
 export function exitConnectionMessage(s?: Status): string {
   if (!s) return '退出按当前设置处理游戏连接。';
-  if (!s.activeSettings.restoreHostsOnStopOrExit) return '退出后保留游戏接入。下次玩游戏前请启动 SWD。';
+  if (!s.activeSettings.restoreHostsOnStopOrExit) return '退出时会保留已有的游戏接入设置。下次播放前，请启动 SWD 并确认加速已开启。';
   if (s.hosts.managed && !s.hosts.exitRestorePrepared) return '尚未取得恢复权限，可在游戏连接状态中点击「修复」；直接退出会保留接入。';
-  return '退出时自动恢复本程序的游戏接入。';
+  return '退出时会恢复游戏直连。';
 }
 
 export interface RequestStatistics {from:number;to:number;oldestAt:number|null;limit:number;requests:number;sourceSamples:number;sources:ResponseSources;blocking:{samples:number;p50MS:number|null;p95MS:number|null};ready:{samples:number;p50MS:number|null;p95MS:number|null}}

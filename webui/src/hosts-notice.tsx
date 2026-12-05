@@ -45,6 +45,6 @@ export function HostsAuthorizationNotice({authorizationID,managed}:{authorizatio
   },[authorizationID,managed]);
   return noticeID&&authorizationID&&managed?<Notification key={noticeID}
     message="可在退出后保留游戏接入"
-    body="在设置中关闭“停止加速或退出时恢复游戏直连”并保存。下次玩游戏前仍需启动 SWD。"
+    body={<>下次启动加速可无需UAC。<br/>可在设置中关闭“停止加速或退出时恢复游戏直连”。</>}
     action={{href:'#restoreHostsOnStopOrExit',label:'打开退出设置'}}/>:null;
 }

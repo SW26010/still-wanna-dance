@@ -14,7 +14,7 @@ for(const width of [390,1280])test(`all navigation stays in one document and pre
   for(const name of ['加速','历史','曲库','网络','帮助','关于','使用条款','设置']){
     await navigate(page,name);
     await expect(page.getByText('正在读取程序状态…',{exact:true})).not.toBeVisible();
-    if(name==='帮助'||name==='使用条款')await expect(page.getByRole('tab',{name:name==='帮助'?'使用帮助':'用户协议',exact:true})).toBeFocused();
+    if(name==='帮助'||name==='使用条款')await expect(page.getByRole('tab',{name:name==='帮助'?'使用帮助':'使用条款',exact:true})).toBeFocused();
     else if(width>640)await expect(page.locator('#main')).toBeFocused();
     expect(await page.evaluate(()=>performance.timeOrigin)).toBe(originalDocument);
   }
@@ -35,7 +35,7 @@ test('document tabs and body links preserve navigation and drafts',async({page})
   const originalDocument=await page.evaluate(()=>performance.timeOrigin);
   await navigate(page,'关于');
   await expect(page.getByRole('heading',{level:1})).toHaveText('关于');
-  await page.getByRole('tab',{name:'用户协议',exact:true}).click();
+  await page.getByRole('tab',{name:'使用条款',exact:true}).click();
   await expect(page.getByRole('button',{name:/恢复.*直连|停止播放网关/})).toHaveCount(0);
   await navigate(page,'加速');
   await expect(page.getByRole('button',{name:'停止加速',exact:true})).toBeEnabled();

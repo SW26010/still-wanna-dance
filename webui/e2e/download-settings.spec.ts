@@ -10,9 +10,7 @@ test('download settings validate bounds, preserve zero without recommendation hi
   const save=page.getByRole('button',{name:'保存设置',exact:true});
   await expect(limit).toHaveValue('16');await expect(interval).toHaveValue('250');
   const notice='通常无需调整，修改前请了解其影响。';
-  await expect(page.getByText(notice,{exact:true})).toHaveCount(2);
-  for(const name of ['下载','缓存'])await expect(page.getByRole('group',{name,exact:true}).getByText(notice,{exact:true})).toBeVisible();
-  await expect(page.getByRole('group',{name:'队列预加载',exact:true}).getByText(notice,{exact:true})).toHaveCount(0);
+  await expect(page.getByText(notice,{exact:true})).toHaveCount(0);
   for(const width of [1440,320]){
   await page.setViewportSize({width,height:1000});
   for(const [label,name,description] of [

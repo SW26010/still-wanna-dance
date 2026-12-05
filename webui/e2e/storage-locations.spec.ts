@@ -590,7 +590,7 @@ test('cache failure explains how to restart after repairing the same directory',
   await page.goto('/#storage-settings');
   await expect(page.getByRole('button',{name:'重启并应用',exact:true})).toBeDisabled();
   await page.getByRole('button',{name:/后台程序：.*，查看详情/}).focus();await page.keyboard.press('Enter');
-  await expect(page.getByText(/修复后退出并重新打开应用/)).toBeVisible();
+  await expect(page.getByText(/修复后退出并重新启动 SWD/)).toBeVisible();
 });
 
 for (const theme of ['light','dark'] as const) test(`path fields are read-only pickers with default colors and reset at 320px in ${theme}`,async({page},info)=>{

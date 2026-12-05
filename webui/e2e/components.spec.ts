@@ -41,18 +41,37 @@ test('diagnostic gauge preserves thresholds and stays readable in narrow theme v
   const api = await mockAPI(page);
   await page.setViewportSize({width:320,height:800});
   await page.goto('/#/network');
-  for (const [ratio,label] of [[0,'不可用'],[1,'不可用'],[2,'不稳定'],[2.01,'可用'],[256,'可用'],[512,'可用']] as const) {
+  for (const [ratio,label] of [[0,'带宽不足'],[1,'带宽不足'],[2,'余量较小'],[2.01,'余量充足'],[256,'余量充足'],[512,'余量充足']] as const) {
     Object.assign(api.diagnostics.calibration, {revision:++api.diagnostics.calibration.revision,run:1,phase:'completed',singleSpeedBPS:500000,fullSpeedBPS:ratio*2000000/8,fullConcurrency:8});
     await api.emit('calibration');
     const gauge=page.getByRole('group', {name:`多连接 ${ratio.toFixed(2)} 倍，${label}`,exact:true});
     await expect(gauge).toBeVisible();
     await expect(gauge.locator('.fui-gc__root')).toBeVisible();
-    await expect(gauge.getByRole('option',{name:'≤1 倍不可用',exact:true})).toBeVisible();
-    await expect(gauge.getByRole('option',{name:'1 至 2 倍不稳定',exact:true})).toBeVisible();
-    await expect(gauge.getByRole('option',{name:'>2 倍可用',exact:true})).toBeVisible();
+    await expect(gauge.getByRole('option',{name:'≤1 倍带宽不足',exact:true})).toBeVisible();
+    await expect(gauge.getByRole('option',{name:'大于 1 倍至 2 倍余量较小',exact:true})).toBeVisible();
+    await expect(gauge.getByRole('option',{name:'>2 倍余量充足',exact:true})).toBeVisible();
     await expect(page.getByText(`${(ratio*2).toFixed(2)} Mbps`, {exact:true}).last()).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
+  const hint=page.getByRole('button',{name:'测速倍率说明'});
+  const gauge=page.getByRole('group',{name:/多连接 .* 倍，余量充足/});
+  for(const width of [1280,320]){
+    await page.setViewportSize({width,height:800});
+    const bounds=await gauge.boundingBox(),icon=await hint.boundingBox();
+    expect(Math.abs(icon!.y-bounds!.y)).toBeLessThan(2);
+    expect(Math.abs(icon!.x-bounds!.x)).toBeLessThan(2);
+    const layout=()=>gauge.evaluate(el=>Array.from(el.closest('.fui-Card')!.querySelectorAll('.fui-CardHeader,.metrics,.fui-gc__root,p')).map(node=>node.getBoundingClientRect().toJSON()));
+    const withHint=await layout();
+    const overlay=gauge.locator('.speed-gauge-hint');
+    await overlay.evaluate(el=>el.hidden=true);
+    expect(await layout()).toEqual(withHint);
+    await overlay.evaluate(el=>el.hidden=false);
+    await page.getByRole('heading',{name:'下载速度测试',exact:true}).locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," fui-Card ")][1]').screenshot({path:info.outputPath('speed-test-'+width+'.png'),animations:'disabled'});
+  }
+  await hint.focus();
+  await expect(page.getByRole('tooltip')).toContainText('参考视频码率');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
   for (const theme of ['light','dark','forced'] as const) {
     await page.emulateMedia({colorScheme:theme==='dark'?'dark':'light',forcedColors:theme==='forced'?'active':'none',reducedMotion:'reduce'});
     await expect(page.getByRole('button', {name:'开始下载速度测试'})).toBeEnabled();
@@ -69,17 +88,17 @@ test('standard gauge distinguishes live samples, missing samples and restored re
   Object.assign(api.diagnostics.calibration,{revision:2,run:1,running:true,phase:'running',measurementStage:'single',liveSpeedBPS:375000,
     lastValid:{finished:'2026-10-30T12:00:00Z',singleSpeedBPS:500000,fullSpeedBPS:2000000,fullConcurrency:8,referenceBitrateBPS:2000000}});
   await api.emit('calibration');
-  const live=page.getByRole('group',{name:'当前 1.50 倍，不稳定（测量中）',exact:true});
+  const live=page.getByRole('group',{name:'当前 1.50 倍，余量较小（测量中）',exact:true});
   await expect(live).toBeVisible();
-  await live.getByRole('option',{name:'≤1 倍不可用',exact:true}).focus();
+  await live.getByRole('option',{name:'≤1 倍带宽不足',exact:true}).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(live.getByRole('option',{name:'1 至 2 倍不稳定',exact:true})).toBeFocused();
+  await expect(live.getByRole('option',{name:'大于 1 倍至 2 倍余量较小',exact:true})).toBeFocused();
   await page.getByRole('heading',{name:'网络',exact:true}).focus();
   await page.setViewportSize({width:320,height:800});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:info.outputPath('gauge-live.png'),fullPage:true,animations:'disabled'});
   Object.assign(api.diagnostics.calibration,{revision:3,running:false,phase:'canceled'});await api.emit('calibration');
-  await expect(page.getByRole('group',{name:'多连接 8.00 倍，可用',exact:true})).toBeVisible();
+  await expect(page.getByRole('group',{name:'多连接 8.00 倍，余量充足',exact:true})).toBeVisible();
   await expect(page.getByText('已恢复上次结果',{exact:true})).toBeVisible();
   expect(api.calls.some(c=>c.path.endsWith('/start'))).toBe(false);
 });

@@ -148,7 +148,8 @@ test('exit restoration changes only after saving and applies to this exit',async
   await page.screenshot({path:info.outputPath('exit-policy.png'),fullPage:true});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.getByRole('button',{name:'退出程序',exact:true}).hover();
-  await expect(page.getByRole('tooltip')).toContainText('退出后保留游戏接入');
+  expect(api.state.hosts.ready).toBe(false);
+  await expect(page.getByRole('tooltip')).toContainText('退出时会保留已有的游戏接入设置。下次播放前，请启动 SWD 并确认加速已开启。');
 });
 
 test('failed exit permission preparation keeps the draft and original exit policy',async({page})=>{
@@ -164,7 +165,7 @@ test('failed exit permission preparation keeps the draft and original exit polic
   await expect(restore).toBeChecked();
   await expect(page.getByRole('button',{name:'保存设置',exact:true})).toBeEnabled();
   await page.getByRole('button',{name:'退出程序',exact:true}).hover();
-  await expect(page.getByRole('tooltip')).toContainText('退出后保留游戏接入');
+  await expect(page.getByRole('tooltip')).toContainText('退出时会保留已有的游戏接入设置');
 });
 
 for(const width of [320,1280])test(`help terms and task links work at ${width}px`,async({page},info)=>{

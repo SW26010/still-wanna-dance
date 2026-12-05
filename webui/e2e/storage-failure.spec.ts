@@ -15,7 +15,7 @@ test('persistent faults keep the layout stable and retain their cause across pag
   const showCause=async()=>{
     await page.getByRole('button',{name:/后台程序：.*，查看详情/}).focus();await page.keyboard.press('Enter');
     await expect(page.getByText('首个错误：'+cause,{exact:true})).toBeVisible();
-    await expect(page.getByText(/修复后重新打开应用/)).toBeVisible();
+    await expect(page.getByText(/修复后退出并重新启动 SWD/)).toBeVisible();
     await page.keyboard.press('Escape');
   };
   await showCause();

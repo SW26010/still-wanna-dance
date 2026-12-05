@@ -5,7 +5,7 @@ for(const width of [320,1280])for(const section of ['settings','about'] as const
   await mockAPI(page);
   await page.setViewportSize({width,height:800});await page.goto('/#/'+section);
   const list=page.getByRole('tablist',{name:section==='settings'?'设置分类':'关于内容'});
-  const names=section==='settings'?['常规','存储','下载与缓存','网络']:['介绍','使用帮助','用户协议','许可证与声明'];
+  const names=section==='settings'?['常规','存储','下载与缓存','网络']:['介绍','使用帮助','使用条款','许可证与声明'];
   await list.getByRole('tab',{name:names[0],exact:true}).focus();
   for(let i=1;i<=names.length;i++){
     await page.keyboard.press('ArrowRight');
@@ -141,7 +141,7 @@ test('about groups help, agreement and offline license links',async({page})=>{
   await mockAPI(page);await page.goto('/#/about');
   await page.getByRole('tab',{name:'许可证与声明'}).click();
   for(const [name,path] of [['软件许可证原文','software-license.txt'],['程序第三方声明原文','third-party-notices.txt'],['WebUI 第三方声明原文','webui-notices.txt']])await expect(page.getByRole('link',{name,exact:true})).toHaveAttribute('href','/assets/webui/'+path);
-  await page.getByRole('tab',{name:'用户协议'}).click();await expect(page.getByRole('article',{name:'完整使用条款'})).toBeVisible();
+  await page.getByRole('tab',{name:'使用条款'}).click();await expect(page.getByRole('article',{name:'完整使用条款'})).toBeVisible();
   await page.getByRole('tab',{name:'使用帮助'}).click();await expect(page.getByRole('heading',{name:'启动与退出',exact:true})).toBeVisible();
   await page.getByRole('tab',{name:'介绍',exact:true}).click();
   await expect(page.getByRole('heading',{name:'文件位置',exact:true})).toBeVisible();

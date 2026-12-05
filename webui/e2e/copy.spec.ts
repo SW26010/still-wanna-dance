@@ -9,7 +9,13 @@ test('key consequences stay near their related choices',async({page})=>{
     await expect(page.getByText('运行配置保存后重启生效。',{exact:true})).toHaveCount(0);
     await expect(page.getByText('保存后立即用于停止加速和退出。关闭后需开启加速才能播放。',{exact:true})).toHaveCount(0);
   }
-  await page.evaluate(()=>{location.hash='video-import';});await expect(page.getByText(/请勿修改源视频/)).toBeVisible();
+  await page.evaluate(()=>{location.hash='video-import';});
+  const panel=page.locator('#video-import');
+  await expect(panel.getByRole('textbox',{name:'外部目录',exact:true})).toBeVisible();
+  await expect(panel.getByText('导入缺少的视频。',{exact:true})).toHaveCount(0);
+  await expect(panel.getByText(/请勿修改源视频/)).toHaveCount(0);
+  await navigate(page,'帮助');
+  await expect(page.getByText(/导入后请勿修改源视频，因为 SWD 可能与原文件共用同一份视频数据。/)).toBeVisible();
   await page.evaluate(()=>{location.hash='network-proxy';});
   const upstream = page.getByRole('combobox',{name:'上游连接',exact:true});
   await expect(upstream.locator('option')).toHaveText(['直连','代理']);

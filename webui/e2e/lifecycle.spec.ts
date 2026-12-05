@@ -71,7 +71,7 @@ test('exit acknowledgement follows the winning restart and starts only one recon
   await page.getByRole('button',{name:'退出程序',exact:true}).click();
   sockets[0].send(JSON.stringify({action:'restart'}));
   await expect(badge(page)).toHaveText('后台程序：未连接');
-  await expect(page.getByRole('listitem',{name:'正在重启应用，连接恢复后自动刷新。',exact:true})).toBeVisible();
+  await expect(page.getByRole('listitem',{name:'正在重启 SWD，连接恢复后网页会自动刷新。',exact:true})).toBeVisible();
   await expect.poll(()=>reloads).toBe(1);
   await page.clock.fastForward(510);await expect.poll(()=>reloads).toBe(2);
 });

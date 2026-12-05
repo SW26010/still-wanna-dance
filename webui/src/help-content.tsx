@@ -14,7 +14,7 @@ export function HelpContent({heading='h1'}:{heading?:'h1'|null}) {
     {heading&&<Title2 as={heading}>帮助</Title2>}
     <Panel id="help-start" title="启动与退出">
       <p>完整解压 ZIP，运行 SWD.exe 并同意条款。在<Link href={pageHref('home')}>加速</Link>页点击「开始加速」，按提示完成管理员授权，然后在游戏里点歌。</p>
-      <p>在 WannaDance 房间设置中，CDN 请选择 Auto、CF 或 HKG；SHA 不支持加速，请勿选择。</p>
+      <p>在 WannaDance 房间设置中，将播放器设为 Unity，CDN 选择 Auto、CF 或 HKG。SHA 不支持加速。</p>
       <p>关闭网页后仍会继续加速，需要时从系统托盘重新打开。</p>
       <p id="help-stop" tabIndex={-1}>「停止加速」暂停游戏加速，独立下载仍会继续；「退出程序」结束后台工作。默认恢复游戏直连，可在<Link href={sectionHref('restoreHostsOnStopOrExit')}>停止与退出设置</Link>调整。关闭恢复后，下次游戏前需启动 SWD 并开启加速。</p>
     </Panel>
@@ -31,7 +31,7 @@ export function HelpContent({heading='h1'}:{heading?:'h1'|null}) {
       <ol className="help-steps">
         <li><Subtitle2 as="h3">先确认已正确启动</Subtitle2>
           <p>到<Link href={sectionHref('activation')}>加速状态</Link>查看「游戏连接」和「视频服务」。有错误先按提示处理。</p>
-          <p>在 WannaDance 房间设置中，CDN 请选择 Auto、CF 或 HKG；SHA 不支持加速，请勿选择。确认后重新点歌；仍没收到请求时，再尝试重进世界或重启游戏。</p>
+          <p>在 WannaDance 房间设置中，将播放器设为 Unity，CDN 选择 Auto、CF 或 HKG。SHA 不支持加速。确认后重新点歌；仍没收到请求时，再尝试重进世界或重启游戏。</p>
         </li>
         <li><Subtitle2 as="h3">已经在下载，但一直很慢</Subtitle2>
           <p>到<Link href={pageHref('network')}>网络</Link>检查连接和下载速度。当前连接慢时，尝试更换<Term description="SWD 下载视频所用的网络连接，可以是直连或代理。">上游连接</Term>。</p>
@@ -56,7 +56,7 @@ export function HelpContent({heading='h1'}:{heading?:'h1'|null}) {
       <p>程序优先保留近期常用的歌曲，空间不足时清理优先级较低的视频。开启「优先保留收藏视频」后，收藏优先；在曲库里收藏常玩的歌曲，想提前准备时再点下载。</p>
       <p>不想播放的歌曲可以屏蔽，SWD 会跳过它的播放和下载。用过<Term description="VRChat 辅助工具。导入其中的 WannaDance 播放记录，可帮助 SWD 了解你常玩的歌曲。">VRCX</Term>的话，可以<Link href={sectionHref('vrcx-import')}>导入历史</Link>，更快建立常用歌曲的保留顺序。</p>
       <Subtitle2 as="h3">已有视频不用重新下载</Subtitle2>
-      <p>使用<Link href={sectionHref('video-import')}>导入视频</Link>选择已有视频目录，查看空间预估后开始。导入可以暂停，退出程序后需手动继续。请勿修改源视频。</p>
+      <p>使用<Link href={sectionHref('video-import')}>导入视频</Link>选择已有视频目录，查看空间预估后开始。导入可以暂停，退出程序后需手动继续。导入后请勿修改源视频，因为 SWD 可能与原文件共用同一份视频数据。</p>
     </Panel>
     <Panel title="备份与升级">
       <ul>

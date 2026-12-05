@@ -7,6 +7,13 @@
     {
       "path": "internal/console/assets/webui/app.js",
       "kind": "large-text",
+      "bytes": 1321590,
+      "sha256": "baa52aae8d74be5706264bd9c7a2a9f36844578c8d049179d531ee136c5b5ce2",
+      "reason": "离线 WebUI 的首页游戏提示支持悬停、点击及键盘查看房间 CDN 和 Unity 播放器设置说明。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
       "bytes": 1331966,
       "sha256": "51433414e6a09d6e29d8eb0d01b52c9e7ee4d628c5a212d77ccaaa499d48da2d",
       "reason": "离线 WebUI 的曲库预览默认使用 50% 音量，并在本次程序运行期间沿用用户调整。"

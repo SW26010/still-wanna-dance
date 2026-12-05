@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Button, Link, Card, Title2, Table, TableHeader, TableHeaderCell, TableBody, TableRow, TableCell, Tooltip } from '@fluentui/react-components';
-import { Play20Filled, Stop20Filled } from '@fluentui/react-icons';
+import { Info12Regular, Play20Filled, Stop20Filled } from '@fluentui/react-icons';
 import { useApp, useResource } from './hooks';
 import { Feedback, Panel, Progress, Hint, RecordDetails, StatusBadge } from './ui';
 import { BlockTimeline } from './block-timeline';
@@ -11,6 +11,13 @@ import { active, accelerationLabel, date, dated, type BatchFailurePage, type Req
 
 const activationPermissionHint='可能请求 Windows 管理员授权（UAC）。';
 const portState=(available:boolean,owner?:Status['portOwner'])=>available?'可用':owner?`被 ${owner.name}（PID ${owner.pid}）占用`:'不可用或被系统保留';
+
+function GameHint() {
+  const [visible,setVisible]=useState(false);
+  return <Tooltip content="请在房间内将 CDN 设为 Auto、CF 或 HKG，并将播放器设为 Unity。" relationship="description" visible={visible} onVisibleChange={(_,data)=>setVisible(data.visible)}>
+    <button type="button" className="game-hint" onClick={()=>setVisible(true)}>游戏提示<Info12Regular aria-hidden="true"/></button>
+  </Tooltip>;
+}
 
 export function Home({visible}: {visible:boolean}) {
   const app = useApp(), s = app.status.data!, a = s.activation || {}, q = s.queue;
@@ -37,8 +44,8 @@ export function Home({visible}: {visible:boolean}) {
     <div className="home-cards"><UpstreamStatus visible={visible}/><Card id="activation" size="small" className="acceleration-card" tabIndex={-1}>
       <div className="toolbar spread acceleration-heading"><div className="acceleration-title"><Title2 as="h2" className={!s.running&&!active(s)?'acceleration-idle':undefined} aria-live="polite" aria-atomic="true">{stopping?'正在停止加速':active(s)?'正在开启加速':accelerationLabel(s)}</Title2>
         {s.running&&s.hosts.ready&&!connectionError&&!serviceError&&!active(s)&&!uncertain&&<span className="secondary acceleration-hints">
+          <GameHint/>
           <span>可关闭浏览器，减少资源占用</span>
-          <Tooltip content="SHA 不支持加速" relationship="description"><span tabIndex={0}>请在房间内将 CDN 设为 Auto、CF 或 HKG</span></Tooltip>
         </span>}</div>
         <Tooltip content={accelerationAction} relationship="label"><Button className="acceleration-action" appearance="secondary" size="large" icon={s.running?<Stop20Filled aria-hidden="true"/>:<Play20Filled aria-hidden="true"/>} aria-label={accelerationAction} disabled={app.unavailable} onClick={()=>void app.action(s.running?'activation/disable':'activation/enable')}/></Tooltip></div>
       <div className="toolbar condition-strip">

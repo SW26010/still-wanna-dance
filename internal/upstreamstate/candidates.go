@@ -1,6 +1,7 @@
 package upstreamstate
 
 import (
+	"math/rand/v2"
 	"net/url"
 	"sort"
 	"time"
@@ -52,14 +53,7 @@ func recommendable(r Result) bool {
 	if r.Operation == Resource {
 		return r.EstimatedSpeedBPS != nil || r.EstimatedLatencyMS != nil
 	}
-	return responseTime(r) != nil
-}
-
-func responseTime(r Result) *float64 {
-	if r.Operation == Catalog {
-		return r.ProbeDurationMS
-	}
-	return r.EstimatedLatencyMS
+	return r.ProbeDurationMS != nil
 }
 
 func score(r Result) float64 {
@@ -69,7 +63,7 @@ func score(r Result) float64 {
 		}
 		return 0
 	}
-	if ms := responseTime(r); ms != nil {
+	if ms := r.ProbeDurationMS; ms != nil {
 		return 1 / max(*ms, 0.001)
 	}
 	return 0
@@ -83,7 +77,7 @@ func improves(best, current Result, threshold float64) bool {
 	if best.Operation == Resource {
 		return score(best) >= score(current)*(1+threshold)
 	}
-	bestMS, currentMS := responseTime(best), responseTime(current)
+	bestMS, currentMS := best.ProbeDurationMS, current.ProbeDurationMS
 	return bestMS != nil && currentMS != nil && *bestMS <= *currentMS*(1-threshold)
 }
 
@@ -122,14 +116,65 @@ func (q Constraints) matches(r Result) bool {
 func (m *Monitor) Selections(op Operation, q Constraints) []Selection {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.selectionsLocked(m.refreshChannelLocked(), op, q)
+	return m.selectionsLocked(m.refreshChannelLocked(), op, q, time.Now())
 }
 
-func (m *Monitor) selectionsLocked(source upstreamrequest.Snapshot, op Operation, q Constraints) []Selection {
+// RequestSelections chooses the first path for a business request, retaining the
+// normal fallback order. Selection for status, sampling and the HTTPS relay is stable.
+func (m *Monitor) RequestSelections(op Operation, q Constraints) []Selection {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.requestSelectionsLocked(m.refreshChannelLocked(), op, q, rand.Float64())
+}
+
+func (m *Monitor) requestSelectionsLocked(source upstreamrequest.Snapshot, op Operation, q Constraints, draw float64) []Selection {
+	now := time.Now()
+	paths := m.selectionsLocked(source, op, q, now)
+	if len(paths) < 2 || (op != Catalog && op != PlaybackURL) {
+		return paths
+	}
+	cumulative := make([]float64, len(paths))
+	var total float64
+	for i, path := range paths {
+		samples := m.history[string(op)+"/"+resultID(path.Result)]
+		total += validResultWeight(samples, now, m.policy)
+		cumulative[i] = total
+	}
+	first := sort.Search(len(paths), func(i int) bool { return cumulative[i] > draw*total })
+	if first == len(paths) {
+		return paths
+	}
+	selected := paths[first]
+	copy(paths[1:first+1], paths[:first])
+	paths[0] = selected
+	return paths
+}
+
+// Estimate the rate of complete, valid results. A failed check costs one full
+// request budget even when it returns an invalid response immediately.
+func validResultWeight(samples []observation, now time.Time, p Policy) float64 {
+	var successes, cost float64
+	for _, sample := range samples {
+		if !now.Before(sample.at.Add(p.Lifetime)) {
+			continue
+		}
+		if sample.state == "available" {
+			successes++
+			cost += max(sample.duration, time.Microsecond).Seconds()
+		} else {
+			cost += p.RequestTimeout.Seconds()
+		}
+	}
+	if successes == 0 {
+		return 0
+	}
+	return successes / cost
+}
+
+func (m *Monitor) selectionsLocked(source upstreamrequest.Snapshot, op Operation, q Constraints, now time.Time) []Selection {
 	if m.closed || source.Candidates == nil {
 		return nil
 	}
-	now := time.Now()
 	view := m.candidateViewLocked(source.Candidates, now)
 	results := m.candidateResultsLocked(op, view, now)
 	return m.selectResultsLocked(op, q, results, view, len(results))

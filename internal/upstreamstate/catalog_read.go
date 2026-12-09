@@ -2,6 +2,7 @@ package upstreamstate
 
 import (
 	"context"
+	"math/rand/v2"
 	"net/http"
 	"time"
 
@@ -73,7 +74,7 @@ func (m *Monitor) ReadCatalog(ctx context.Context) (upstreamcheck.Result, int64,
 			m.mu.Unlock()
 			return failure(upstreamrequest.ErrUnavailable)
 		}
-		paths := m.selectionsLocked(source, Catalog, Constraints{})
+		paths := m.requestSelectionsLocked(source, Catalog, Constraints{}, rand.Float64())
 		if len(paths) > 0 {
 			m.mu.Unlock()
 			var clients []*http.Client

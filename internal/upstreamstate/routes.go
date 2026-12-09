@@ -246,9 +246,6 @@ func (m *Monitor) record(o observation) {
 		if o.at.Before(last.at) {
 			return
 		}
-		if last.state != "available" || o.state != "available" || last.songID != o.songID {
-			h = nil
-		}
 	}
 	h = append(h, o)
 	if len(h) > 8 {
@@ -320,8 +317,14 @@ func (m *Monitor) resultKeyLocked(op Operation, id, key string, now time.Time) (
 	r.Reason = ""
 	var latency, duration, speed float64
 	var speedSamples int
-	for _, o := range h {
-		if o.state == "available" && now.Before(validUntil(o, m.policy)) {
+	// Display metrics describe the latest uninterrupted run for this sample
+	// song. Request selection can also use the failures retained in the history.
+	for i := len(h) - 1; i >= 0; i-- {
+		o := h[i]
+		if o.state != "available" || o.songID != last.songID {
+			break
+		}
+		if now.Before(validUntil(o, m.policy)) {
 			r.Samples++
 			latency += float64(o.latency) / float64(time.Millisecond)
 			duration += float64(o.duration) / float64(time.Millisecond)

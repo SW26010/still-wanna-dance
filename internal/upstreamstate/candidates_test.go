@@ -112,6 +112,51 @@ func TestSelectionsRespectRequestConstraints(t *testing.T) {
 	}
 }
 
+func TestRequestSelectionsUseValidResultCostPerOperation(t *testing.T) {
+	m, _ := candidateMonitor(t)
+	now := time.Now()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	observe := func(op Operation, route, ip, state string, at time.Time, duration, latency time.Duration) {
+		m.record(observation{op: op, route: route, channel: ip + "/api.udon.dance",
+			state: state, at: at, latency: latency, duration: duration})
+	}
+	for _, pair := range []struct {
+		op    Operation
+		route string
+	}{{Catalog, "api"}, {PlaybackURL, "cf"}} {
+		// Timings for the first byte favor b. Getting a valid result favors a.
+		observe(pair.op, pair.route, "a", "available", now, time.Second, 500*time.Millisecond)
+		observe(pair.op, pair.route, "b", "available", now, 3*time.Second, time.Millisecond)
+	}
+	source := m.refreshChannelLocked()
+	check := func(op Operation, entryID string, draw float64, want string) {
+		t.Helper()
+		paths := m.requestSelectionsLocked(source, op, Constraints{Entry: entry(op, entryID)}, draw)
+		if len(paths) != 2 || paths[0].Channel.IP != want || paths[0].Channel.ID == paths[1].Channel.ID {
+			t.Fatalf("op=%s draw=%.3f expected first IP %s, got %+v", op, draw, want, paths)
+		}
+	}
+	check(Catalog, "api", .74, "a")
+	check(PlaybackURL, "cf", .74, "a")
+	check(PlaybackURL, "cf", .76, "b")
+	// A canceled or local attempt leaves the evidence intact. A failed
+	// catalog check affects only catalog and remains relevant after recovery.
+	observe(Catalog, "api", "a", "canceled", now, 0, 0)
+	check(Catalog, "api", .74, "a")
+	observe(Catalog, "api", "a", "invalid", now, time.Millisecond, time.Millisecond)
+	failed := m.requestSelectionsLocked(source, Catalog, Constraints{}, 0)
+	if len(failed) != 1 || failed[0].Channel.IP != "b" {
+		t.Fatal("invalid result remained eligible", failed)
+	}
+	observe(Catalog, "api", "a", "available", now, time.Second, time.Millisecond)
+	// a has 2 successes in (1 + 30 + 1) equivalent seconds; b has 1 in 3.
+	// Its new chance is 3/19, while the playback distribution is unchanged.
+	check(Catalog, "api", .15, "a")
+	check(Catalog, "api", .16, "b")
+	check(PlaybackURL, "cf", .74, "a")
+}
+
 func TestCandidateChecksAreIsolatedAndExecutable(t *testing.T) {
 	m, f := candidateMonitor(t)
 	f.failed = true

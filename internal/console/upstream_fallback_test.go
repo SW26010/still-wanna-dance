@@ -84,6 +84,7 @@ func TestPrimaryCatalogSharesFirstValidatedRead(t *testing.T) {
 			release := make(chan struct{})
 			var calls atomic.Int32
 			var warm atomic.Bool
+			var firstWarmPath atomic.Int32
 			var allFailed atomic.Bool
 			p := &coldBusinessChannels{}
 			for i := range 2 {
@@ -110,8 +111,10 @@ func TestPrimaryCatalogSharesFirstValidatedRead(t *testing.T) {
 								return nil, r.Context().Err()
 							}
 						}
-					} else if i == 0 {
+					} else if firstWarmPath.CompareAndSwap(0, int32(i+1)) {
 						return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(strings.Replace(body, `"id":42`, `"id":42,"volume":"bad"`, 1)))}, nil
+					} else if firstWarmPath.Load() == int32(i+1) {
+						t.Error("catalog retry repeated the invalid path")
 					}
 					return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
 				})

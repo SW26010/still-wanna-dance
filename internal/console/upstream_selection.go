@@ -30,7 +30,7 @@ func (c *Console) operationSelections(ctx context.Context, op upstreamstate.Oper
 	q.Mode = mode
 	var selections []upstreamstate.Selection
 	if m != nil {
-		selections = m.Selections(op, q)
+		selections = m.RequestSelections(op, q)
 	}
 	const limit = upstreamrequest.MaxOperationCandidates
 	if len(selections) >= limit {

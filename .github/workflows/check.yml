@@ -237,6 +237,10 @@ jobs:
         needs.test.result == 'skipped' && needs.race.result == 'skipped') ||
        (needs.validation.outputs.release_kind == 'formal' && needs.tools.result == 'success' && needs.test.result == 'success' && needs.race.result == 'success'))
     runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     env:
       GOTOOLCHAIN: local
       DOTNET_SYSTEM_NET_HTTP_SOCKETSHTTPHANDLER_HTTP2SUPPORT: '0'
@@ -271,12 +275,27 @@ jobs:
           package_json_file: webui/package.json
       - name: Build and verify the final delivery once
         shell: pwsh
+        env:
+          SWD_BUILD_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
         run: |
           $preflightArgs = @{ Scope = 'delivery'; ReleaseTag = $env:RELEASE_TAG }
           if ($env:PREVIOUS_TAG) {
             $preflightArgs.PreviousTag = $env:PREVIOUS_TAG
           }
           ./scripts/release-preflight.ps1 @preflightArgs
+      - name: Prepare verified ZIP and EXE digests
+        shell: pwsh
+        run: |
+          $manifest = Get-Content -Raw -LiteralPath "artifacts/still-wanna-dance-$env:RELEASE_TAG-release.json" | ConvertFrom-Json
+          $portable = $manifest.assets | Where-Object kind -eq 'portable'
+          @(
+            "$($portable.sha256)  $($portable.name)"
+            "$($manifest.executableSHA256)  SWD.exe"
+          ) | Set-Content -LiteralPath "$env:RUNNER_TEMP/swd-subjects.sha256" -Encoding ascii
+      - name: Attest the portable ZIP and its SWD.exe
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: ${{ runner.temp }}/swd-subjects.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: still-wanna-dance-windows-amd64-portable

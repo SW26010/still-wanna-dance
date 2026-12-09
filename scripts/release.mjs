@@ -14,17 +14,19 @@ export const assetURL = (tag, name) => `https://github.com/${repository}/release
 export const releaseNames = tag => ({ portable: `still-wanna-dance-${tag}-windows-amd64-portable.zip`, source: `still-wanna-dance-${tag}-corresponding-source.tar.gz`, manifest: `still-wanna-dance-${tag}-release.json`, notes: `still-wanna-dance-${tag}-release-notes.md` });
 // Retained only to verify existing artifacts; new releases have no accepted go-lzo risk.
 const legacyAcceptedRisk = { module: 'github.com/rasky/go-lzo', version: 'v0.0.0-20200203143853-96a758eda86e', status: 'accepted-nonblocking', acceptedOn: '2026-10-12', evidence: 'source/docs/issue-30-license-audit.md' };
-export function renderReleaseNotes({ kind, revision, assets }, versionNotes = '') {
+export function renderReleaseNotes({ kind, revision, assets }, versionNotes = '', buildRunURL) {
   const portable = assets.find(asset => asset.kind === 'portable');
   const source = assets.find(asset => asset.kind === 'source');
   const docs = `https://github.com/${repository}/blob/${revision}`;
+  const links = [`[完整对应源码](${source.url})`, `[许可说明](${docs}/LICENSING.md)`];
+  if (buildRunURL) links.push(`[查看本次构建](${buildRunURL})`);
   const sections = [
     versionNotes.trim(),
     kind === 'prerelease'
       ? '> 预发布版未经完整测试，可能出现意外问题。试用前请先备份配置和数据库。'
       : '## 下载',
     `[下载 Windows 64 位便携版](${portable.url})，解压后运行 \`SWD/SWD.exe\`。`,
-    `[完整对应源码](${source.url}) · [许可说明](${docs}/LICENSING.md)`,
+    links.join(' · '),
   ];
   return sections.filter(Boolean).join('\n\n') + '\n';
 }
@@ -129,7 +131,7 @@ export function createRelease({ root, tag, outputDir, previousZip }) {
     writeJSON(path.join(results, names.manifest), manifest);
     const notesFile = path.join(checkout, 'docs', 'releases', tag + '.md');
     const versionNotes = fs.existsSync(notesFile) ? fs.readFileSync(notesFile, 'utf8') : '';
-    fs.writeFileSync(path.join(results, names.notes), renderReleaseNotes(manifest, versionNotes));
+    fs.writeFileSync(path.join(results, names.notes), renderReleaseNotes(manifest, versionNotes, process.env.SWD_BUILD_RUN_URL));
     if (cleanRevision(root, tag) !== revision || cleanRevision(checkout, tag) !== revision) throw Error('Release inputs changed during packaging');
     fs.mkdirSync(outputDir, { recursive: true });
     for (const name of outputs) fs.copyFileSync(path.join(results, name), path.join(outputDir, name), fs.constants.COPYFILE_EXCL);

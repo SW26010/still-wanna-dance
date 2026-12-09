@@ -24,6 +24,15 @@ test('formal notes lead with authored highlights and link to the matching downlo
   assert.ok(renderReleaseNotes(manifest).startsWith('## 下载\n'));
 });
 
+test('release notes link both release kinds to the packaging attempt when available', () => {
+  const url = 'https://github.com/' + repository + '/actions/runs/123/attempts/1';
+  for (const kind of ['formal', 'prerelease']) {
+    const manifest = { ...fixture(), kind };
+    assert.ok(renderReleaseNotes(manifest, '', url).trimEnd().endsWith(`[查看本次构建](${url})`));
+    assert.ok(!renderReleaseNotes(manifest).includes('查看本次构建'));
+  }
+});
+
 test('a prerelease with a plain tag keeps its backup warning with or without a summary', () => {
   const manifest = { ...fixture(), kind: 'prerelease' };
   const notes = renderReleaseNotes(manifest);

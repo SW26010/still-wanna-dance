@@ -79,7 +79,7 @@ node scripts/release.mjs verify-published --manifest artifacts/still-wanna-dance
 
 使用本地 `-ReleaseTag` 预演交付时，EXE 与清单标为 `prerelease`。本地桌面构建和开发便携包标为 `development`。
 
-发布者将版本说明写在 `docs/releases/<tag>.md`。打包脚本从标签对应的提交读取该文件，放在下载信息前。下载、运行方式和许可链接由脚本统一生成。
+发布者将版本说明写在 `docs/releases/<tag>.md`。打包脚本从标签对应的提交读取该文件，放在下载信息前。下载、运行方式和许可链接由脚本统一生成。Actions 打包时，页脚的「查看本次构建」直达生成该附件的运行记录。
 
 - **正式版**参考 [v1.6.0](releases/v1.6.0.md)，以「本次更新」开篇，先写最值得关注的新特性，再写影响日常使用的修复。只有本次升级需要额外操作或有重要兼容性变化时，才简短交代。如果版本说明文件缺失或内容为空白，生成的正文直接以「下载」开篇。
 - **预发布版**可用一两句话概括值得试用的新功能，也可省略版本说明文件。脚本会在下载前提醒读者预发布版未经完整测试，并建议试用前备份配置和数据库。
@@ -101,6 +101,22 @@ node scripts/release.mjs verify-published --manifest artifacts/still-wanna-dance
 附件完整后自动发布，并从无凭据公共 URL 回下载 ZIP、源码、两个校验文件和发行清单，核对与已验证附件的身份、字节数及 SHA256。正式打包已对同一源码附件完成全新缓存独立重建，公开下载的哈希相同，因此自动流程不再重复重建；单独运行上面的 `verify-published` 仍会重新独立重建。失败时尝试恢复为草稿，工作流明确失败；只有公开附件检查成功才表示公开交付完成。快速预发行一律标为 GitHub Pre-release。工作流不设置 Latest。已有相同标签的草稿可复用，已有同名附件不覆盖，内容不符即停止。重跑失败的发布 job 会复用本次 Actions 附件；若重新构建导致附件不同，应检查草稿或使用新版本，不能覆盖已公开的交付。本地打包脚本负责准备与验证，附件由 Actions 上传。
 
 首次正式发布由 [#5](https://github.com/SW26010/still-wanna-dance/issues/5) 汇总可靠性与公开交付、[#26](https://github.com/SW26010/still-wanna-dance/issues/26) 汇总最终 Portable 与覆盖升级结果。#23/#24/#25/#27/#30 的基础实现和证据按适用范围复用，历史记录中的同源码候选包路径由上面的实际旧版本基线流程替代。开发和 Windows 剩余范围以[非 VRC 验证跟进](validation-followups.md)为准，游戏剩余场景以 [VRC 台账](live-acceptance-backlog.md)为准。历史证据见 [#26 验证记录](validation/issue-26-validation.md)，不以历史包的结果替代最终交付。
+
+## 验证下载文件的构建来源
+
+打开 Release 页脚的「查看本次构建」可查看源码提交和打包日志。带有来源证明的版本还可用 GitHub CLI 验证下载的便携 ZIP 或解压出的 `SWD.exe`。在 PowerShell 中运行以下命令，输入待验文件的路径：
+
+```powershell
+$file = Read-Host 'ZIP 或 SWD.exe 的路径'
+gh attestation verify $file --repo SW26010/still-wanna-dance --signer-workflow SW26010/still-wanna-dance/.github/workflows/check.yml
+```
+
+正式版和预发布版共用这项验证。打包作业为最终 ZIP 和包内 EXE 的 SHA256 签发来源证明，成功后进入上传流程。
+
+核对旧版本时，可在对应 Release 页面的 **Assets** 中下载 `*-release.json` 发行清单。打包日志也记录了这份清单，日志过期后仍可使用 Release 附件。[v1.6.0 发行清单](https://github.com/SW26010/still-wanna-dance/releases/download/v1.6.0/still-wanna-dance-v1.6.0-release.json) · [v1.7.0-beta.1 发行清单](https://github.com/SW26010/still-wanna-dance/releases/download/v1.7.0-beta.1/still-wanna-dance-v1.7.0-beta.1-release.json)
+
+- **便携 ZIP** 的 SHA256 见 `assets` 数组中 `kind` 为 `portable` 的条目的 `sha256` 字段。
+- **包内 `SWD.exe`** 的 SHA256 见清单顶层的 `executableSHA256` 字段。
 
 ## 覆盖升级与备份
 

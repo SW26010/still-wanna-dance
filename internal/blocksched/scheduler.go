@@ -53,11 +53,48 @@ type Progress struct {
 	// Written by the executor and read only after Run returns.
 	admitted, ready time.Time
 	work            int64
+
+	promotionMu      sync.Mutex
+	promotedSince    time.Time
+	promotionChanged context.Context
+	notifyPromotion  context.CancelFunc
+}
+
+// BlockingPromotion reports a read that promoted this already-running task.
+// The executor starts observing after FirstDispatchNeedBy consumes any existing
+// wait. Subsequent promotions and withdrawals cancel the returned context.
+// An executor using AfterFunc should fetch a fresh snapshot before acting.
+func (p *Progress) BlockingPromotion() (time.Time, context.Context) {
+	p.promotionMu.Lock()
+	defer p.promotionMu.Unlock()
+	if p.promotionChanged == nil {
+		p.promotionChanged, p.notifyPromotion = context.WithCancel(context.Background())
+	}
+	return p.promotedSince, p.promotionChanged
+}
+
+func (p *Progress) updatePromotion(previous, current priority) {
+	if previous.Blocking == current.Blocking && previous.WaitSince.Equal(current.WaitSince) {
+		return
+	}
+	p.promotionMu.Lock()
+	defer p.promotionMu.Unlock()
+	// A wait covered at admission or first dispatch stays covered as long
+	// as any reader remains. A new blocking period can promote the task.
+	if p.promotedSince.IsZero() && (previous.Blocking || !current.Blocking) {
+		return
+	}
+	p.promotedSince = current.WaitSince
+	if p.notifyPromotion != nil {
+		p.notifyPromotion()
+		p.promotionChanged, p.notifyPromotion = nil, nil
+	}
 }
 
 // Ready records when a checked block becomes readable. Call only for a block,
 // not a sequential whole-resource fallback. Cleanup may continue after Ready;
-// the active slot is held until Run returns. Calls belong to the Run goroutine.
+// the active slot is held until Run returns. The executor serializes this call
+// and joins any worker that can publish a block before returning from Run.
 func (p *Progress) Ready() {
 	if p.ready.IsZero() {
 		p.ready = time.Now()
@@ -103,8 +140,7 @@ type Task struct {
 }
 
 // TaskNeedBy returns the earliest current source need-by, or zero for untimed work.
-func (s *Scheduler) TaskNeedBy(key string) time.Time {
-	var readyBy time.Time
+func (s *Scheduler) TaskNeedBy(key string) (readyBy time.Time) {
 	s.call(func(st *state) {
 		if j := st.jobs[key]; j != nil {
 			readyBy = j.priorityAt(time.Now()).ReadyBy
@@ -114,8 +150,9 @@ func (s *Scheduler) TaskNeedBy(key string) time.Time {
 }
 
 // FirstDispatchNeedBy reads the deadline for the initial route selection.
-// A waiting reader takes precedence over a planned deadline, including when
-// the executor refreshes this snapshot after DNS discovery.
+// That selection serves an already waiting reader, so only a later transition
+// from ordinary to blocking can start a second request. DNS discovery can
+// cause the executor to refresh this snapshot before it sends the first request.
 func (s *Scheduler) FirstDispatchNeedBy(key string) (needBy time.Time) {
 	s.call(func(st *state) {
 		if j := st.jobs[key]; j != nil {
@@ -124,9 +161,17 @@ func (s *Scheduler) FirstDispatchNeedBy(key string) (needBy time.Time) {
 			if p.Blocking {
 				waiting := st.withReads(key, Need{}).WaitSince
 				if waiting.IsZero() {
+					// A canceled GET can still be registered. Restore ordinary
+					// priority before a later reader promotes this execution.
+					st.refresh(j)
 					return
 				}
 				needBy = earlier(needBy, waiting)
+				if run := j.progress; run != nil {
+					run.promotionMu.Lock()
+					run.promotedSince = time.Time{}
+					run.promotionMu.Unlock()
+				}
 			}
 		}
 	})
@@ -384,6 +429,9 @@ func (s *state) refresh(j *job) {
 		p = s.withReads(j.task.key, n)
 	}
 	j.need = p
+	if j.progress != nil {
+		j.progress.updatePromotion(previous, p)
+	}
 	wasQueued := j.index[0] >= 0 || j.index[1] >= 0 || len(j.rolling) > 0
 	rollingChanged := s.updateRolling(j, rolling)
 	if rollingChanged || previous.Blocking != p.Blocking || previous.ReadyBy != p.ReadyBy || previous.Opportunistic != p.Opportunistic || previous.WindowClosed != p.WindowClosed {

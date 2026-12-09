@@ -18,6 +18,71 @@ func waitForKey(t *testing.T, s *Scheduler, key string) func() {
 	return end
 }
 
+func TestBlockingPromotionTracksOnlyLiveReadsAfterAdmission(t *testing.T) {
+	for _, initiallyBlocking := range []bool{false, true} {
+		t.Run(fmt.Sprint(initiallyBlocking), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := New(Config{SoftLimit: 1})
+				defer s.Close()
+				r := s.NewReadRequests(func(int64) string { return "block" }, nil)
+				defer r.Close()
+				if initiallyBlocking {
+					endInitial := r.Wait(t.Context(), 0)
+					defer endInitial()
+				}
+				start := make(chan *Progress, 1)
+				_, demand, err := s.Schedule("block", 1, func(ctx context.Context, p *Progress) Result {
+					start <- p
+					<-ctx.Done()
+					return Result{Err: ctx.Err()}
+				}, need(0, time.Minute))
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer demand.Close()
+				p := <-start
+				since, changed := p.BlockingPromotion()
+				if !since.IsZero() {
+					t.Fatal("admission was reported as a promotion")
+				}
+				if initiallyBlocking {
+					// Remove all admission reads without retiring this ordinary lease.
+					r.Close()
+					r = s.NewReadRequests(func(int64) string { return "block" }, nil)
+					defer r.Close()
+				}
+				time.Sleep(time.Millisecond)
+				firstAt := time.Now()
+				endFirst := r.Wait(t.Context(), 0)
+				<-changed.Done()
+				since, changed = p.BlockingPromotion()
+				if !since.Equal(firstAt) {
+					t.Fatalf("first promotion %v, want %v", since, firstAt)
+				}
+				time.Sleep(time.Millisecond)
+				secondAt := time.Now()
+				endSecond := r.Wait(t.Context(), 0)
+				select {
+				case <-changed.Done():
+					t.Fatal("a later reader duplicated the promotion")
+				default:
+				}
+				endFirst()
+				<-changed.Done()
+				since, changed = p.BlockingPromotion()
+				if !since.Equal(secondAt) {
+					t.Fatal("waiting time still includes the withdrawn reader")
+				}
+				endSecond()
+				<-changed.Done()
+				if since, _ = p.BlockingPromotion(); !since.IsZero() {
+					t.Fatal("withdrawn wait is still reported")
+				}
+			})
+		})
+	}
+}
+
 func TestCanceledReadBeforeAdmissionDoesNotStartClosedTask(t *testing.T) {
 	for _, taskFirst := range []bool{false, true} {
 		name := "read-before-task"
@@ -290,6 +355,59 @@ func TestPendingReadDoesNotCreateNeedByDeadline(t *testing.T) {
 		end()
 		if err := task.Err(); !errors.Is(err, context.Canceled) {
 			t.Fatal("last actual read did not cancel read-only work", err)
+		}
+	})
+}
+
+func TestFirstDispatchConsumesCurrentWaitAndIgnoresCanceledReads(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := New(Config{SoftLimit: 1})
+		defer s.Close()
+		deadline := time.Now().Add(time.Minute)
+		start := make(chan *Progress, 1)
+		_, demand, err := s.Schedule("block", 1, func(ctx context.Context, p *Progress) Result {
+			start <- p
+			<-ctx.Done()
+			return Result{Err: ctx.Err()}
+		}, Need{ReadyBy: deadline, LeaseUntil: deadline.Add(time.Minute)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer demand.Close()
+		p := <-start
+		reads := s.NewReadRequests(func(int64) string { return "block" }, nil)
+		defer reads.Close()
+		attach := func() (time.Time, context.CancelFunc) {
+			ctx, cancel := context.WithCancel(t.Context())
+			at := time.Now()
+			reads.Wait(ctx, 0) // Leave registered until reads.Close, after both cancellations.
+			return at, cancel
+		}
+		check := func(want time.Time) {
+			t.Helper()
+			if got := s.FirstDispatchNeedBy("block"); !got.Equal(want) {
+				t.Fatalf("first dispatch need-by %v, want %v", got, want)
+			}
+			if !s.TaskNeedBy("block").Equal(deadline) {
+				t.Fatal("a waiting reader changed the source deadline")
+			}
+			if since, _ := p.BlockingPromotion(); !since.IsZero() {
+				t.Fatalf("first dispatch left the same promotion pending: %v", since)
+			}
+		}
+		first, cancelFirst := attach()
+		time.Sleep(time.Millisecond)
+		second, cancelSecond := attach()
+		check(first)
+		cancelFirst()
+		check(second)
+		cancelSecond()
+		check(deadline)
+		time.Sleep(time.Millisecond)
+		third, cancelThird := attach()
+		defer cancelThird()
+		if since, _ := p.BlockingPromotion(); !since.Equal(third) {
+			t.Fatalf("new reader after first dispatch reported promotion %v, want %v", since, third)
 		}
 	})
 }

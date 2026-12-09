@@ -22,6 +22,7 @@ import (
 const (
 	routeLifetime    = 24 * time.Hour
 	routeRefresh     = 10 * time.Minute
+	routeCooldown    = time.Minute
 	sampleInterval   = 5 * time.Minute
 	alternateIPLimit = 30 * time.Second
 )
@@ -64,6 +65,7 @@ type DownloadRoutes struct {
 	entries          map[routeKey]*routeEntry
 	policyHosts      map[string]*hostEvidence
 	recovered        chan struct{} // A previously cooling route became eligible early.
+	backupChanged    chan struct{} // A promoted block lacks a measured, independent backup.
 	path             string
 	timer            *time.Timer
 	saveMu           sync.Mutex
@@ -103,7 +105,7 @@ func (h *DownloadRoutes) entry(k routeKey, now time.Time) *routeEntry {
 }
 
 func (e *routeEntry) cooling(now time.Time) bool {
-	return e.Failed && now.Sub(e.ObservedAt) < time.Minute
+	return e.Failed && now.Sub(e.ObservedAt) < routeCooldown
 }
 func (e *routeEntry) measured(now time.Time) bool {
 	return e.BlockDuration > 0 && now.Sub(e.BlockAt) < routeLifetime
@@ -331,6 +333,13 @@ func (h *DownloadRoutes) recoverySignal() <-chan struct{} {
 	return h.recovered
 }
 
+func (h *DownloadRoutes) notifyBackupChangedLocked() {
+	if h.backupChanged != nil {
+		close(h.backupChanged)
+		h.backupChanged = nil
+	}
+}
+
 func (h *DownloadRoutes) record(k routeKey, source string, bytes int64, failed bool, elapsed time.Duration) time.Time {
 	if (bytes <= 0 && !failed) || (h.direct && k.ip == "") {
 		return time.Time{}
@@ -342,6 +351,7 @@ func (h *DownloadRoutes) record(k routeKey, source string, bytes int64, failed b
 		h.proxySampleAfter = now.Add(sampleInterval)
 	}
 	e := h.entry(k, now)
+	couldEnableBackup := h.backupChanged != nil && (!e.measured(now) || e.cooling(now) || e.retry.until.After(now))
 	e.ObservedAt, e.Source, e.Failed = now, source, failed
 	if h.direct && elapsed > 0 && (failed || bytes == DefaultBlockSize) {
 		h.observePolicy(k, e, now, now, elapsed, failed, bytes)
@@ -358,6 +368,9 @@ func (h *DownloadRoutes) record(k routeKey, source string, bytes int64, failed b
 		e.successAt, e.successSource = now, source
 		if bytes == DefaultBlockSize {
 			e.BlockDuration, e.BlockAt = elapsed, now
+		}
+		if couldEnableBackup && e.measured(now) {
+			h.notifyBackupChangedLocked()
 		}
 		if h.path != "" {
 			h.dirty = true
@@ -393,7 +406,7 @@ func (h *DownloadRoutes) Snapshot() []RouteObservation {
 		if !h.direct && hostOrder != 0 {
 			return hostOrder
 		}
-		aCooling, bCooling := a.Failed && now.Sub(a.ObservedAt) < time.Minute, b.Failed && now.Sub(b.ObservedAt) < time.Minute
+		aCooling, bCooling := a.Failed && now.Sub(a.ObservedAt) < routeCooldown, b.Failed && now.Sub(b.ObservedAt) < routeCooldown
 		if aCooling != bCooling {
 			if aCooling {
 				return 1

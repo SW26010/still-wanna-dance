@@ -7,7 +7,9 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"still-wanna-dance/internal/applog"
@@ -72,42 +74,67 @@ func (s *Server) videoResponse(r *http.Request, original video, attempts *resour
 		if err != nil {
 			return nil, err
 		}
-		if attempts.redirects >= 5 {
-			return nil, errTooManyVideoRedirects
-		}
 		if attempts.urlRetryAt != nil {
 			if until := attempts.urlRetryAt(v); until.After(time.Now()) {
 				attempts.retryAt = earlier(attempts.retryAt, until)
 				return nil, errors.New("redirect target is in backoff")
 			}
 		}
-		attempts.redirects++
+		if attempts.urlRejected(v) {
+			return nil, errors.New("redirect target is in backoff")
+		}
+		if attempts.redirectCount().Add(1) > 5 {
+			return nil, errTooManyVideoRedirects
+		}
 		next.Header = r.Header.Clone()
 		// Entity conditions belong to the original target URI. The final
 		// response is checked against the resource's bound endpoint and ETag.
 		next.Header.Del("If-Match")
+		if race := attempts.activeRace(); race != nil {
+			if err := race.followRedirect(next, attempts); err != nil {
+				return nil, err
+			}
+		}
 		r = next
 	}
 }
 
 // Each target keeps its own candidate cursor during one pass.
 type resourceCandidates struct {
+	*routeProgress
 	target     string
 	path       string // Current candidate identity within this URL.
 	transports []http.RoundTripper
 	attempts   *upstreamrequest.Attempts
 	err        error
-	more       bool // The selected path had untried siblings at selection time.
-	tried      map[string]bool
-	used       int
-	soleIP     string
-	ordinary   *networkAttempt
 }
+
+// Both legs of one URL pass select from the same routes. The current response
+// and its error still belong to the individual leg.
+type routeProgress struct {
+	more     bool // The last selection left more paths to try in this pass.
+	tried    map[string]bool
+	used     int
+	soleIP   string
+	ordinary *networkAttempt
+}
+
+// A racing branch occupies one path. Its budget still accounts for all
+// eligible paths that the block could try after this attempt.
+type reservedRoute struct {
+	upstreamrequest.Candidate
+	remaining int // Includes this path.
+}
+
 type resourceAttempts struct {
 	block            useBlockID // zero for requests outside a business block
 	routing          *blockRouting
+	race             *rangeRace     // Primary HTTP attempts report their lifetime to the block.
+	reserved         *reservedRoute // Pinned transport already reserved for this hop.
+	single           bool           // A racing branch never starts another candidate on failure.
+	yieldedTarget    *url.URL       // Last failed HTTP dispatch yielded for serial retry by this branch.
 	targets          map[string]*resourceCandidates
-	redirects        int // Shared by one pass over this URL and its targets.
+	redirects        *atomic.Int32 // Both branches charge redirect attempts to the same URL pass.
 	fallbackDeadline func() time.Time
 	needBy           func() time.Time
 	paths            map[methodKey]retryBackoff // Block-owned availability of individual URL/transport pairs.
@@ -115,8 +142,39 @@ type resourceAttempts struct {
 	persistent       bool
 	reselectSource   func() bool           // Yield to the block executor when another source is ready.
 	urlRetryAt       func(video) time.Time // Block-owned URL cooldown, including redirect targets.
-	rejectedURL      string                // Validated endpoint that returned 403, 404 or 410.
+	rejectedURLs     []string              // Distinct validated endpoints that returned 403, 404 or 410.
 	sample           *blockSample
+}
+
+func (a *resourceAttempts) redirectCount() *atomic.Int32 {
+	if a.redirects == nil {
+		a.redirects = new(atomic.Int32)
+	}
+	return a.redirects
+}
+
+func (a *resourceAttempts) urlRejected(v video) bool {
+	if race := a.race; race != nil {
+		race.mu.Lock()
+		defer race.mu.Unlock()
+		a = race.primary
+	}
+	return len(a.rejectedURLs) > 0 && slices.Contains(a.rejectedURLs, v.requestURL())
+}
+
+func (a *resourceAttempts) rejectURL(target string) {
+	race := a.race
+	if race != nil {
+		race.mu.Lock()
+		defer race.mu.Unlock()
+		a = race.primary
+	}
+	if !slices.Contains(a.rejectedURLs, target) {
+		a.rejectedURLs = append(a.rejectedURLs, target)
+		if race != nil {
+			race.notifyRedirectLocked()
+		}
+	}
 }
 
 type blockSample struct {
@@ -146,7 +204,13 @@ func (s *Server) candidates(r *http.Request, attempts *resourceAttempts) *resour
 		transports = transports[:min(upstreamrequest.MaxOperationCandidates, len(transports))]
 	}
 	transports = append([]http.RoundTripper(nil), transports...)
-	candidates := &resourceCandidates{target: key, transports: transports, attempts: upstreamrequest.NewAttempts(len(transports))}
+	var progress *routeProgress
+	if race := attempts.activeRace(); race != nil {
+		progress = race.progressFor(key)
+	} else {
+		progress = new(routeProgress)
+	}
+	candidates := &resourceCandidates{routeProgress: progress, target: key, transports: transports, attempts: upstreamrequest.NewAttempts(len(transports))}
 	attempts.targets[key] = candidates
 	return candidates
 }
@@ -198,8 +262,18 @@ func (s *Server) resourceResponse(r *http.Request, attempts *resourceAttempts) (
 		if candidates.err != nil && attempts.reselectSource != nil && attempts.reselectSource() {
 			return nil, errReselectSource
 		}
-		transport, remaining, observation, ok := s.nextResourceAttempt(r, attempts, candidates)
-		candidates.more = ok && remaining > 1
+		var transport http.RoundTripper
+		var observation *networkAttempt
+		var remaining int
+		var ok bool
+		if pinned := attempts.reserved; pinned != nil {
+			attempts.reserved = nil
+			transport, remaining, ok = pinned.Transport, pinned.remaining, true
+			candidates.path = pinned.IP
+			observation = &networkAttempt{history: s.cfg.DownloadRoutes, parent: r.Context(), key: routeKey{pinned.Host, pinned.IP}, reserved: true, started: time.Now(), source: "download"}
+		} else {
+			transport, remaining, observation, ok = s.nextResourceAttempt(r, attempts, candidates)
+		}
 		if !ok {
 			if candidates.err != nil && len(failures) == 0 {
 				failures = append(failures, candidates.err)
@@ -207,6 +281,9 @@ func (s *Server) resourceResponse(r *http.Request, attempts *resourceAttempts) (
 			break
 		}
 		candidates.err = nil
+		if race := attempts.activeRace(); race != nil {
+			race.identified(observation, attempts.single)
+		}
 		release, err := s.requests.acquire(r.Context())
 		if err != nil {
 			observation.release()
@@ -240,12 +317,25 @@ func (s *Server) resourceResponse(r *http.Request, attempts *resourceAttempts) (
 		if observation != nil && observation.history.direct && attempts.block.key != "" {
 			release = s.trackBlockRoute(attempts.block, observation, release)
 		}
+		// The watcher sees the cursor only while this request owns it. Closing
+		// the body, including redirect bodies, joins it before selecting again.
+		var stopWatch func()
+		if race := attempts.race; race != nil && observation != nil && !attempts.single && !attempts.routing.raced {
+			stopWatch = race.watch(request, observation, candidates)
+		}
 		resp, err := attemptClient.Do(request)
 		if err == nil && resp.StatusCode < 500 {
+			if stopWatch != nil {
+				releaseRequest := release
+				release = func() { stopWatch(); releaseRequest() }
+			}
 			closeBody := sync.OnceValue(resp.Body.Close)
 			stopBody := context.AfterFunc(ctx, func() { closeBody() })
 			resp.Body = &resourceBody{ReadCloser: resp.Body, cancel: cancel, ctx: ctx, stopBody: stopBody, closeBody: closeBody, attempts: attempts, release: release, observation: observation}
 			return resp, nil
+		}
+		if stopWatch != nil {
+			stopWatch()
 		}
 		sharedUntil := observation.finish(0, upstreamrequest.AttemptError(ctx, err))
 		if r.Context().Err() == nil {
@@ -261,6 +351,10 @@ func (s *Server) resourceResponse(r *http.Request, attempts *resourceAttempts) (
 		release()
 		candidates.err = err
 		failures = append(failures, applog.SafeError(err))
+		if attempts.single || attempts.race != nil && attempts.routing.raced {
+			attempts.yieldedTarget = r.URL
+			break
+		}
 	}
 	if len(failures) == 0 {
 		return nil, errors.New("no executable resource channel")

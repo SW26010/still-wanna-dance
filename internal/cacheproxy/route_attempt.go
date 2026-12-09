@@ -24,7 +24,8 @@ type networkAttempt struct {
 	reserved             bool
 	started              time.Time
 	source               string
-	sharedSampleDeadline bool // Earlier DNS discovery or redirects used part of the sample window.
+	sharedSampleDeadline bool            // Earlier DNS discovery or redirects used part of the sample window.
+	nextOnBlock          *networkAttempt // guarded by Server.mu
 	once                 sync.Once
 }
 
@@ -41,6 +42,7 @@ func (a *networkAttempt) trace(ctx context.Context, changed func()) context.Cont
 		}
 		if ip != "" {
 			h.entry(routeKey{a.key.host, ip}, time.Now()).inFlight++
+			h.notifyBackupChangedLocked() // The ordinary connection now has an identifiable peer.
 		}
 		a.peer = ip
 		h.mu.Unlock()
@@ -70,14 +72,33 @@ func (s *Server) trackBlockRoute(id useBlockID, a *networkAttempt, release func(
 	if s.blockRoutes == nil {
 		s.blockRoutes = make(map[useBlockID]*networkAttempt)
 	}
-	s.blockRoutes[id] = a
+	if head := s.blockRoutes[id]; head == nil {
+		s.blockRoutes[id] = a
+	} else {
+		for head.nextOnBlock != nil {
+			head = head.nextOnBlock
+		}
+		head.nextOnBlock = a
+	}
 	s.mu.Unlock()
 	s.notifyBlockObservation()
 	return func() {
 		s.mu.Lock()
 		if s.blockRoutes[id] == a {
-			delete(s.blockRoutes, id)
+			if a.nextOnBlock == nil {
+				delete(s.blockRoutes, id)
+			} else {
+				s.blockRoutes[id] = a.nextOnBlock
+			}
+		} else {
+			for p := s.blockRoutes[id]; p != nil; p = p.nextOnBlock {
+				if p.nextOnBlock == a {
+					p.nextOnBlock = a.nextOnBlock
+					break
+				}
+			}
 		}
+		a.nextOnBlock = nil
 		s.mu.Unlock()
 		s.notifyBlockObservation()
 		release()
@@ -142,7 +163,37 @@ func (a *networkAttempt) release() {
 	}
 }
 
-func (s *Server) nextResourceAttempt(r *http.Request, attempts *resourceAttempts, c *resourceCandidates) (http.RoundTripper, int, *networkAttempt, bool) {
+func (p *routeProgress) triedIPs() map[string]bool {
+	if p.tried == nil {
+		p.tried = make(map[string]bool)
+	}
+	if p.ordinary != nil {
+		if ip := p.ordinary.currentIP(); ip != "" {
+			p.tried[ip] = true
+			if p.used == 1 {
+				p.soleIP = ip
+			}
+		}
+	}
+	return p.tried
+}
+
+func (p *routeProgress) takeIP(ip string, remaining int) {
+	p.tried[ip] = true
+	if p.used == 0 && remaining == 1 {
+		p.soleIP = ip
+	}
+	p.used++
+	p.more = remaining > 1
+}
+
+func (s *Server) nextResourceAttempt(r *http.Request, attempts *resourceAttempts, c *resourceCandidates) (transport http.RoundTripper, remaining int, observation *networkAttempt, ok bool) {
+	race := attempts.activeRace()
+	if race != nil {
+		race.mu.Lock()
+		defer race.mu.Unlock()
+	}
+	defer func() { c.more = ok && remaining > 1 }()
 	h := s.cfg.DownloadRoutes
 	if h == nil {
 		for {
@@ -166,7 +217,7 @@ func (s *Server) nextResourceAttempt(r *http.Request, attempts *resourceAttempts
 	if !attempts.persistent && c.used >= limit {
 		return nil, 0, nil, false
 	}
-	a := &networkAttempt{history: h, parent: r.Context(), key: routeKey{host: r.URL.Hostname()}, source: source, sharedSampleDeadline: attempts.redirects > 0}
+	a := &networkAttempt{history: h, parent: r.Context(), key: routeKey{host: r.URL.Hostname()}, source: source, sharedSampleDeadline: attempts.redirects != nil && attempts.redirects.Load() > 0}
 	if h.direct && s.cfg.DirectCandidates != nil {
 		selectionNeedBy := func() time.Time {
 			if b := attempts.routing; b != nil && !b.dispatched {
@@ -178,18 +229,7 @@ func (s *Server) nextResourceAttempt(r *http.Request, attempts *resourceAttempts
 			return time.Time{}
 		}
 		current := s.cfg.DirectCandidates.Current(r.URL.String())
-		if c.tried == nil {
-			c.tried = make(map[string]bool)
-		}
-		if c.ordinary != nil {
-			if ip := c.ordinary.currentIP(); ip != "" {
-				c.tried[ip] = true
-				if c.used == 1 {
-					c.soleIP = ip
-				}
-			}
-		}
-		tried := c.tried
+		tried := c.triedIPs()
 
 		if c.used == 1 && c.attempts.RetrySingle && len(current) == 1 && current[0].IP == c.soleIP {
 			tried = nil // The sole pinned path gets the existing single body retry.
@@ -197,21 +237,24 @@ func (s *Server) nextResourceAttempt(r *http.Request, attempts *resourceAttempts
 		selected, count, valid := h.chooseForAttempt(a.key.host, current, tried, selectionNeedBy(), attempts, c)
 		if !valid && c.used == 0 {
 			discovery, cancel := context.WithTimeout(r.Context(), discoveryBudget(r.Context(), s.cfg.DownloadTimeout, attempts.fallbackDeadline))
+			if race != nil {
+				race.mu.Unlock()
+			}
 			current, _ = s.cfg.DirectCandidates.Candidates(discovery, r.URL.String())
 			cancel()
+			if race != nil {
+				race.mu.Lock()
+				tried = c.triedIPs()
+			}
 			a.sharedSampleDeadline = true
 			selected, count, valid = h.chooseForAttempt(a.key.host, current, tried, selectionNeedBy(), attempts, c)
 		}
 		if count > 0 {
-			if c.used == 0 && count == 1 {
-				c.soleIP = selected.IP
-			}
-			c.tried[selected.IP] = true
 			remaining := count
 			if !attempts.persistent {
 				remaining = min(count, limit-c.used)
 			}
-			c.used++
+			c.takeIP(selected.IP, remaining)
 			a.key.ip, a.reserved, a.started = selected.IP, true, time.Now()
 			c.path = selected.IP
 			return selected.Transport, remaining, a, true

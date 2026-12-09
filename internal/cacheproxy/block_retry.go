@@ -260,11 +260,13 @@ func (a *blockAddresses) retireMissingLocked(original string) {
 	}
 }
 
-// One logical block selects its initial route once,
+// One logical block owns the first dispatch and at most one promotion race,
 // even if a later retry refreshes the signed URL or recreates its cursor.
 type blockRouting struct {
+	progress    *blocksched.Progress
 	firstNeedBy func() time.Time
 	dispatched  bool
+	raced       bool
 }
 
 func (w *downloadSession) fetchBlock(ctx context.Context, block int64, progress *blocksched.Progress) error {
@@ -275,7 +277,7 @@ func (w *downloadSession) fetchBlock(ctx context.Context, block int64, progress 
 	}
 	var routing *blockRouting
 	if routes := w.s.cfg.DownloadRoutes; routes != nil && routes.direct && w.s.cfg.DirectCandidates != nil {
-		routing = &blockRouting{firstNeedBy: func() time.Time {
+		routing = &blockRouting{progress: progress, firstNeedBy: func() time.Time {
 			return w.s.scheduler.FirstDispatchNeedBy(task)
 		}}
 	}
@@ -412,29 +414,35 @@ retryBlock:
 			if retry.origin != nil && !retry.origin.more {
 				retry.origin = nil
 			}
-			if errors.Is(err, errReselectSource) {
-				retries[key] = retry
-				continue retryBlock
-			}
-			if !errors.Is(err, errUpstreamDownload) {
+			reselect := errors.Is(err, errReselectSource)
+			if !reselect && !errors.Is(err, errUpstreamDownload) {
 				return err
 			}
-			rejected := attempts.rejectedURL
-			if rejected != "" {
+			rejected := attempts.rejectedURLs
+			if len(rejected) > 0 {
 				w.refreshAddresses(w.addressCtx, true)
-				if rejected != key {
-					final := retries[rejected]
-					final.backoff.fail(time.Now())
-					retries[rejected] = final
+				for _, target := range rejected {
+					if target != key {
+						final := retries[target]
+						final.backoff.fail(time.Now())
+						retries[target] = final
+					}
 				}
 			}
-			if rejected != key && retry.origin != nil {
-				// The entry still has an untried route of its own.
-				retry.ipUntil = time.Time{}
-			} else if rejected == "" && !attempts.retryAt.IsZero() {
-				retry.ipUntil = attempts.retryAt
-			} else {
-				retry.backoff.fail(time.Now())
+			entryRejected := slices.Contains(rejected, key)
+			if !reselect || entryRejected {
+				if retry.origin != nil && !entryRejected {
+					// The entry still has an untried route of its own.
+					retry.ipUntil = time.Time{}
+				} else if len(rejected) == 0 && !attempts.retryAt.IsZero() {
+					retry.ipUntil = attempts.retryAt
+				} else {
+					retry.backoff.fail(time.Now())
+				}
+			}
+			retries[key] = retry
+			if reselect {
+				continue retryBlock
 			}
 			// Signed redirect targets can change on every pass. Discard obsolete path history.
 			for method, b := range paths {
@@ -442,7 +450,6 @@ retryBlock:
 					delete(paths, method)
 				}
 			}
-			retries[key] = retry
 			attempted = true
 			w.f.log.Debug("视频块等待重试", "event_name", "block_retry", "error", applog.SafeError(err), "block", block, "upstream_host", v.host, "retry_at", maxTime(retry.backoff.until, retry.ipUntil))
 		}
@@ -516,6 +523,10 @@ func (a *resourceAttempts) failedPath(c *resourceCandidates, sharedUntil time.Ti
 	if !sharedUntil.IsZero() {
 		a.retryAt = earlier(a.retryAt, sharedUntil)
 		return
+	}
+	if race := a.race; race != nil {
+		race.mu.Lock()
+		defer race.mu.Unlock()
 	}
 	key := methodKey{c.target, c.path}
 	b := a.paths[key]

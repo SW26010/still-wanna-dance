@@ -8,8 +8,10 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"still-wanna-dance/internal/upstreamrequest"
@@ -151,6 +153,175 @@ func TestRangeRedirectBudgetSurvivesBodyFailures(t *testing.T) {
 			if !errors.Is(err, errTooManyVideoRedirects) || calls.Load() != want {
 				t.Fatalf("calls=%d want=%d err=%v", calls.Load(), want, err)
 			}
+		})
+	}
+}
+
+func TestPromotedBlockSharesRangeRedirectBudget(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const host = "play.udon.dance"
+		entry := videoURL(payload)
+		type request struct {
+			hop  string
+			next chan string // Empty for a valid Range response.
+		}
+		sent := make(chan request, 2)
+		transport := resourceTransportFunc(func(r *http.Request) (*http.Response, error) {
+			reply := make(chan string, 1)
+			sent <- request{r.URL.Query().Get("hop"), reply}
+			select {
+			case hop := <-reply:
+				if hop == "" {
+					return fixtureRangeResponse(r, payload), nil
+				}
+				return &http.Response{StatusCode: 302, Header: http.Header{"Location": {entry + "&hop=" + hop}}, Body: http.NoBody, Request: r}, nil
+			case <-r.Context().Done():
+				return nil, r.Context().Err()
+			}
+		})
+		var routes routeFixture
+		for _, ip := range []string{"192.0.2.1", "192.0.2.2"} {
+			routes = append(routes, upstreamrequest.Candidate{Host: host, IP: ip, Mode: "direct", Transport: transport})
+		}
+		history := NewDownloadRoutes(true, "")
+		s := redirectRaceServer(t, routes, history)
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		next := func(want string) chan string {
+			t.Helper()
+			r := receiveDemandEvent(t, sent)
+			if r.hop != want {
+				t.Fatalf("received hop %q, want %q", r.hop, want)
+			}
+			return r.next
+		}
+		prepared := make(chan error, 1)
+		go func() { _, err := s.Prefetch(ctx, entry); prepared <- err }()
+		next("") <- "1" // One hop was used before promotion.
+		primary := next("1")
+		for _, c := range routes {
+			history.record(routeKey{host, c.IP}, "download", DefaultBlockSize, false, time.Second)
+		}
+		result := make(chan *responseRecorder, 1)
+		go func() { result <- requestContext(ctx, s, http.MethodGet, entry, nil) }()
+		backup := next("1")
+		for _, hop := range []string{"2", "3"} {
+			primary <- hop
+			primary = next(hop)
+			backup <- hop
+			backup = next(hop)
+		}
+		primary <- "4" // A sixth hop must not start while the other branch can deliver.
+		synctest.Wait()
+		if len(sent) != 0 {
+			t.Fatal("sent a sixth redirect in the same pass")
+		}
+		backup <- ""
+		assertResponse(t, receiveDemandEvent(t, result), http.StatusOK, payload)
+		if err := receiveDemandEvent(t, prepared); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+func TestBlockRetriesRemainingFinalIPAfterRedirect(t *testing.T) {
+	for _, mode := range []string{"serial", "race", "race-with-distinct-final-URLs", "serial-503", "race-503"} {
+		t.Run(mode, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				racing := strings.HasPrefix(mode, "race")
+				distinct := mode == "race-with-distinct-final-URLs"
+				unavailable := strings.HasSuffix(mode, "-503")
+				const entryHost, finalHost = "play.udon.dance", "nya.xin.moe"
+				entry := videoURL(payload)
+				target := strings.Replace(entry, entryHost, finalHost, 1)
+				history := NewDownloadRoutes(true, "")
+				history.policyDraw = func() float64 { return 0 }
+				entered := make(chan string, 4)
+				release := [2]chan struct{}{make(chan struct{}), make(chan struct{})}
+				var entryCalls, goodCalls, rejected atomic.Int32
+				var routes routeFixture
+				for i, ip := range []string{"192.0.2.1", "192.0.2.2", "192.0.2.3", "192.0.2.4"} {
+					host := finalHost
+					if i == 0 {
+						host = entryHost
+					}
+					tr := resourceTransportFunc(func(r *http.Request) (*http.Response, error) {
+						if i == 0 {
+							if entryCalls.Add(1) > 1 {
+								return &http.Response{StatusCode: http.StatusGone, Body: http.NoBody, Request: r}, nil
+							}
+							return &http.Response{StatusCode: http.StatusFound, Header: http.Header{"Location": {target}}, Body: http.NoBody, Request: r}, nil
+						}
+						// The backup may reach its own signed URL. A later refusal of the
+						// primary's URL must leave the backup's remaining IP available.
+						if distinct && !r.URL.Query().Has("alternate") {
+							switch i {
+							case 2:
+								return &http.Response{StatusCode: http.StatusFound, Header: http.Header{"Location": {target + "&alternate=1"}}, Body: http.NoBody, Request: r}, nil
+							case 3:
+								rejected.Add(1)
+								return &http.Response{StatusCode: http.StatusForbidden, Body: http.NoBody, Request: r}, nil
+							}
+						}
+						resp := fixtureRangeResponse(r, payload)
+						if i == 3 {
+							goodCalls.Add(1)
+							return resp, nil
+						}
+						wait := func() {
+							entered <- ip
+							select {
+							case <-release[i-1]:
+								time.Sleep(time.Millisecond)
+							case <-r.Context().Done():
+							}
+						}
+						if unavailable {
+							wait()
+							return &http.Response{StatusCode: http.StatusServiceUnavailable, Body: http.NoBody, Request: r}, nil
+						}
+						resp.Body = io.NopCloser(publishReaderFunc(func(p []byte) (int, error) {
+							wait()
+							return copy(p, "truncated"), io.EOF
+						}))
+						return resp, nil
+					})
+					routes = append(routes, upstreamrequest.Candidate{Host: host, IP: ip, Mode: "direct", Transport: tr})
+				}
+				s := redirectRaceServer(t, routes, history)
+				ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
+				defer cancel()
+				prepared := make(chan error, 1)
+				go func() { _, err := s.Prefetch(ctx, entry); prepared <- err }()
+				first := receiveDemandEvent(t, entered)
+				var response chan *responseRecorder
+				if racing {
+					history.record(routeKey{finalHost, routes[2].IP}, "download", DefaultBlockSize, false, 100*time.Millisecond)
+					response = make(chan *responseRecorder, 1)
+					go func() {
+						response <- requestContext(ctx, s, http.MethodGet, entry, map[string]string{"Range": "bytes=0-"})
+					}()
+				} else {
+					close(release[0])
+				}
+				second := receiveDemandEvent(t, entered)
+				if first != routes[1].IP || second != routes[2].IP {
+					t.Fatalf("unexpected final IPs %s, %s", first, second)
+				}
+				if racing {
+					close(release[0])
+				}
+				close(release[1])
+				if err := <-prepared; err != nil || entryCalls.Load() != 1 || goodCalls.Load() != 1 {
+					t.Fatalf("entry calls=%d, healthy final IP calls=%d, err=%v", entryCalls.Load(), goodCalls.Load(), err)
+				}
+				if distinct && rejected.Load() != 1 {
+					t.Fatalf("expected one rejected final URL, got %d", rejected.Load())
+				}
+				if racing {
+					assertResponse(t, <-response, http.StatusPartialContent, payload)
+				}
+			})
 		})
 	}
 }

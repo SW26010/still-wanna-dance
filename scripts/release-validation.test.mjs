@@ -88,10 +88,10 @@ test('daily filtering and validation reuse share the documentation and delivery 
 });
 
 test('daily skips require a completed successful check on the exact comparison revision', () => {
-  const run = fixture().run;
+  const run = { ...fixture().run, event: 'push' };
   assert.equal(hasSuccessfulCheck([run], 'owner/repo', run.head_sha), true);
   assert.equal(hasSuccessfulCheck([], 'owner/repo', run.head_sha), false);
-  for (const patch of [{ head_sha: 'b'.repeat(40) }, { status: 'in_progress' }, { conclusion: 'failure' },
+  for (const patch of [{ event: 'workflow_dispatch' }, { head_sha: 'b'.repeat(40) }, { status: 'in_progress' }, { conclusion: 'failure' },
     { conclusion: 'cancelled' }, { repository: { full_name: 'other/repo' } }, { head_repository: { full_name: 'fork/repo' } }]) {
     assert.equal(hasSuccessfulCheck([{ ...run, ...patch }], 'owner/repo', run.head_sha), false);
   }
@@ -158,7 +158,7 @@ test('manual/tag checks and unavailable or invalid comparisons always require pr
 }));
 
 test('the workflow planning step skips documentation pushes/PRs but retains manual checks', () => withTemp(async root => {
-  for (const file of ['scripts/release-validation.mjs', 'webui/build-manifest.json']) {
+  for (const file of ['scripts/release-validation.mjs', 'scripts/build-info.mjs', 'webui/build-manifest.json']) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.copyFileSync(new URL('../' + file, import.meta.url), path.join(root, file));
   }
@@ -169,9 +169,9 @@ test('the workflow planning step skips documentation pushes/PRs but retains manu
   const lines = workflow.split('          script: |')[1].split(/\r?\n/).slice(1), body = [];
   for (const line of lines) { if (line && !line.startsWith('            ')) break; body.push(line.slice(12)); }
   const plan = new (Object.getPrototypeOf(async function () {}).constructor)('context', 'core', 'github', 'require', body.join('\n'));
-  const saved = Object.fromEntries(['GITHUB_WORKSPACE', 'VALIDATION_RUN_ID', 'PREVIOUS_TAG', 'RELEASE_TAG'].map(name => [name, process.env[name]]));
+  const saved = Object.fromEntries(['GITHUB_WORKSPACE', 'PRERELEASE', 'VALIDATION_RUN_ID', 'PREVIOUS_TAG', 'RELEASE_TAG'].map(name => [name, process.env[name]]));
   try {
-    Object.assign(process.env, { GITHUB_WORKSPACE: root, VALIDATION_RUN_ID: '', PREVIOUS_TAG: '', RELEASE_TAG: '' });
+    Object.assign(process.env, { GITHUB_WORKSPACE: root, PRERELEASE: 'false', VALIDATION_RUN_ID: '', PREVIOUS_TAG: '', RELEASE_TAG: '' });
     for (const [context, expected, prior = 'passed'] of [
       [{ eventName: 'push', ref: 'refs/heads/main', payload: { before: base } }, 'false'],
       [{ eventName: 'pull_request', ref: 'refs/pull/1/merge', payload: { pull_request: { base: { sha: base }, head: { sha: head } } } }, 'false'],
@@ -183,13 +183,37 @@ test('the workflow planning step skips documentation pushes/PRs but retains manu
       const github = { rest: { actions: { listWorkflowRuns() {} } }, paginate: async (_method, params) => {
         assert.equal(params.workflow_id, 'check.yml'); assert.equal(params.head_sha, base);
         if (prior === 'unavailable') throw Error('API unavailable');
-        return prior === 'passed' ? [{ ...fixture().run, head_sha: base }] : [];
+        return prior === 'passed' ? [{ ...fixture().run, event: 'push', head_sha: base }] : [];
       } };
       await plan({ ...context, repo: { owner: 'owner', repo: 'repo' } },
         { setOutput: (name, value) => { outputs[name] = value; }, info: () => {}, warning: () => {} }, github, createRequire(import.meta.url));
       assert.equal(outputs.product, expected);
       assert.equal(outputs.reuse, 'false');
+      assert.equal(outputs.release_kind, '');
     }
+    const context = { eventName: 'workflow_dispatch', ref: 'refs/heads/main', payload: {}, repo: {} };
+    const runPlan = async () => {
+      const outputs = {};
+      const core = { setOutput: (name, value) => { outputs[name] = value; }, info() {}, summary: { addRaw() { return this; }, async write() {} } };
+      const github = { rest: { repos: { listReleases() {} } }, paginate: async () => [
+        { tag_name: 'v3.0.0', prerelease: true }, { tag_name: 'v2.0.0-beta.1' }, { tag_name: 'v1.6.0' },
+      ] };
+      await plan(context, core, github, createRequire(import.meta.url));
+      return outputs;
+    };
+    for (const [tag, requestPreview, kind, previous] of [
+      ['v1.7.0', 'false', 'formal', 'v1.6.0'],
+      ['v1.8.0-beta.1', 'false', 'prerelease', ''],
+      ['v1.8.0', 'true', 'prerelease', ''],
+    ]) {
+      Object.assign(process.env, { RELEASE_TAG: tag, PRERELEASE: requestPreview });
+      const result = await runPlan();
+      assert.equal(result.release_kind, kind);
+      assert.equal(result.previous_tag, previous);
+    }
+    process.env.RELEASE_TAG = 'v1.7.0';
+    process.env.VALIDATION_RUN_ID = '100';
+    await assert.rejects(runPlan, /does not use validation_run_id/);
   } finally {
     for (const [name, value] of Object.entries(saved)) { if (value === undefined) delete process.env[name]; else process.env[name] = value; }
   }

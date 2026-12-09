@@ -63,7 +63,7 @@ Mihomo 完整配置的真实浏览器联调可设置 `SWD_MIHOMO_CONFIG_BROWSER_
 
 CI 浏览器失败保留 trace 与截图；产品检查、race 和按需打包各自运行。上述原则的失败对照与适用边界见 [CI 稳定性验证](validation/ci-stability-20261028.md)；近期完整本机检查与六组并行的结果见 [2026-11-17 验证](validation/local-full-checks-20261117.md)。验证记录描述当时构建，不替代本节现行规则。
 
-PR/main 的 `check` 工作流照常启动，工具和仓库检查保留。普通 push 比较整个 `before..HEAD`，PR 比较合并基点到分支 head；删除和重命名同时检查原、新路径。仅当全部改动属于明确的非业务范围，且比较起点在同一工作流中已有成功检查，才跳过产品作业与 race 测试。日常 race 作业只报告无需检查，跳过源码检出、工具链安装和测试，以保持 `race (0)` 状态名稳定。没有成功记录（包括检查仍在执行或失败）、历史不可用或 API 查询失败时保留业务检查。手动运行和版本 tag 不使用这条日常跳过规则，未执行的检查不能成为正式发行的完整验证基线。
+PR/main 的 `check` 工作流照常启动，工具和仓库检查保留。普通 push 比较整个 `before..HEAD`，PR 比较合并基点到分支 head；删除和重命名同时检查原、新路径。仅当全部改动属于明确的非业务范围，且比较起点在同一工作流中已有成功的 push／PR 检查，才跳过产品作业与 race 测试。日常 race 作业只报告无需检查，跳过源码检出、工具链安装和测试，以保持 `race (0)` 状态名稳定。没有成功记录（包括检查仍在执行或失败）、历史不可用或 API 查询失败时保留业务检查。手动运行的检查范围见[打包说明](packaging.md)。推送标签只记录版本。未执行的检查不能成为正式发行的完整验证基线。
 
 非业务范围与发行验证复用共用 `scripts/release-validation.mjs` 的分类：明确列出的交付文件、说明文档，以及验收／证据等约定目录的静态资料。不能将整个 `docs/` 视为非业务：前端构建清单声明的输入和产物始终需要产品验证，未知资料或代码也默认需要检查。只在作业条件中分流，避免整条工作流被路径过滤后缺少必需状态。
 
@@ -173,7 +173,7 @@ Windows 测试统一通过 `scripts/with-test-temp.ps1` 运行，定向检查也
 
 同轮本地验证：使用 Go 1.27.3 后 46 个 Node 工具测试及全部跟踪 Go 包的 vet 通过。Go 检查限定 `cmd`、`internal`、`data`、`experiments`，避免本地忽略目录中的历史探针被 `./...` 收集；CI 干净检出保留 `./...`。首次包测试仅 Console 的临时 hosts 夹具发生一次替换拒绝访问，其他包通过；原用例连续 10 次复核及 Console 整包复核通过（85.440 秒），未修改产品文件操作或放宽测试。过程中的旧 Go 拒绝、历史探针加载失败和夹具失败均保留在同一忽略目录，最终结果见 `windows-node-toolchain-after.log`、`windows-tracked-go-after.log`、`windows-tracked-vet-after.log`、`consent-startup-recheck.log` 与 `windows-console-recheck.log`。
 
-Windows CI 的 PR 和 main push 运行代表性 race；手动或版本 tag 检查额外运行全包 race。独立作业下载固定的 w64devkit 2.10.0 并核对 SHA256，再设置 `CGO_ENABLED=1` 和 `CC`。Windows 下大量 SQLite 测试开启 race 后整包超过 Go 默认的 10 分钟上限，因此缓存和 Console 包由 `scripts/test-race-shard.ps1` 依据 Go 列出的顶层测试分为六组；每个测试及其子测试恰好分配一组，其余包在六组外统一检查一次，CI 由第 0 组负责。每组设 45 分钟的整包期限，测试自身的等待期限不变。本机使用同版本 GCC，运行 `./scripts/release-preflight.ps1 -Scope race`；`test-race-all.ps1` 通过六个独立 PowerShell 后台任务同时执行各组，沿用当前工具链与临时目录隔离。定向使用上述 `-RaceShard` 入口，避免重复检查或遗漏其余包；工具及验证日志保存在忽略目录 `artifacts/`，不依赖全局 PATH。此前三组在本机通过，但 CI 第 2 组触及 45 分钟整包上限；改为六组以减小每组工作量，保留原失败记录和测试期限。
+Windows CI 的 PR 和 main push 运行代表性 race；手动完整检查与正式发行额外运行全包 race。独立作业下载固定的 w64devkit 2.10.0 并核对 SHA256，再设置 `CGO_ENABLED=1` 和 `CC`。Windows 下大量 SQLite 测试开启 race 后整包超过 Go 默认的 10 分钟上限，因此缓存和 Console 包由 `scripts/test-race-shard.ps1` 依据 Go 列出的顶层测试分为六组；每个测试及其子测试恰好分配一组，其余包在六组外统一检查一次，CI 由第 0 组负责。每组设 45 分钟的整包期限，测试自身的等待期限不变。本机使用同版本 GCC，运行 `./scripts/release-preflight.ps1 -Scope race`；`test-race-all.ps1` 通过六个独立 PowerShell 后台任务同时执行各组，沿用当前工具链与临时目录隔离。定向使用上述 `-RaceShard` 入口，避免重复检查或遗漏其余包；工具及验证日志保存在忽略目录 `artifacts/`，不依赖全局 PATH。此前三组在本机通过，但 CI 第 2 组触及 45 分钟整包上限；改为六组以减小每组工作量，保留原失败记录和测试期限。
 
 真实磁盘耗尽是独立的 Windows 环境检查，不在普通测试中自动执行。`scripts/test-storage-full.ps1` 使用 Hyper-V 的虚拟磁盘命令创建新的固定 128 MiB NTFS 镜像；只接受本仓库 `artifacts/` 下的测试二进制和证据目录，校验新磁盘身份及容量后才初始化，并为宿主卷保留至少 512 MiB 空间。测试再次校验卷标记与容量，分别填满块、发布和数据库所在的可丢弃卷，检查错误、关闭、清理及已提交数据；结束后卸载并删除本次镜像，保留日志与 `result.json`。不接受现有磁盘号或镜像路径，不填满日常使用的卷。构建不需管理员权限，挂载阶段需要 Windows 管理员令牌；UAC 未确认时此项仍为未验证。
 

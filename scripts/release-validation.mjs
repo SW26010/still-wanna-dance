@@ -39,7 +39,7 @@ export function needsProductValidation({ eventName, ref, before, base, head }, r
 // The caller obtains runs from this repository's check.yml endpoint. Daily
 // checks can inherit success; a release baseline still needs every full step.
 export function hasSuccessfulCheck(runs, repository, revision) {
-  return runs.some(run => run.head_sha === revision && run.repository?.full_name === repository &&
+  return runs.some(run => (run.event === 'push' || run.event === 'pull_request') && run.head_sha === revision && run.repository?.full_name === repository &&
     run.head_repository?.full_name === repository && run.status === 'completed' && run.conclusion === 'success');
 }
 

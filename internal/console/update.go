@@ -88,7 +88,7 @@ func checkLatestRelease(ctx context.Context, client *http.Client, build buildinf
 		result.Reason = "not_found"
 		return result
 	}
-	if build.Kind == "development" || !semver.IsValid(build.Version) {
+	if !semver.IsValid(build.Version) {
 		result.Reason = "version"
 		return result
 	}

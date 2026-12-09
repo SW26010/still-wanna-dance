@@ -6,31 +6,33 @@ on:
         description: 'Version to publish from the selected ref (empty = checks only)'
         type: string
         default: ''
+      prerelease:
+        description: 'Fast pre-release (automatic for suffixed tags, optional for a plain tag)'
+        type: boolean
+        default: false
       validation_run_id:
-        description: 'Reuse a successful full check run for delivery/docs-only changes (optional)'
+        description: 'Reuse a full check for checks-only runs (optional)'
         type: string
         default: ''
       previous_tag:
-        description: 'Upgrade baseline (empty = most recently published version)'
+        description: 'Upgrade baseline (empty = previous stable for full releases)'
         type: string
         default: ''
   push:
     branches:
       - main
-    tags:
-      - 'v[0-9]*'
   pull_request:
 permissions:
   contents: read
 concurrency:
   # Keep release attempts for one tag serialized; cancel superseded branch/PR checks.
-  group: check-${{ inputs.release_tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || format('{0}-{1}', github.event_name, github.ref_name) }}
+  group: check-${{ inputs.release_tag || format('{0}-{1}', github.event_name, github.ref_name) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')) }}
 env:
-  RELEASE_TAG: ${{ inputs.release_tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
+  RELEASE_TAG: ${{ inputs.release_tag || '' }}
 jobs:
   repository:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+    if: github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/repository-artifacts.yml
 
   validation:
@@ -39,6 +41,7 @@ jobs:
       contents: read
       actions: read
     outputs:
+      release_kind: ${{ steps.plan.outputs.release_kind }}
       reuse: ${{ steps.plan.outputs.reuse }}
       product: ${{ steps.plan.outputs.product }}
       previous_tag: ${{ steps.plan.outputs.previous_tag }}
@@ -50,6 +53,7 @@ jobs:
         id: plan
         uses: actions/github-script@v9
         env:
+          PRERELEASE: ${{ inputs.prerelease }}
           VALIDATION_RUN_ID: ${{ inputs.validation_run_id }}
           PREVIOUS_TAG: ${{ inputs.previous_tag }}
         with:
@@ -58,6 +62,11 @@ jobs:
             const {pathToFileURL} = require('node:url');
             const path = require('node:path');
             const {checkValidationReuse, needsProductValidation, hasSuccessfulCheck} = await import(pathToFileURL(path.join(process.env.GITHUB_WORKSPACE, 'scripts/release-validation.mjs')).href);
+            const tag = process.env.RELEASE_TAG;
+            const preview = tag && (tag.includes('-') || process.env.PRERELEASE === 'true');
+            const kind = tag ? (preview ? 'prerelease' : 'formal') : '';
+            core.setOutput('release_kind', kind);
+            if (tag && process.env.VALIDATION_RUN_ID) throw Error('Publication does not use validation_run_id');
             let product = needsProductValidation({
               eventName: context.eventName, ref: context.ref, before: context.payload.before,
               base: context.payload.pull_request?.base.sha, head: context.payload.pull_request?.head.sha,
@@ -73,7 +82,7 @@ jobs:
               }
             }
             core.setOutput('product', String(product));
-            core.info(product ? 'Product checks required (changed inputs or no verified prior result).' : 'Documentation/delivery-only changes with successful prior checks; product and race checks are not required.');
+            core.info(preview ? 'Fast pre-release: package verification only.' : product ? 'Product checks required (changed inputs or no verified prior result).' : 'Documentation/delivery-only changes with successful prior checks; product and race checks are not required.');
             core.setOutput('reuse', 'false');
             const id = process.env.VALIDATION_RUN_ID;
             if (id) {
@@ -89,18 +98,21 @@ jobs:
               await core.summary.addHeading('Reused full product validation').addLink(`Run ${run.id} (${run.head_sha})`, run.html_url).addRaw(`\n\nDelivery/docs-only changes: ${files.length}\n`).write();
             }
             let previous = process.env.PREVIOUS_TAG;
-            if (process.env.RELEASE_TAG) {
-              if (!/^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(process.env.RELEASE_TAG)) throw Error('Invalid release_tag');
-              if (!previous) {
+            if (tag) {
+              const {versionTag} = await import(pathToFileURL(path.join(process.env.GITHUB_WORKSPACE, 'scripts/build-info.mjs')).href);
+              if (!versionTag.test(tag)) throw Error('Invalid release_tag');
+              if (!previous && !preview) {
                 const releases = await github.paginate(github.rest.repos.listReleases, {...context.repo, per_page: 100});
-                previous = releases.filter(r => !r.draft && r.tag_name !== process.env.RELEASE_TAG && /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(r.tag_name)).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))[0]?.tag_name || '';
+                previous = releases.filter(r => !r.draft && !r.prerelease && !r.tag_name.includes('-') && r.tag_name !== tag && versionTag.test(r.tag_name)).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))[0]?.tag_name || '';
               }
-              if (previous && (!/^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(previous) || previous === process.env.RELEASE_TAG)) throw Error('Invalid previous_tag');
-              await core.summary.addRaw(`\nUpgrade baseline: ${previous || 'none (first publication; no cross-version claim)'}\n`).write();
+              if (previous && (!versionTag.test(previous) || previous === tag)) throw Error('Invalid previous_tag');
+              await core.summary.addRaw(`\nUpgrade baseline: ${previous || 'none'}\n`).write();
             }
             core.setOutput('previous_tag', previous);
 
   tools:
+    needs: validation
+    if: needs.validation.outputs.release_kind != 'prerelease'
     runs-on: windows-latest
     env:
       GOTOOLCHAIN: local
@@ -150,7 +162,7 @@ jobs:
         if: github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/'))
         run: ./scripts/release-preflight.ps1 -Scope product -Representative
       - name: Full product checks
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+        if: github.event_name == 'workflow_dispatch'
         run: ./scripts/release-preflight.ps1 -Scope product
       - if: failure()
         uses: actions/upload-artifact@v4
@@ -170,7 +182,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON((github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && '[0,1,2,3,4,5]' || '[0]') }}
+        shard: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '[0,1,2,3,4,5]' || '[0]') }}
     env:
       GOTOOLCHAIN: local
       CGO_ENABLED: '1'
@@ -203,7 +215,7 @@ jobs:
           if (!(Test-Path -LiteralPath $compiler)) { throw 'Windows GCC is missing.' }
           "CC=$compiler" >> $env:GITHUB_ENV
       - name: Full Windows race shard
-        if: needs.validation.outputs.product == 'true' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/'))
+        if: needs.validation.outputs.product == 'true' && github.event_name == 'workflow_dispatch'
         run: ./scripts/release-preflight.ps1 -Scope race -RaceShard ${{ matrix.shard }}
       - name: Representative race checks
         if: needs.validation.outputs.product == 'true' && (github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')))
@@ -219,13 +231,16 @@ jobs:
   package:
     needs: [validation, tools, repository, test, race]
     if: >-
-      always() && !cancelled() && (startsWith(github.ref, 'refs/tags/') || inputs.release_tag != '') &&
-      needs.validation.result == 'success' && needs.tools.result == 'success' && needs.repository.result == 'success' &&
-      (needs.validation.outputs.reuse == 'true' || (needs.test.result == 'success' && needs.race.result == 'success'))
+      always() && !cancelled() && github.event_name == 'workflow_dispatch' && inputs.release_tag != '' &&
+      needs.validation.result == 'success' && needs.repository.result == 'success' &&
+      ((needs.validation.outputs.release_kind == 'prerelease' && needs.tools.result == 'skipped' &&
+        needs.test.result == 'skipped' && needs.race.result == 'skipped') ||
+       (needs.validation.outputs.release_kind == 'formal' && needs.tools.result == 'success' && needs.test.result == 'success' && needs.race.result == 'success'))
     runs-on: windows-latest
     env:
       GOTOOLCHAIN: local
       DOTNET_SYSTEM_NET_HTTP_SOCKETSHTTPHANDLER_HTTP2SUPPORT: '0'
+      SWD_RELEASE_KIND: ${{ needs.validation.outputs.release_kind }}
       PREVIOUS_TAG: ${{ needs.validation.outputs.previous_tag }}
     steps:
       - uses: actions/checkout@v4
@@ -291,7 +306,9 @@ jobs:
           if-no-files-found: ignore
 
   release:
-    needs: [package]
+    needs: [package, validation]
+    env:
+      SWD_RELEASE_KIND: ${{ needs.validation.outputs.release_kind }}
     if: always() && !cancelled() && needs.package.result == 'success'
     runs-on: windows-latest
     permissions:
@@ -317,7 +334,7 @@ jobs:
             const tag = process.env.RELEASE_TAG;
             const names = releaseNames(tag);
             const manifest = checkReleaseManifest(JSON.parse(fs.readFileSync(path.join('artifacts', names.manifest), 'utf8')));
-            if (manifest.tag !== tag || manifest.revision !== context.sha || manifest.repository !== `${context.repo.owner}/${context.repo.repo}`) throw Error('Release does not match this workflow commit');
+            if (manifest.kind !== process.env.SWD_RELEASE_KIND || manifest.tag !== tag || manifest.revision !== context.sha || manifest.repository !== `${context.repo.owner}/${context.repo.repo}`) throw Error('Release does not match this workflow commit');
             for (const asset of manifest.assets) {
               const file = path.join('artifacts', asset.name);
               if (fs.statSync(file).size !== asset.bytes || sha256(file) !== asset.sha256) throw Error(`Corrupt artifact: ${asset.name}`);
@@ -339,7 +356,7 @@ jobs:
           name: ${{ env.RELEASE_TAG }}
           body_path: artifacts/still-wanna-dance-${{ env.RELEASE_TAG }}-release-notes.md
           draft: true
-          prerelease: ${{ contains(env.RELEASE_TAG, '-') }}
+          prerelease: ${{ env.SWD_RELEASE_KIND == 'prerelease' }}
           make_latest: 'false'
           overwrite_files: false
           fail_on_unmatched_files: true
@@ -372,7 +389,7 @@ jobs:
             }
             let publishedRelease;
             try {
-              ({ data: publishedRelease } = await github.rest.repos.updateRelease({ ...context.repo, release_id, draft: false, prerelease: process.env.RELEASE_TAG.includes('-'), make_latest: 'false' }));
+              ({ data: publishedRelease } = await github.rest.repos.updateRelease({ ...context.repo, release_id, draft: false, prerelease: process.env.SWD_RELEASE_KIND === 'prerelease', make_latest: 'false' }));
               // The package job already rebuilt these exact bytes independently.
               await exec.exec('pwsh', ['-NoProfile', '-File', 'scripts/with-test-temp.ps1', 'node', 'scripts/release.mjs', 'verify-published-assets', '--manifest', path.join('artifacts', names.manifest)]);
             } catch (error) {

@@ -45,7 +45,7 @@ function About({paths,heading='h1',update,refreshUpdate,updateUnavailable=false}
       </Link>
     </Tooltip>}><dl>
       <dt>版本</dt><dd className="inline"><span>{build.version}</span><Button size="small" appearance="subtle" disabled={!refreshUpdate||updateUnavailable||busy} disabledFocusable={!refreshUpdate||updateUnavailable||busy} onClick={()=>void check()}>检查更新</Button><span role="status" aria-live="polite">{!refreshUpdate?'同意使用条款后可检查更新':busy?'正在检查更新…':updateUnavailable?'检查结果未知':current?.result==='available'&&current.latestVersion&&current.releaseURL?<>发现新版本 <Link href={current.releaseURL} target="_blank" rel="noopener noreferrer">{current.latestVersion}</Link></>:current?.result==='current'?<>暂无更新 · 上次检查：{date(current.checkedAt)}</>:current?.reason==='not_found'?'未找到正式版，检查结果未知':current?.reason==='version'?'当前版本无法比较':current?.reason==='failed'?'检查失败，结果未知':'检查结果未知'}</span></dd>
-      <dt>构建类型</dt><dd>{build.kind === 'formal' ? '正式发行' : build.kind === 'rebuild' ? '对应源码重建' : '开发构建'}{build.dirty ? '（含未提交修改或无法确认源码状态）' : ''}</dd>
+      <dt>构建类型</dt><dd>{build.kind === 'formal' ? '正式发行' : build.kind === 'prerelease' ? '预发行' : build.kind === 'rebuild' ? '对应源码重建' : '开发构建'}{build.dirty ? '（含未提交修改或无法确认源码状态）' : ''}</dd>
       <dt>源码提交</dt><dd>{build.revision || '未记录'}</dd>
       <dt>构建时间（UTC）</dt><dd>{build.builtAtUtc || '未记录'}</dd>
       <dt>目标平台</dt><dd>{build.target}</dd><dt>Go 工具链</dt><dd>{build.toolchain}</dd>

@@ -7,6 +7,7 @@ import { localVersion, identityFlags, checkBuildMetadata } from './build-info.mj
 test('build arguments preserve development identity for versioned builds and reject invalid labels', () => {
   assert.match(identityFlags({version:'dev-test'}), /Kind=development/);
   for (const version of ['v1.2.3', 'v1.2.3-beta.1']) assert.match(identityFlags({version}), /Kind=development/);
+  assert.throws(() => identityFlags({kind:'formal', version:'v1.2.3-beta.1'}));
   for (const version of ['v1.02.3', 'v1.2.3-beta..1', '1.2.3', 'dev -X injected=yes', 'dev\n-X injected=yes', '../dev']) {
     assert.throws(() => localVersion(version));
     assert.throws(() => identityFlags({version}));

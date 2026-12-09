@@ -23,7 +23,7 @@ func TestUpdateBrowser(t *testing.T) {
 	}
 	c := testConsole(t)
 	previousVersion, previousKind, previousRevision := buildinfo.Version, buildinfo.Kind, buildinfo.SourceRevision
-	buildinfo.Version, buildinfo.Kind, buildinfo.SourceRevision = "v1.0.0-beta.4", "rebuild", strings.Repeat("a", 40)
+	buildinfo.Version, buildinfo.Kind, buildinfo.SourceRevision = "v1.0.0-beta.4", "development", strings.Repeat("a", 40)
 	t.Cleanup(func() {
 		buildinfo.Version, buildinfo.Kind, buildinfo.SourceRevision = previousVersion, previousKind, previousRevision
 	})

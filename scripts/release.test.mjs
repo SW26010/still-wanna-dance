@@ -16,6 +16,7 @@ function fixture() {
 }
 test('formal manifest binds both exact release assets and rebuild evidence', () => {
   const m = fixture(); assert.doesNotThrow(() => checkReleaseManifest(m));
+  assert.doesNotThrow(() => checkReleaseManifest({...m, kind:'prerelease'}));
   for (const patch of [{ kind: 'development' }, { tag: 'dirty' }, { revision: '' }, { assets: [m.assets[0]] }, { assets: [m.assets[0], m.assets[0]] }, { independentRebuild: { verified: false } }, { acceptedRisks: undefined }, { acceptedRisks: [{ status: 'unreviewed' }] }]) assert.throws(() => checkReleaseManifest({ ...m, ...patch }));
   for (const patch of [{ name: '../source.tar.gz' }, { sha256: 'bad' }, { url: 'https://example.invalid/source' }, { bytes: 0 }]) assert.throws(() => checkReleaseManifest({ ...m, assets: [m.assets[0], { ...m.assets[1], ...patch }] }));
 });

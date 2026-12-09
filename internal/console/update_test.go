@@ -29,11 +29,12 @@ func TestCheckLatestRelease(t *testing.T) {
 		name, build, kind, body, result, reason, version string
 		status                                           int
 	}{
-		{"beta to stable", "v1.0.0-beta.4", "formal", `[{"tag_name":"v1.0.0"}]`, "available", "", "v1.0.0", 200},
+		{"beta to stable", "v1.7.0-beta.1", "prerelease", `[{"tag_name":"v1.7.0"}]`, "available", "", "v1.7.0", 200},
 		{"same version", "v1.0.0", "formal", `[{"tag_name":"v1.0.0"}]`, "current", "", "", 200},
 		{"newer local beta", "v1.1.0-beta.1", "formal", `[{"tag_name":"v1.0.0"}]`, "current", "", "", 200},
 		{"numeric comparison", "v1.0.9", "formal", `[{"tag_name":"v1.0.10"}]`, "available", "", "v1.0.10", 200},
-		{"development", "v0.1.0", "development", `[{"tag_name":"v1.0.0"}]`, "unknown", "version", "", 200},
+		{"development", "v0.1.0", "development", `[{"tag_name":"v1.0.0"}]`, "available", "", "v1.0.0", 200},
+		{"dev to stable ignores prereleases", "v1.0.0-dev", "development", `[{"tag_name":"v1.1.0","prerelease":true},{"tag_name":"v3.0.0-beta"},{"tag_name":"v1.0.0"}]`, "available", "", "v1.0.0", 200},
 		{"invalid local version", "dev", "rebuild", `[{"tag_name":"v1.0.0"}]`, "unknown", "version", "", 200},
 		{"no release", "v1.0.0", "formal", `not found`, "unknown", "not_found", "", 404},
 		{"rate limited", "v1.0.0", "formal", `rate limited`, "unknown", "failed", "", 403},
@@ -90,7 +91,7 @@ func TestUpdatePaginatesAndChoosesNewestFormalVersion(t *testing.T) {
 func TestUpdateStartupSharesCheckAndNotice(t *testing.T) {
 	c := testConsole(t)
 	previousVersion, previousKind, previousRevision := buildinfo.Version, buildinfo.Kind, buildinfo.SourceRevision
-	buildinfo.Version, buildinfo.Kind, buildinfo.SourceRevision = "v1.0.0-beta.4", "rebuild", strings.Repeat("a", 40)
+	buildinfo.Version, buildinfo.Kind, buildinfo.SourceRevision = "v0.9.0-beta.4", "development", strings.Repeat("a", 40)
 	t.Cleanup(func() {
 		buildinfo.Version, buildinfo.Kind, buildinfo.SourceRevision = previousVersion, previousKind, previousRevision
 	})

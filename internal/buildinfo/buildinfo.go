@@ -47,7 +47,7 @@ func fromBuild(build *debug.BuildInfo) Info {
 		}
 	}
 	// A formal label alone must never turn unknown/dirty source into a clean release.
-	if info.Kind == "formal" && (info.Dirty || len(info.Revision) != 40) {
+	if (info.Kind == "formal" || info.Kind == "prerelease") && (info.Dirty || len(info.Revision) != 40) {
 		info.Kind = "development"
 	}
 	return info

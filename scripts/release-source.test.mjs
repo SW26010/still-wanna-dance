@@ -69,8 +69,8 @@ test('complete source archive rebuilds without Git metadata or populated Go cach
   const result = createSource({ root, tag: 'v0.0.0-test', outputDir: path.join(temp, 'out') });
   if (process.platform === 'win32') {
     const original = path.join(temp, 'formal.exe');
-    run('go', ['build', ...desktopBuildFlags({kind:'formal',version:'v0.0.0-test'}), '-buildvcs=true', '-o', original, './cmd/still-wanna-dance-console'], root, goEnv());
-    checkBuildMetadata(JSON.parse(run(original, ['-build-info'])), {kind:'formal',version:'v0.0.0-test',revision:result.manifest.revision,dirty:false,target:'windows/amd64',toolchain:result.manifest.toolchain});
+    run('go', ['build', ...desktopBuildFlags({kind:'prerelease',version:'v0.0.0-test'}), '-buildvcs=true', '-o', original, './cmd/still-wanna-dance-console'], root, goEnv());
+    checkBuildMetadata(JSON.parse(run(original, ['-build-info'])), {kind:'prerelease',version:'v0.0.0-test',revision:result.manifest.revision,dirty:false,target:'windows/amd64',toolchain:result.manifest.toolchain});
   }
   const bundle = extractSource(result.archive, path.join(temp, 'extracted'));
   assert.equal(fs.existsSync(path.join(bundle, 'source/.git')), false);

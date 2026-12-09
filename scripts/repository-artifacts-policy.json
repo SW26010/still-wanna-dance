@@ -7,6 +7,13 @@
     {
       "path": "internal/console/assets/webui/app.js",
       "kind": "large-text",
+      "bytes": 1322116,
+      "sha256": "15eb9753c2df0b0839f04e257679514aab7063e7f7921d1963d28c5c89cb6ea5",
+      "reason": "离线 WebUI 的关于页显示预发行构建类型。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
       "bytes": 1322073,
       "sha256": "491882d8ceb537222618e033a1a0efa5ed91f0ee4f7b831e3c774901d9fc1649",
       "reason": "离线 WebUI 更新退出、导入和请求状态等提示，并通过信息图标解释测速倍率。"

@@ -10,6 +10,7 @@ export const versionTag = new RegExp('^v' + [number, number, number].join('\\.')
 function validateVersion(version, kind) {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(version)) throw Error('Invalid executable version label');
   if ((kind !== 'development' || /^v?\d+\.\d+\.\d+/.test(version)) && !versionTag.test(version)) throw Error('Expected a version tag such as v1.2.3-beta.1');
+  if (kind === 'formal' && version.includes('-')) throw Error('A stable release requires a suffix-free tag');
 }
 
 export function localVersion(version, suffix, cwd = process.cwd()) {
@@ -30,7 +31,7 @@ export function localVersion(version, suffix, cwd = process.cwd()) {
 }
 
 export function identityFlags({ kind = 'development', version = 'dev', builtAtUtc = new Date().toISOString(), revision = '' } = {}) {
-  if (!['development', 'formal', 'rebuild'].includes(kind) || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(builtAtUtc)) throw Error('Invalid executable build identity');
+  if (!['development', 'formal', 'prerelease', 'rebuild'].includes(kind) || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(builtAtUtc)) throw Error('Invalid executable build identity');
   validateVersion(version, kind);
   if ((kind === 'rebuild' && !/^[a-f0-9]{40}$/.test(revision)) || (kind !== 'rebuild' && revision !== '')) throw Error('Only source rebuilds supply the recorded source revision');
   return Object.entries({ Kind: kind, Version: version, BuiltAtUTC: builtAtUtc, SourceRevision: revision }).filter(([, value]) => value).map(([key, value]) => `-X still-wanna-dance/internal/buildinfo.${key}=${value}`).join(' ');

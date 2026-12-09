@@ -14,25 +14,19 @@ export const assetURL = (tag, name) => `https://github.com/${repository}/release
 export const releaseNames = tag => ({ portable: `still-wanna-dance-${tag}-windows-amd64-portable.zip`, source: `still-wanna-dance-${tag}-corresponding-source.tar.gz`, manifest: `still-wanna-dance-${tag}-release.json`, notes: `still-wanna-dance-${tag}-release-notes.md` });
 // Retained only to verify existing artifacts; new releases have no accepted go-lzo risk.
 const legacyAcceptedRisk = { module: 'github.com/rasky/go-lzo', version: 'v0.0.0-20200203143853-96a758eda86e', status: 'accepted-nonblocking', acceptedOn: '2026-10-12', evidence: 'source/docs/issue-30-license-audit.md' };
-export function renderReleaseNotes({ tag, revision, assets }) {
+export function renderReleaseNotes({ kind, revision, assets }, versionNotes = '') {
   const portable = assets.find(asset => asset.kind === 'portable');
   const source = assets.find(asset => asset.kind === 'source');
   const docs = `https://github.com/${repository}/blob/${revision}`;
-  return `SWD ${tag}
-
-- [下载 Windows 64 位便携版](${portable.url}) · [SHA256 校验文件](${portable.url}.sha256)
-- [完整对应源码](${source.url}) · [SHA256 校验文件](${source.url}.sha256)
-
-解压便携版后，运行 \`SWD/SWD.exe\` 即可。
-
-升级前请退出程序并备份数据。打开 v8 数据库时会迁移至 v9，迁移后旧版不能直接打开该库；详见[存储说明](${docs}/docs/storage.md)。
-
-自行构建请使用上面的完整对应源码附件，具体步骤见[构建说明](${docs}/docs/corresponding-source.md)。
-
-本版本按 GPLv3 分发，历史 MIT 和第三方许可保留于包内 \`licenses/\`。详见[许可与再分发说明](${docs}/LICENSING.md)。
-
-构建提交：[${revision.slice(0, 7)}](https://github.com/${repository}/commit/${revision})
-`;
+  const sections = [
+    versionNotes.trim(),
+    kind === 'prerelease'
+      ? '> 预发布版未经完整测试，可能出现意外问题。试用前请先备份配置和数据库。'
+      : '## 下载',
+    `[下载 Windows 64 位便携版](${portable.url})，解压后运行 \`SWD/SWD.exe\`。`,
+    `[完整对应源码](${source.url}) · [许可说明](${docs}/LICENSING.md)`,
+  ];
+  return sections.filter(Boolean).join('\n\n') + '\n';
 }
 
 const moduleIdentity = modules => JSON.stringify([...modules].map(m => [m.path, m.version, m.sum, m.patchSHA256]).sort((a, b) => a[0].localeCompare(b[0])));
@@ -133,7 +127,9 @@ export function createRelease({ root, tag, outputDir, previousZip }) {
     const manifest = { schemaVersion: 1, kind, repository, tag, revision, target: source.manifest.target, toolchain: source.manifest.toolchain, executableSHA256: record.executableSHA256, modules: info.modules, acceptedRisks: [], independentRebuild: { verified: true, executableSHA256: built.executableSHA256, bitReproducible: false }, assets: [portableAsset, sourceAsset] };
     checkReleaseManifest(manifest);
     writeJSON(path.join(results, names.manifest), manifest);
-    fs.writeFileSync(path.join(results, names.notes), renderReleaseNotes(manifest));
+    const notesFile = path.join(checkout, 'docs', 'releases', tag + '.md');
+    const versionNotes = fs.existsSync(notesFile) ? fs.readFileSync(notesFile, 'utf8') : '';
+    fs.writeFileSync(path.join(results, names.notes), renderReleaseNotes(manifest, versionNotes));
     if (cleanRevision(root, tag) !== revision || cleanRevision(checkout, tag) !== revision) throw Error('Release inputs changed during packaging');
     fs.mkdirSync(outputDir, { recursive: true });
     for (const name of outputs) fs.copyFileSync(path.join(results, name), path.join(outputDir, name), fs.constants.COPYFILE_EXCL);

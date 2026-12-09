@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { withTemp, repository } from './release-source.mjs';
-import { assetURL, releaseNames, checkReleaseManifest, downloadAssets, downloadPreviousPortable, verifyRelease } from './release.mjs';
+import { assetURL, releaseNames, renderReleaseNotes, checkReleaseManifest, downloadAssets, downloadPreviousPortable, verifyRelease } from './release.mjs';
 
 const content = Buffer.from('test asset');
 const hash = crypto.createHash('sha256').update(content).digest('hex');
@@ -14,6 +14,24 @@ function fixture() {
   const tag = 'v1.2.3', names = releaseNames(tag);
   return { schemaVersion: 1, kind: 'formal', repository, tag, revision: 'a'.repeat(40), target: 'windows/amd64', toolchain: 'go1.25.0', executableSHA256: hash, modules: [], acceptedRisks: [], independentRebuild: { verified: true, executableSHA256: hash, bitReproducible: false }, assets: ['portable', 'source'].map(kind => ({ kind, name: names[kind], sha256: hash, bytes: content.length, url: assetURL(tag, names[kind]) })) };
 }
+test('formal notes lead with authored highlights and link to the matching downloads', () => {
+  const manifest = fixture();
+  const highlights = '## 本次更新\n\n- 新增曲库预览。';
+  const notes = renderReleaseNotes(manifest, highlights + '\n');
+  assert.ok(notes.startsWith(highlights + '\n\n## 下载\n'));
+  for (const asset of manifest.assets) assert.ok(notes.includes(`](${asset.url})`));
+  assert.ok(!notes.includes('预发布版'));
+  assert.ok(renderReleaseNotes(manifest).startsWith('## 下载\n'));
+});
+
+test('a prerelease with a plain tag keeps its backup warning with or without a summary', () => {
+  const manifest = { ...fixture(), kind: 'prerelease' };
+  const notes = renderReleaseNotes(manifest);
+  assert.match(notes, /^> .*未经完整测试.*备份[^\n]+\n\n\[下载/);
+  const summary = '曲库预览会记住上次的音量。';
+  assert.equal(renderReleaseNotes(manifest, summary), summary + '\n\n' + notes);
+});
+
 test('formal manifest binds both exact release assets and rebuild evidence', () => {
   const m = fixture(); assert.doesNotThrow(() => checkReleaseManifest(m));
   assert.doesNotThrow(() => checkReleaseManifest({...m, kind:'prerelease'}));

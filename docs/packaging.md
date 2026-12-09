@@ -42,7 +42,7 @@ SWD/
 node scripts/release.mjs verify --manifest artifacts/still-wanna-dance-v1.2.3-release.json
 ```
 
-官方默认在同一 GitHub Release 同时上传 Portable、对应源码、两个校验文件与发行清单，并将生成的 Release notes 中源码入口置于二进制下载旁。发布正文面向使用者，提供下载、解压运行说明和简短许可入口；源码重建、再分发及审计细节通过文档链接提供。版本更新摘要和实际影响使用的已知问题可补充在正文，内部验证过程和已解决疑点不作为常驻风险提示。发布后、对外宣布前，从无凭据公共 URL 检查实际附件：
+GitHub Release 同时提供便携包、完整对应源码、两个 SHA256 校验文件和发行清单。正文给出便携包下载、解压运行方式，并在下载旁保留对应源码和许可链接。发布后、对外宣布前，从无凭据公共 URL 检查实际附件：
 
 ```powershell
 node scripts/release.mjs verify-published --manifest artifacts/still-wanna-dance-v1.2.3-release.json
@@ -79,7 +79,10 @@ node scripts/release.mjs verify-published --manifest artifacts/still-wanna-dance
 
 使用本地 `-ReleaseTag` 预演交付时，EXE 与清单标为 `prerelease`。本地桌面构建和开发便携包标为 `development`。
 
-版本更新与升级注意事项保存在 `docs/releases/<tag>.md`；存在对应文件时，打包作业将其附加到生成的 Release 正文。内容面向使用者，保留实际功能变化和升级影响。
+发布者将版本说明写在 `docs/releases/<tag>.md`。打包脚本从标签对应的提交读取该文件，放在下载信息前。下载、运行方式和许可链接由脚本统一生成。
+
+- **正式版**参考 [v1.6.0](releases/v1.6.0.md)，以「本次更新」开篇，先写最值得关注的新特性，再写影响日常使用的修复。只有本次升级需要额外操作或有重要兼容性变化时，才简短交代。如果版本说明文件缺失或内容为空白，生成的正文直接以「下载」开篇。
+- **预发布版**可用一两句话概括值得试用的新功能，也可省略版本说明文件。脚本会在下载前提醒读者预发布版未经完整测试，并建议试用前备份配置和数据库。
 
 发布只构建一套正式 ZIP、对应源码、校验文件和清单，保留必要源码输入与许可、离线独立重建、实际 ZIP 冒烟和覆盖升级检查。源码交付范围以[对应源码说明](corresponding-source.md)为准，不增加与 SWD 交付无关的上游重建门槛。正式版升级验证默认使用最近公开的正式版 ZIP，快速预发行默认只做单包验证；`previous_tag` 可指定其他历史版本，通过公开清单与 SHA256 校验后下载，省去同一源码的 ci 候选构建。无历史发行时只做单包验证。持久化格式变化仍须补相应旧格式数据迁移验证。
 

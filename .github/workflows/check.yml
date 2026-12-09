@@ -277,13 +277,6 @@ jobs:
             $preflightArgs.PreviousTag = $env:PREVIOUS_TAG
           }
           ./scripts/release-preflight.ps1 @preflightArgs
-      - name: Include version release notes
-        shell: pwsh
-        run: |
-          $notes = "docs/releases/$env:RELEASE_TAG.md"
-          if (Test-Path -LiteralPath $notes) {
-            "`n" + (Get-Content -LiteralPath $notes -Raw) | Add-Content -LiteralPath "artifacts/still-wanna-dance-$env:RELEASE_TAG-release-notes.md" -Encoding utf8
-          }
       - uses: actions/upload-artifact@v4
         with:
           name: still-wanna-dance-windows-amd64-portable

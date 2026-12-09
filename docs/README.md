@@ -25,6 +25,7 @@
 
 | 位置 | 用途与边界 |
 | --- | --- |
+| 当前直连选路研究重点 | [歌曲清单、播放地址与视频块的直连选路](research/direct-route-selection.md)记录共同决策原则、完整有效结果的计时口径、概率函数与离线对照 |
 | [验证机制](live-acceptance-process.md)、[VRC 台账](live-acceptance-backlog.md)、[非 VRC 跟进](validation-followups.md) | 当前验证分工和真正剩余的场景；不在其他文档重复维护待验清单 |
 | [validation/](validation/) | 开发、浏览器、受控服务与性能验证记录；保留每轮失败、修复和环境限制，阅读现状时回到对应设计 |
 | 诊断导出与事务清理 | [事务与导出验证](validation/diagnostic-storage-transactions-20261115.md)记录长读触发提交失败、物理连接遗留事务的复现和修复，以及在线快照隔离与 30 万条真实 ZIP 并发验证 |

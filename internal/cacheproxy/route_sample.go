@@ -80,7 +80,7 @@ func sampleBlock(ctx context.Context, cfg Config, client *http.Client, target st
 	}
 	observation := resp.Body.(*resourceBody).observation
 	if err != nil {
-		observation.finish(0, err)
+		observation.finish(n, err)
 		return err
 	}
 	if n != size {

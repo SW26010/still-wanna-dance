@@ -548,6 +548,8 @@ func TestRejectedAddressYieldsToRecoveredURLOnSameIP(t *testing.T) {
 				t.Fatal(err)
 			}
 			s.cfg.DownloadRoutes = NewDownloadRoutes(true, "")
+			var draws atomic.Int32
+			s.cfg.DownloadRoutes.policyDraw = func() float64 { draws.Add(1); return 0 }
 			var rejectedIP, recoveredIP string
 			failedOnB := make(map[string]bool)
 			var paths routeFixture
@@ -584,6 +586,9 @@ func TestRejectedAddressYieldsToRecoveredURLOnSameIP(t *testing.T) {
 			}
 			if recoveredIP != rejectedIP || !failedOnB[recoveredIP] {
 				t.Fatalf("B initially failed on %v, A rejected on %q, B recovered on %q", failedOnB, rejectedIP, recoveredIP)
+			}
+			if draws.Load() != 1 {
+				t.Fatalf("one block changed URLs and retried with %d first-route draws", draws.Load())
 			}
 		})
 	}

@@ -96,6 +96,7 @@ func (a *networkAttempt) finish(bytes int64, networkErr error) time.Time {
 			!errors.Is(networkErr, upstreamrequest.ErrHeaderBudget) && !errors.Is(networkErr, context.Canceled) &&
 			!errors.Is(networkErr, upstreamrequest.ErrCapacity) && !errors.Is(networkErr, upstreamrequest.ErrUnavailable) &&
 			!errors.Is(networkErr, upstreamrequest.ErrRetired)
+		received := bytes
 		if errors.Is(context.Cause(a.parent), errSampleTimeout) {
 			bytes = 0
 			if errors.Is(networkErr, errSampleTimeout) {
@@ -105,11 +106,18 @@ func (a *networkAttempt) finish(bytes int64, networkErr error) time.Time {
 			bytes, failed = 0, false
 		}
 		elapsed := time.Since(a.started)
-		until := a.history.record(key, a.source, bytes, failed, elapsed)
+		var discarded int64
+		if networkErr != nil {
+			bytes = 0
+			if failed && a.history.direct {
+				discarded = received
+			}
+		}
+		until := a.history.record(key, a.source, bytes+discarded, failed, elapsed)
 		if a.reserved || !a.history.direct {
 			sharedUntil = until
 		}
-		slog.Debug("资源线路尝试结束", "event_name", "resource_route_attempt", "host", key.host, "ip", key.ip, "source", a.source, "bytes", bytes, "network_failure", failed, "duration", elapsed)
+		slog.Debug("资源线路尝试结束", "event_name", "resource_route_attempt", "host", key.host, "ip", key.ip, "source", a.source, "bytes", bytes, "discarded_bytes", discarded, "network_failure", failed, "duration", elapsed)
 	})
 	return sharedUntil
 }
@@ -160,9 +168,14 @@ func (s *Server) nextResourceAttempt(r *http.Request, attempts *resourceAttempts
 	}
 	a := &networkAttempt{history: h, parent: r.Context(), key: routeKey{host: r.URL.Hostname()}, source: source, sharedSampleDeadline: attempts.redirects > 0}
 	if h.direct && s.cfg.DirectCandidates != nil {
-		var need time.Time
-		if attempts.needBy != nil {
-			need = attempts.needBy()
+		selectionNeedBy := func() time.Time {
+			if b := attempts.routing; b != nil && !b.dispatched {
+				return b.firstNeedBy()
+			}
+			if attempts.needBy != nil {
+				return attempts.needBy()
+			}
+			return time.Time{}
 		}
 		current := s.cfg.DirectCandidates.Current(r.URL.String())
 		if c.tried == nil {
@@ -181,13 +194,13 @@ func (s *Server) nextResourceAttempt(r *http.Request, attempts *resourceAttempts
 		if c.used == 1 && c.attempts.RetrySingle && len(current) == 1 && current[0].IP == c.soleIP {
 			tried = nil // The sole pinned path gets the existing single body retry.
 		}
-		selected, count, valid := h.chooseForAttempt(a.key.host, current, tried, need, attempts, c)
+		selected, count, valid := h.chooseForAttempt(a.key.host, current, tried, selectionNeedBy(), attempts, c)
 		if !valid && c.used == 0 {
 			discovery, cancel := context.WithTimeout(r.Context(), discoveryBudget(r.Context(), s.cfg.DownloadTimeout, attempts.fallbackDeadline))
 			current, _ = s.cfg.DirectCandidates.Candidates(discovery, r.URL.String())
 			cancel()
 			a.sharedSampleDeadline = true
-			selected, count, valid = h.chooseForAttempt(a.key.host, current, tried, need, attempts, c)
+			selected, count, valid = h.chooseForAttempt(a.key.host, current, tried, selectionNeedBy(), attempts, c)
 		}
 		if count > 0 {
 			if c.used == 0 && count == 1 {

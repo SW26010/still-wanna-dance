@@ -105,6 +105,7 @@ type resourceCandidates struct {
 }
 type resourceAttempts struct {
 	block            useBlockID // zero for requests outside a business block
+	routing          *blockRouting
 	targets          map[string]*resourceCandidates
 	redirects        int // Shared by one pass over this URL and its targets.
 	fallbackDeadline func() time.Time
@@ -215,6 +216,9 @@ func (s *Server) resourceResponse(r *http.Request, attempts *resourceAttempts) (
 			observation.release()
 			release()
 			continue
+		}
+		if attempts.routing != nil {
+			attempts.routing.dispatched = true
 		}
 		client := *s.client
 		client.Transport = transport

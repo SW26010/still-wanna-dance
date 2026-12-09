@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"still-wanna-dance/internal/applog"
+	"still-wanna-dance/internal/blocksched"
 )
 
 type methodKey struct{ target, path string }
@@ -259,9 +260,24 @@ func (a *blockAddresses) retireMissingLocked(original string) {
 	}
 }
 
-func (w *downloadSession) fetchBlock(ctx context.Context, block int64, ready func(), needBy func() time.Time) error {
+// One logical block selects its initial route once,
+// even if a later retry refreshes the signed URL or recreates its cursor.
+type blockRouting struct {
+	firstNeedBy func() time.Time
+	dispatched  bool
+}
+
+func (w *downloadSession) fetchBlock(ctx context.Context, block int64, progress *blocksched.Progress) error {
+	task := w.reads.Key(block)
+	needBy := func() time.Time { return w.s.scheduler.TaskNeedBy(task) }
 	if w.f.discard {
-		return w.s.readRange(ctx, w.f, block, ready, needBy)
+		return w.s.readRange(ctx, w.f, block, progress.Ready, needBy)
+	}
+	var routing *blockRouting
+	if routes := w.s.cfg.DownloadRoutes; routes != nil && routes.direct && w.s.cfg.DirectCandidates != nil {
+		routing = &blockRouting{firstNeedBy: func() time.Time {
+			return w.s.scheduler.FirstDispatchNeedBy(task)
+		}}
 	}
 	a := &w.f.addresses
 	type addressRetry struct {
@@ -326,7 +342,7 @@ retryBlock:
 			if ok, err := w.readPublishedBlock(ctx, block); err != nil {
 				return err
 			} else if ok {
-				ready()
+				progress.Ready()
 				return nil
 			}
 		}
@@ -363,7 +379,7 @@ retryBlock:
 			if attempted && fileArrived() {
 				continue retryBlock
 			}
-			attempts := &resourceAttempts{paths: paths, block: useBlockID{v.key, block}, persistent: true, needBy: needBy, fallbackDeadline: func() time.Time { return sourceDeadline(needBy()) }}
+			attempts := &resourceAttempts{paths: paths, block: useBlockID{v.key, block}, persistent: true, needBy: needBy, routing: routing, fallbackDeadline: func() time.Time { return sourceDeadline(needBy()) }}
 			attempts.urlRetryAt = urlRetryAt
 			if retry.origin != nil {
 				retry.origin.err = nil
@@ -385,7 +401,7 @@ retryBlock:
 				}
 				return false
 			}
-			err := w.s.readRangeAt(ctx, w.f, block, v, ready, attempts)
+			err := w.s.readRangeAt(ctx, w.f, block, v, progress.Ready, attempts)
 			if ctx.Err() != nil {
 				return context.Cause(ctx)
 			}

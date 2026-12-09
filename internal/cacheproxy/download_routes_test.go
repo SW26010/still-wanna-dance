@@ -22,6 +22,10 @@ import (
 	"still-wanna-dance/internal/upstreamrequest"
 )
 
+func (h *DownloadRoutes) choose(host string, candidates []upstreamrequest.Candidate, tried map[string]bool, needBy time.Time, sample *blockSample) (upstreamrequest.Candidate, int, bool) {
+	return h.chooseForAttempt(host, candidates, tried, needBy, &resourceAttempts{sample: sample}, nil)
+}
+
 type routeFixture []upstreamrequest.Candidate
 
 func (f routeFixture) Current(string) []upstreamrequest.Candidate { return f }

@@ -2,9 +2,12 @@ package cacheproxy
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"math"
+	"math/rand/v2"
 	"net/netip"
 	"os"
 	"slices"
@@ -38,6 +41,7 @@ type RouteObservation struct {
 
 type routeEntry struct {
 	RouteObservation
+	policy        *routeEvidence
 	retry         retryBackoff
 	successAt     time.Time
 	successSource string
@@ -52,9 +56,13 @@ type routeEntry struct {
 // is supplied at selection time and never restored from observations.
 type DownloadRoutes struct {
 	mu               sync.Mutex
+	eligible         []eligibleRoute // Scratch used only during a locked selection.
+	policyCandidates []routePolicyCandidate
+	policyDraw       func() float64 // nil uses rand.Float64.
 	direct           bool
 	proxySampleAfter time.Time
 	entries          map[routeKey]*routeEntry
+	policyHosts      map[string]*hostEvidence
 	recovered        chan struct{} // A previously cooling route became eligible early.
 	path             string
 	timer            *time.Timer
@@ -83,6 +91,7 @@ func (h *DownloadRoutes) entry(k routeKey, now time.Time) *routeEntry {
 				}
 			}
 			if !oldest.IsZero() {
+				h.forgetPolicy(victim, h.entries[victim], now)
 				delete(h.entries, victim)
 			}
 		}
@@ -136,43 +145,70 @@ func preferRoute(a, b *routeEntry, now time.Time, urgent bool) bool {
 	return a.repeated && !b.repeated
 }
 
-// Choose and reserve under one lock so parallel workers see each other's load.
-func (h *DownloadRoutes) choose(host string, candidates []upstreamrequest.Candidate, tried map[string]bool, needBy time.Time, sample *blockSample) (upstreamrequest.Candidate, int, bool) {
-	return h.chooseForAttempt(host, candidates, tried, needBy, &resourceAttempts{sample: sample}, nil)
+func directCandidateIP(c upstreamrequest.Candidate, host string, now time.Time) netip.Addr {
+	if c.Host != host || c.Mode != "direct" || c.Transport == nil || (!c.ValidUntil.IsZero() && !now.Before(c.ValidUntil)) {
+		return netip.Addr{}
+	}
+	ip, _ := netip.ParseAddr(c.IP)
+	return ip.Unmap()
+}
+
+type eligibleRoute struct {
+	index int
+	entry *routeEntry
 }
 
 func (h *DownloadRoutes) chooseForAttempt(host string, candidates []upstreamrequest.Candidate, tried map[string]bool, needBy time.Time, attempts *resourceAttempts, cursor *resourceCandidates) (upstreamrequest.Candidate, int, bool) {
-	sample := attempts.sample
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	now := time.Now()
-	remaining := needBy.Sub(now)
-	urgent := !needBy.IsZero() && remaining <= alternateIPLimit
-	type measuredCandidate struct {
-		index int
-		entry *routeEntry
+	eligible, hasValid := h.eligibleRoutes(host, candidates, tried, attempts, cursor, now)
+	count := len(eligible)
+	if count == 0 {
+		h.mu.Unlock()
+		return upstreamrequest.Candidate{}, 0, hasValid
 	}
-	var measured []measuredCandidate
-	var best *routeEntry
-	var unobserved routeEntry
-	var selected upstreamrequest.Candidate
-	count := 0
+	first := attempts.routing != nil && !attempts.routing.dispatched
+	explain := first && slog.Default().Enabled(context.Background(), slog.LevelDebug)
+	var pick int
+	var decision initialRouteDecision
+	if first && (count > 1 || explain) {
+		pick, decision = h.chooseInitialRoute(host, eligible, needBy, now, explain)
+	} else if count > 1 {
+		pick = preferredEligibleRoute(eligible, needBy, now)
+	}
+	selected := candidates[eligible[pick].index]
+	key := routeKey{host, selected.IP}
+	entry := h.entry(key, now)
+	entry.inFlight++
+	if sample := attempts.sample; sample != nil {
+		entry.lastSample = now
+		sample.visited[key] = true
+	}
+	clear(eligible) // The reusable buffer must not retain evicted history entries.
+	h.mu.Unlock()
+	if explain {
+		slog.Debug("视频块首发线路", "event_name", "block_initial_route", "host", host, "ip", selected.IP,
+			"resource_key", attempts.block.key, "block", attempts.block.block, "candidates", count, "need_by", needBy,
+			"probability", decision.probability, "expected_loss", decision.loss,
+			"lowest_loss_ip", candidates[decision.lowestIndex].IP, "lowest_expected_loss", decision.lowestLoss,
+			"exploration", decision.exploration, "temperature", decision.temperature)
+	}
+	return selected, count, hasValid
+}
+
+// Eligibility, path backoffs, DNS leases and reservations are shared by all selectors.
+func (h *DownloadRoutes) eligibleRoutes(host string, candidates []upstreamrequest.Candidate, tried map[string]bool, attempts *resourceAttempts, cursor *resourceCandidates, now time.Time) ([]eligibleRoute, bool) {
+	sample := attempts.sample
+	eligible := slices.Grow(h.eligible[:0], len(candidates))
 	hasValid := false
 	for i, c := range candidates {
-		if c.Host != host || c.Mode != "direct" || c.Transport == nil || (!c.ValidUntil.IsZero() && !now.Before(c.ValidUntil)) {
-			continue
-		}
-		if _, err := netip.ParseAddr(c.IP); err != nil {
+		if !directCandidateIP(c, host, now).IsValid() {
 			continue
 		}
 		hasValid = true
 		key := routeKey{host, c.IP}
 		e := h.entries[key]
-		if e == nil {
-			// Merely considering an unused preset must not evict another host's history.
-			e = &unobserved
-		}
-		if attempts.persistent && e.retry.until.After(now) {
+		if attempts.persistent && e != nil && e.retry.until.After(now) {
 			attempts.retryAt = earlier(attempts.retryAt, e.retry.until)
 			continue
 		}
@@ -182,46 +218,99 @@ func (h *DownloadRoutes) chooseForAttempt(host string, candidates []upstreamrequ
 		if tried[c.IP] || (sample != nil && sample.target.ip != "" && (host != sample.target.host || c.IP != sample.target.ip)) {
 			continue
 		}
-		if c.ValidUntil.After(e.lease) {
+		if !c.ValidUntil.IsZero() && (e == nil || c.ValidUntil.After(e.lease)) {
 			e = h.entry(key, now)
 			e.repeated = !e.lease.IsZero()
 			e.lease = c.ValidUntil
 		}
-		if sample != nil && !e.sampleDue(now, sample.manual || sample.visited[key]) {
+		if sample != nil && e != nil && !e.sampleDue(now, sample.manual || sample.visited[key]) {
 			continue
 		}
-		if urgent && e.measured(now) {
-			measured = append(measured, measuredCandidate{i, e})
-		}
-		if best == nil || preferRoute(e, best, now, urgent) {
-			best, selected = e, c
-		}
-		count++
+		eligible = append(eligible, eligibleRoute{i, e})
 	}
-	if len(measured) > 1 && best.measured(now) && best.BlockDuration <= remaining {
-		// Anchor the 10% window to the fastest eligible route for this attempt.
-		// Pairwise comparisons could drift to progressively slower idle routes.
+	h.eligible = eligible[:0]
+	return eligible, hasValid
+}
+
+type initialRouteDecision struct {
+	probability, loss, temperature, exploration float64
+	lowestIndex                                 int
+	lowestLoss                                  float64
+}
+
+func (h *DownloadRoutes) chooseInitialRoute(host string, eligible []eligibleRoute, needBy, now time.Time, explain bool) (int, initialRouteDecision) {
+	slack := math.Inf(1)
+	if !needBy.IsZero() {
+		// A reader whose deadline has passed still benefits from earlier delivery.
+		slack = max(0, needBy.Sub(now).Seconds())
+	}
+	env := h.policyEnvironment(host, now)
+	unmeasured := (*routeEntry)(nil).policyCandidate(env, now)
+	options := slices.Grow(h.policyCandidates[:0], len(eligible))
+	for _, route := range eligible {
+		c := unmeasured
+		if e := route.entry; e != nil {
+			if e.policy != nil {
+				c = e.policyCandidate(env, now)
+			} else {
+				c.active = e.inFlight
+			}
+		}
+		options = append(options, c)
+	}
+	h.policyCandidates = options[:0]
+	temperature, exploration := applyRoutePolicy(options, slack, len(options) > 1)
+	pick := 0
+	if len(options) > 1 {
+		draw := h.policyDraw
+		if draw == nil {
+			draw = rand.Float64
+		}
+		pick = routePolicyDraw(options, draw())
+	}
+	decision := initialRouteDecision{probability: options[pick].probability, loss: options[pick].loss, temperature: temperature, exploration: exploration}
+	if explain {
+		best := 0
+		for i := range options {
+			if options[i].loss < options[best].loss {
+				best = i
+			}
+		}
+		decision.lowestIndex, decision.lowestLoss = eligible[best].index, options[best].loss
+	}
+	return pick, decision
+}
+
+// Diagnostics and retries keep their existing ordering and urgent 10% fit window.
+func preferredEligibleRoute(routes []eligibleRoute, needBy, now time.Time) int {
+	remaining := needBy.Sub(now)
+	urgent := !needBy.IsZero() && remaining <= alternateIPLimit
+	var unobserved routeEntry
+	entry := func(route eligibleRoute) *routeEntry {
+		if route.entry == nil {
+			return &unobserved
+		}
+		return route.entry
+	}
+	pick, best := 0, entry(routes[0])
+	for i := 1; i < len(routes); i++ {
+		if e := entry(routes[i]); preferRoute(e, best, now, urgent) {
+			pick, best = i, e
+		}
+	}
+	if urgent && best.measured(now) && best.BlockDuration <= remaining {
 		fastest := best.BlockDuration
-		for _, candidate := range measured {
-			e := candidate.entry
-			if e.cooling(now) != best.cooling(now) || e.BlockDuration > remaining || e.BlockDuration-fastest > fastest/10 {
+		for i, route := range routes {
+			e := entry(route)
+			if !e.measured(now) || e.cooling(now) != best.cooling(now) || e.BlockDuration > remaining || e.BlockDuration-fastest > fastest/10 {
 				continue
 			}
 			if e.inFlight < best.inFlight || (e.inFlight == best.inFlight && preferRoute(e, best, now, true)) {
-				best, selected = e, candidates[candidate.index]
+				pick, best = i, e
 			}
 		}
 	}
-	if best != nil {
-		key := routeKey{host, selected.IP}
-		best = h.entry(key, now)
-		best.inFlight++
-		if sample != nil {
-			best.lastSample = now
-			sample.visited[key] = true
-		}
-	}
-	return selected, count, hasValid
+	return pick
 }
 
 func (h *DownloadRoutes) release(k routeKey) {
@@ -254,10 +343,13 @@ func (h *DownloadRoutes) record(k routeKey, source string, bytes int64, failed b
 	}
 	e := h.entry(k, now)
 	e.ObservedAt, e.Source, e.Failed = now, source, failed
+	if h.direct && elapsed > 0 && (failed || bytes == DefaultBlockSize) {
+		h.observePolicy(k, e, now, now, elapsed, failed, bytes)
+	}
 	if failed && !e.retry.until.After(now) {
 		e.retry.fail(now)
 	}
-	if bytes > 0 {
+	if !failed && bytes > 0 {
 		if e.retry.until.After(now) && h.recovered != nil {
 			close(h.recovered)
 			h.recovered = nil
@@ -357,6 +449,13 @@ func (h *DownloadRoutes) restore() {
 		}
 		e := h.entry(routeKey{r.Host, r.IP}, now)
 		e.RouteObservation, e.successAt, e.successSource = r, r.ObservedAt, r.Source
+	}
+	// Version 1 intentionally stores successful observations only. Restore one
+	// sample at its actual time; never infer failure history from missing rows.
+	for k, e := range h.entries {
+		if e.measured(now) {
+			h.observePolicy(k, e, e.BlockAt, now, e.BlockDuration, false, DefaultBlockSize)
+		}
 	}
 }
 

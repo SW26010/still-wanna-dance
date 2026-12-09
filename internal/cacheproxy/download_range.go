@@ -45,6 +45,7 @@ func (s *Server) readRangeAt(ctx context.Context, flight *flight, block int64, v
 		}
 		received := false
 		bodyStarted := false
+		var n int64
 		var sharedUntil time.Time
 		err := func() (result error) {
 			req, err := s.routeRequest(ctx, blockVideo)
@@ -67,7 +68,7 @@ func (s *Server) readRangeAt(ctx context.Context, flight *flight, block int64, v
 				case result == nil:
 					observation.finish(end-start, nil)
 				case bodyStarted && (errors.Is(result, errUpstreamDownload) || errors.Is(result, io.ErrUnexpectedEOF)):
-					sharedUntil = observation.finish(0, result)
+					sharedUntil = observation.finish(n, result)
 				}
 			}()
 			stop := context.AfterFunc(ctx, func() { body.Close() })
@@ -100,7 +101,6 @@ func (s *Server) readRangeAt(ctx context.Context, flight *flight, block int64, v
 			flight.progress.setHost(blockVideo.host)
 			bodyStarted = true
 			reader := contextReader{ctx, progressReader{upstreamReader{body}, flight.progress}}
-			var n int64
 			if flight.discard {
 				// Stream into io.Discard's small reusable buffer; never allocate
 				// a block-sized buffer, spool, or whole-video checksum state.

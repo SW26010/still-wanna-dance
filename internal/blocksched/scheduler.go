@@ -113,6 +113,26 @@ func (s *Scheduler) TaskNeedBy(key string) time.Time {
 	return readyBy
 }
 
+// FirstDispatchNeedBy reads the deadline for the initial route selection.
+// A waiting reader takes precedence over a planned deadline, including when
+// the executor refreshes this snapshot after DNS discovery.
+func (s *Scheduler) FirstDispatchNeedBy(key string) (needBy time.Time) {
+	s.call(func(st *state) {
+		if j := st.jobs[key]; j != nil {
+			p := j.priorityAt(time.Now())
+			needBy = p.ReadyBy
+			if p.Blocking {
+				waiting := st.withReads(key, Need{}).WaitSince
+				if waiting.IsZero() {
+					return
+				}
+				needBy = earlier(needBy, waiting)
+			}
+		}
+	})
+	return needBy
+}
+
 // Watch coalesces completion notifications for a resource coordinator. It does
 // not create a waiting goroutine for every queued block.
 func (t *Task) Watch(wake chan<- struct{}) {

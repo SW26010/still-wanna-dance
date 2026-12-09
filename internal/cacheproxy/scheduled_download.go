@@ -84,9 +84,7 @@ func (w *downloadSession) run(ctx context.Context, p *blocksched.Progress, block
 	stop := context.AfterFunc(w.ctx, func() { cancel(context.Cause(w.ctx)) })
 	defer stop()
 	defer cancel(nil)
-	return blocksched.Result{Err: w.fetchBlock(ctx, block, p.Ready, func() time.Time {
-		return w.s.scheduler.TaskNeedBy(w.reads.Key(block))
-	})}
+	return blocksched.Result{Err: w.fetchBlock(ctx, block, p)}
 }
 
 func (w *downloadSession) submit(block int64, j *scheduledBlock, n blocksched.Need) error {

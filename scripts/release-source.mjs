@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { collectFrontend, rebuildFrontend } from './webui-source.mjs';
 import { collectDashboard, verifyDashboardBundle } from './dashboard-source.mjs';
-import { identityFlags } from './build-info.mjs';
+import { identityFlags, versionTag } from './build-info.mjs';
 import { runGo, mihomoPatch, patchManifest, readPatchedModule } from './go-patches.mjs';
 
 export const desktopEntry = './cmd/still-wanna-dance-console';
@@ -83,9 +83,9 @@ export function withTemp(fn) {
   catch (e) { cleanup(); throw e; }
 }
 export function cleanRevision(root, tag) {
+  if (!versionTag.test(tag)) throw Error('Expected a version tag such as v1.2.3');
   if (run('git', ['status', '--porcelain', '--untracked-files=all'], root).trim()) throw Error('Source packaging requires a clean tracked and untracked worktree');
   const revision = run('git', ['rev-parse', 'HEAD'], root).trim();
-  if (!/^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(tag)) throw Error('Expected a version tag such as v1.2.3');
   if (run('git', ['rev-parse', `refs/tags/${tag}^{commit}`], root).trim() !== revision) throw Error('Release tag does not point to HEAD');
   const tree = run('git', ['ls-tree', '-r', revision], root);
   if (/^(120000|160000) /m.test(tree)) throw Error('Source delivery must explicitly handle symlinks or submodules before release');

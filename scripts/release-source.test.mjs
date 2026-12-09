@@ -53,6 +53,10 @@ test('formal source requires clean worktree and tag at HEAD', () => withTemp(tem
   const root = fixture(temp);
   assert.match(cleanRevision(root, 'v0.0.0-test'), /^[a-f0-9]{40}$/);
   assert.throws(() => cleanRevision(root, 'dev'), /version tag/);
+  run('git', ['tag', 'v1.02.3'], root);
+  const outputDir = path.join(temp, 'out');
+  assert.throws(() => createSource({ root, tag: 'v1.02.3', outputDir }), /version tag/);
+  assert.equal(fs.existsSync(outputDir), false);
   fs.writeFileSync(path.join(root, 'untracked'), 'dirty');
   assert.throws(() => cleanRevision(root, 'v0.0.0-test'), /clean/);
   run('git', ['add', '.'], root);
@@ -82,6 +86,8 @@ test('complete source archive rebuilds without Git metadata or populated Go cach
   assert.throws(() => createSource({ root, tag: 'v0.0.0-test', outputDir: path.join(temp, 'out') }), /already exists/);
   const manifestFile = path.join(bundle, 'source-manifest.json');
   const original = readJSON(manifestFile);
+  writeJSON(manifestFile, { ...original, tag: 'v1.02.3' });
+  assert.equal(verifyBundle(bundle).tag, 'v1.02.3', 'existing manifests retain their original tag grammar');
   const { goPatches: omittedPatchIdentity, ...withoutPatchIdentity } = original;
   writeJSON(manifestFile, withoutPatchIdentity);
   assert.throws(() => verifyBundle(bundle), /Go patch identity/);

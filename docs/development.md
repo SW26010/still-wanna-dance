@@ -190,7 +190,7 @@ CF 专用实验的新构建要求显式指定本地网卡配置，统一绑定 A
 
 桌面入口位于 `cmd/still-wanna-dance-console`，协议、本地资源和下载管理位于 `internal/cacheproxy`。运行方法见 [WebUI 与桌面程序](console.md)。默认本地存储、构建产物及测试覆盖率文件已忽略；测试使用 Go 的独立临时目录，不写入原版本地视频或证据目录。安装环境不会启动播放网关或修改 hosts。
 
-桌面构建使用 `scripts/build-desktop.ps1 -Version dev-名称`，版本与 UTC 构建时间写入 EXE，源码提交和 dirty 状态取 Go VCS 标记。`& ./bin/SWD.exe -build-info | Out-String` 输出机器可读 JSON 并立即退出，不读取配置、创建数据目录或争用桌面实例；启动日志复用同一身份。正式标签只经发布流程注入，缺失/dirty 的 VCS 不显示为正式发行；无 Git 的对应源码重建独立标为 rebuild。通过补丁入口直接执行 `build` 仍是开发构建，未注入的时间明确留空。
+本地运行 `./scripts/build-desktop.ps1` 会沿当前提交的第一父提交历史选取最近的 `v主.次.修订` 版本标签，保留标签自带的后缀。指定 `-Suffix beta.1` 或 `-Suffix dev` 可替换后缀。找不到版本标签时使用 `dev`，也可用 `-Version` 显式指定完整版本或开发标识。EXE 的构建类型为 `development`，版本号、UTC 构建时间、源码提交和 dirty 状态可通过 `& ./bin/SWD.exe -build-info | Out-String` 查看。正式发行、预发行及本地打包见[打包说明](packaging.md)。
 
 Windows amd64 的桌面 EXE 图标使用 `internal/branding/logo.ico`。同目录已登记的 `logo_windows_amd64.syso` 由 Go 自动链接，开发构建与桌面／便携打包均生效。更新 ICO 或 Common Controls v6／默认 DPI 清单 `app.manifest` 后运行 `go generate ./internal/branding`，使用固定版本的 [rsrc](https://github.com/akavel/rsrc/tree/v0.10.2) 重新生成资源；正常构建无需安装或下载此工具。图标源、生成步骤与哈希登记见[资源约定](evidence-storage.md#git-历史和防回归)。
 

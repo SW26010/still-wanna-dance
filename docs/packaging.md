@@ -28,9 +28,9 @@ SWD/
 
 不交付 config.json、data、videos、logs、work、本机 hosts 或空用户目录。精确交付白名单统一维护于 `scripts/portable-files.json`。使用说明在内置「使用帮助」中；完整条款由 `internal/legal/TERMS.txt` 嵌入，在应用内查看、保存纯文本，也可用 `SWD.exe -show-terms` 导出。ZIP 不再交付 README、条款副本或构建信息 JSON。默认布局、可选位置、生命周期及备份范围以[统一存储](storage.md)为准。
 
-产物暂存于 `artifacts/still-wanna-dance-<版本>-windows-amd64-portable/SWD/`，ZIP 和 SHA-256 文件位于 artifacts 根。不指定版本时采用 `dev-日期-时间`；`-OutputDir` 可指定输出目录。遇到同名产物报错，不覆盖已有包。
+产物暂存于 `artifacts/still-wanna-dance-<版本>-windows-amd64-portable/SWD/`，ZIP 和 SHA-256 文件位于 artifacts 根。默认沿当前分支第一父提交历史选取最近的版本标签，无版本标签时采用 `dev`；`-OutputDir` 可指定输出目录。遇到同名产物报错，不覆盖已有包。
 
-「关于」、启动日志和 `SWD.exe -build-info` 的 JSON 输出共用 EXE 内的包类型、版本、提交 SHA、dirty 状态、UTC 构建时间、Go 版本及目标平台。机器出口在读取配置、选举实例、创建数据目录或启动服务之前返回；GUI 子系统 EXE 在 PowerShell 中可用 `& ./SWD.exe -build-info | Out-String` 读取。开发/正式构建共用 `scripts/build-info.mjs` 注入版本与时间，revision/dirty 来自实际 Go VCS 标记；缺失或 dirty 不显示为正式发行。对应源码重建独立标为 rebuild 并记录源码清单的提交，不冒充官方发行。`-Version dev-* / ci-*` 允许本地未提交代码，类型明确为 development，正式源码入口只在发行构建中提供。形如 `1.2.3`/`v1.2.3` 的版本必须改用 `-ReleaseTag`，禁止把 dirty 开发包冒充正式版本。
+「关于」、启动日志和 `SWD.exe -build-info` 的 JSON 输出共用 EXE 内的包类型、版本、提交 SHA、dirty 状态、UTC 构建时间、Go 版本及目标平台。机器出口在读取配置、选举实例、创建数据目录或启动服务之前返回；GUI 子系统 EXE 在 PowerShell 中可用 `& ./SWD.exe -build-info | Out-String` 读取。开发/正式构建共用 `scripts/build-info.mjs` 注入版本与时间，revision/dirty 来自实际 Go VCS 标记；缺失或 dirty 不显示为正式发行。对应源码重建独立标为 rebuild 并记录源码清单的提交，不冒充官方发行。`-Version dev-* / ci-*` 允许本地未提交代码，类型明确为 development，正式源码入口只在发行构建中提供。本地可以用 `-Version v1.2.3`，也可以省略版本并用 `-Suffix beta.1` 替换标签后缀。两种方式均生成 development 构建。
 
 正式包同时生成独立的 `*-corresponding-source.tar.gz` 及 SHA256、`*-release.json` 和可用作 Release 正文的 `*-release-notes.md`。完整源码不放进 Portable。`licenses/SOURCE.txt` 给出该 tag 的准确源码附件 URL、提交、校验及构建入口；`SOURCE.json` 将 EXE 哈希与源码哈希绑定，发行清单再绑定 ZIP/源码资产哈希和实际 EXE 模块。详见[完整对应源码](corresponding-source.md)。
 

@@ -8,6 +8,28 @@ import { withTemp, run, sha256 } from './release-source.mjs';
 const scripts = path.dirname(fileURLToPath(import.meta.url));
 const quote = value => "'" + value.replaceAll("'", "''") + "'";
 
+test('development packaging detects existing outputs before running build checks', {skip:process.platform !== 'win32'}, () => withTemp(temp => {
+  const fixtureScripts = path.join(temp, 'scripts');
+  fs.mkdirSync(fixtureScripts);
+  for (const file of ['package-portable.ps1', 'build-info.mjs']) {
+    fs.copyFileSync(path.join(scripts, file), path.join(fixtureScripts, file));
+  }
+  const name = 'still-wanna-dance-v1.2.3-windows-amd64-portable';
+  for (const suffix of ['', '.zip', '.zip.sha256']) {
+    const output = fs.mkdtempSync(path.join(temp, 'out-'));
+    const existing = path.join(output, name + suffix);
+    if (suffix) fs.writeFileSync(existing, 'previous output');
+    else fs.mkdirSync(existing);
+    assert.throws(
+      () => run('pwsh', ['-NoProfile', '-File', path.join(fixtureScripts, 'package-portable.ps1'),
+        '-Version', 'v1.2.3', '-OutputDir', output], temp),
+      error => String(error.stderr).includes('Output already exists'),
+    );
+    assert.deepEqual(fs.readdirSync(output), [name + suffix]);
+    if (suffix) assert.equal(fs.readFileSync(existing, 'utf8'), 'previous output');
+  }
+}));
+
 test('Portable log reads support legacy upgrades and discover new segments on every read', {skip:process.platform !== 'win32'}, () => withTemp(temp => {
   const log = name => JSON.stringify({msg:name})+'\n';
   fs.writeFileSync(path.join(temp,'app.log'),log('legacy'));

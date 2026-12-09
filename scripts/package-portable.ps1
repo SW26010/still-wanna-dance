@@ -1,24 +1,33 @@
 param(
     [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9._-]*$')]
-    [string]$Version = ('dev-' + (Get-Date -Format 'yyyyMMdd-HHmmss')),
+    [string]$Version,
     [string]$OutputDir = 'artifacts',
     [string]$ReleaseTag,
     [string]$PreviousZip,
-    [switch]$AllPackages
+    [switch]$AllPackages,
+    [string]$Suffix
 )
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
     if ($ReleaseTag) {
         if ($AllPackages) { throw 'AllPackages applies only to development candidates.' }
-        if ($PSBoundParameters.ContainsKey('Version')) { throw 'Use ReleaseTag alone for a formal package.' }
+        if ($Version -or $Suffix) { throw 'Use ReleaseTag alone for release packaging.' }
         $releaseArgs = @('scripts/release.mjs', 'create', '--tag', $ReleaseTag, '--output', $OutputDir)
         if ($PreviousZip) { $releaseArgs += @('--previous-portable', (Resolve-Path -LiteralPath $PreviousZip).Path) }
         & "$PSScriptRoot/with-test-temp.ps1" node @releaseArgs
         if ($LASTEXITCODE -ne 0) { throw 'Formal release checks failed.' }
         return
     }
-    if ($Version -match '^v?\d+\.\d+\.\d+(?:[-+].*)?$') { throw 'A versioned release requires -ReleaseTag and matching corresponding source. Use dev-/ci- labels for local builds.' }
+    $Version = & node scripts/build-info.mjs "$Version" "$Suffix"
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve local package version.' }
+    $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDir)
+    $name = "still-wanna-dance-$Version-windows-amd64-portable"
+    $staging = Join-Path $destination $name
+    $zip = Join-Path $destination "$name.zip"
+    foreach ($path in @($staging, $zip, "$zip.sha256")) {
+        if (Test-Path -LiteralPath $path) { throw "Output already exists: $path. Choose another -Suffix or -OutputDir." }
+    }
     # Capture source state before tests/builds can create unignored output directories.
     $revision = & git rev-parse HEAD
     if ($LASTEXITCODE -ne 0) { throw 'Cannot read Git revision.' }
@@ -32,14 +41,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
     & "$PSScriptRoot/with-test-temp.ps1" node "$PSScriptRoot/go-patches.mjs" vet -tags=no_easytier @packages
     if ($LASTEXITCODE -ne 0) { throw 'Go vet failed.' }
-    $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDir)
-    $name = "still-wanna-dance-$Version-windows-amd64-portable"
-    $staging = Join-Path $destination $name
+    New-Item -ItemType Directory -Path $staging | Out-Null
     $folder = Join-Path $staging 'SWD'
-    $zip = Join-Path $destination "$name.zip"
-    foreach ($path in @($staging, $zip, "$zip.sha256")) {
-        if (Test-Path -LiteralPath $path) { throw "Output already exists: $path. Choose another version or output directory." }
-    }
     $licenses = Join-Path $folder 'licenses'
     New-Item -ItemType Directory -Path $licenses -Force | Out-Null
     & "$PSScriptRoot/build-desktop.ps1" -Output (Join-Path $folder 'SWD.exe') -Version $Version
@@ -55,7 +58,7 @@ try {
         Set-Content -LiteralPath (Join-Path $licenses 'SOURCE.txt') -Encoding UTF8
     Compress-Archive -LiteralPath $folder -DestinationPath $zip
     $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-    "$hash  $name.zip" | Set-Content -LiteralPath "$zip.sha256" -Encoding ASCII
+    "$hash  $name.zip" | Out-File -LiteralPath "$zip.sha256" -Encoding ASCII -NoClobber
     if ($PreviousZip) { & "$PSScriptRoot/test-portable-upgrade.ps1" -PreviousZip $PreviousZip -Zip $zip }
     Write-Host "Portable folder: $folder"
     Write-Host "Distribution ZIP: $zip"

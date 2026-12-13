@@ -24,9 +24,16 @@ func (s *Server) serveVideoHEAD(w http.ResponseWriter, r *http.Request, v video)
 	file, err := s.verifiedFile(r.Context(), v)
 	if err == nil {
 		size, modified, source = file.info.Size(), file.info.ModTime(), "HIT"
-	} else if !errors.Is(err, os.ErrNotExist) && !errors.Is(err, errInvalidCache) {
+	} else if !errors.Is(err, os.ErrNotExist) && !errors.Is(err, errInvalidCache) &&
+		!transientFileRefusal(err) {
 		return err
 	}
+	// Otherwise the published file is missing, or a Windows pathname refusal
+	// matched the classified set; rename-window contention and a persistent
+	// denial share the codes and stay indistinguishable here. The resolved
+	// size stays authoritative because publication verifies the digest before
+	// renaming, so HEAD answers MISS instead of surfacing the refusal. See
+	// file_refusal_windows.go for the classification.
 	serveVideoMetadata(w, r, v, size, modified, source)
 	return nil
 }

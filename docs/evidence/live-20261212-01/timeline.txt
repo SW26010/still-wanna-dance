@@ -1,0 +1,237 @@
+# LIVE-20261212-01  播放对照
+# 以首个已关联 WannaDance 就绪事件的 AVPro Opening 为零点，同机相对秒。- 表示未见。
+# 三份游戏日志分别从 +0、+5592、+7812 起纳入。ext 表示外部视频地址。
+# 以 Opening 分段，止于结束、下次加载、刷新、离房或日志末尾。含同曲多次打开。
+# ready 为 OnUSharpVideoReady，wait 为 waitForSync。P 为 OnVideoStart: Paused video，
+# U 为 Update: Started video，S 为 OnVideoStart: Started video，seq 保留日志先后顺序。
+# off / lastTrue 为起播后首次 loading screen = False / 最后一次 True。errors 为
+# OnVideoError、error tips = True 或 AVProVideo 错误，单独的图片下载错误不计。
+open  songId  ready  wait  seq  P  U  S  off  lastTrue  errors
+0  26  3  False  S  -  -  3  3  -  0
+19  30  20  True  US  -  36  36  36  -  0
+337  9704  340  False  S  -  -  346  346  -  0
+556  11637  559  False  S  -  -  564  564  -  0
+754  78  756  False  S  -  -  762  762  -  0
+1002  10239  1005  False  S  -  -  1011  1011  -  0
+1244  10447  1247  False  S  -  -  1253  1253  -  0
+1479  9959  1482  True  PU  1487  1488  -  -  1489  0
+1686  139  1689  True  PU  1692  1695  -  -  1777  0
+1791  139  1794  False  S  -  -  1794  1794  -  0
+1976  4559  1979  False  S  -  -  1985  1985  -  0
+2177  5249  2180  False  S  -  -  2186  2186  -  0
+2382  8527  2385  False  S  -  -  2391  2391  -  0
+2576  6828  2579  False  S  -  -  2585  2585  -  0
+2813  6926  2816  True  US  -  2830  2830  2830  -  0
+3124  8603  3127  False  S  -  -  3133  3133  -  0
+3335  8950  3338  False  S  -  -  3343  3343  -  0
+3628  10055  3631  True  US  -  3645  3645  3645  -  0
+3895  5357  3898  True  PU  3898  3899  -  -  3932  0
+4054  11618  4057  False  S  -  -  4062  4062  -  0
+4312  6085  4315  False  S  -  -  4320  4320  -  0
+4516  10612  4518  False  S  -  -  4524  4524  -  0
+4768  11616  4771  False  S  -  -  4777  4777  -  0
+5037  11612  5040  False  S  -  -  5040  5040  -  0
+5097  ext  5100  False  S  -  -  5104  5104  -  0
+5382  6487  5385  True  PU  5385  5391  -  -  5391  0
+5592  2112  5593  False  S  -  -  5593  5593  -  0
+5736  10818  5739  False  S  -  -  5745  5745  -  0
+5945  11643  5947  False  S  -  -  5953  5953  -  0
+6105  11630  6108  True  PU  6111  6113  -  -  6306  0
+6311  11262  6314  False  S  -  -  6316  6316  -  0
+6472  11636  6475  False  S  -  -  6480  6480  -  0
+6629  130  6632  True  US  -  6640  6640  6640  -  0
+6875  8376  6878  False  S  -  -  6883  6883  -  0
+7106  11452  7109  False  S  -  -  7115  7115  -  0
+7333  35  7335  False  S  -  -  7341  7341  -  0
+7607  115  7610  False  S  -  -  7616  7616  -  0
+7812  115  7815  False  S  -  -  7815  7815  -  0
+7858  11635  7861  True  US  -  7870  7870  7870  -  0
+8061  11450  8063  True  US  -  8072  8072  8072  -  0
+8213  ext  8216  False  S  -  -  8216  8216  -  0
+8418  6493  8421  True  PU  8422  8427  -  -  8668  0
+8670  1981  8670  True  PU  8673  8678  -  -  8910  0
+8912  1981  8915  True  PU  8920  8920  -  -  9011  0
+
+# 14 次等待同步，取 ready 之后、U 之前的 OnUSharpVideoDeserialization。
+# 第一列状态时间为 ownerPlaying=False 且 isPlaying=True，第二列为两者均 True。
+# 两者都出现时，行序均为 False/True → P → True/True → U。+8912 的四条事件在同一秒。
+open  False/True  True/True  seq  off
+19  -  36  US  36
+1479  1487  1488  PU  -
+1686  1692  1695  PU  -
+2813  -  2830  US  2830
+3628  -  3645  US  3645
+3895  3898  3899  PU  -
+5382  5385  5391  PU  -
+6105  6111  6113  PU  -
+6629  -  6640  US  6640
+7858  -  7870  US  7870
+8061  -  8072  US  8072
+8418  8422  8427  PU  -
+8670  8673  8678  PU  -
+8912  8920  8920  PU  -
+
+# Unity 历史对照，按加载日期分组，重复快照按加载时间和曲号去重。
+# 只取明确标识 Unity 并出现 P 的加载。S、off 均要求在 P 后观察到，按首次 S 和首次 off 计。
+date  loads  waitTrue  S  off  U
+2026-10-15  16  16  16  16  16
+2026-11-16  10  10  10  10  10
+2026-11-17  5  4  5  5  5
+2026-11-21  1  1  1  1  1
+2026-12-12  1  0  1  1  0
+# 33 次共 23 首，首次 S 与 off 均同秒，S 在前。32 次 P 重复 5 条，1 次重复 10 条。
+
+# VRChat 摘要，保留同秒行序，歌号按 UpdateState 关联
+1478  OnUSharpVideoDeserialization ownerPlaying=False isPlaying=False
+1478  loading screen = False, error tips = False
+1478  OnUSharpVideoStartVideoLoad
+1478  songId=9959
+1478  loading screen = True, error tips = False
+1478  OnUSharpVideoDeserialization ownerPlaying=False isPlaying=False
+1478  loading screen = True, error tips = False
+1482  Using playback path: MF-MediaEngine-Hardware (1280x720@60.00)
+1482  OnUSharpVideoReady ownerPlaying=False waitForSync=True
+1482  loading screen = True, error tips = False
+1482  UpdateRenderTexture: Updating render texture for handler PlayingScreen
+1487  OnUSharpVideoDeserialization ownerPlaying=False isPlaying=True
+1487  loading screen = True, error tips = False
+1487  OnVideoStart: Paused video:
+1487  loading screen = True, error tips = False
+1488  OnUSharpVideoDeserialization ownerPlaying=True isPlaying=True
+1488  loading screen = True, error tips = False
+1488  Update: Started video:
+1489  OnUSharpVideoDeserialization ownerPlaying=True isPlaying=True
+1489  loading screen = True, error tips = False
+1679  OnVideoEnd: Video ended 6.783005 seconds earlier than expected
+1685  loading screen = True, error tips = False
+1685  OnUSharpVideoStartVideoLoad
+1685  songId=139
+1685  loading screen = True, error tips = False
+1685  OnUSharpVideoDeserialization ownerPlaying=False isPlaying=False
+1685  loading screen = True, error tips = False
+1689  Using playback path: MF-MediaEngine-Hardware (1280x720@60.00)
+1689  OnUSharpVideoReady ownerPlaying=False waitForSync=True
+1689  loading screen = True, error tips = False
+1689  UpdateRenderTexture: Updating render texture for handler PlayingScreen
+1692  OnUSharpVideoDeserialization ownerPlaying=False isPlaying=True
+1692  loading screen = True, error tips = False
+1692  OnVideoStart: Paused video:
+1692  loading screen = True, error tips = False
+1695  OnUSharpVideoDeserialization ownerPlaying=True isPlaying=True
+1695  loading screen = True, error tips = False
+1695  Update: Started video:
+1695  OnUSharpVideoDeserialization ownerPlaying=True isPlaying=True
+1695  loading screen = True, error tips = False
+1704  loading screen = True, error tips = False
+1773  loading screen = True, error tips = False
+1777  loading screen = True, error tips = False
+1789  ReloadVideo Button Clicked
+1789  OnUSharpVideoReload
+1789  loading screen = True, error tips = False
+1794  Using playback path: MF-MediaEngine-Hardware (1280x720@60.00)
+1794  Syncing video to 99.32, current time = 0.00
+1794  OnUSharpVideoReady ownerPlaying=True waitForSync=False
+1794  loading screen = True, error tips = False
+1794  OnVideoStart: Started video:
+1794  loading screen = False, error tips = False
+1794  UpdateRenderTexture: Updating render texture for handler PlayingScreen
+1961  OnUSharpVideoDeserialization ownerPlaying=True isPlaying=True
+1961  loading screen = False, error tips = False
+1975  OnUSharpVideoDeserialization ownerPlaying=False isPlaying=False
+1975  loading screen = False, error tips = False
+1975  OnUSharpVideoStartVideoLoad
+1975  songId=4559
+1975  loading screen = True, error tips = False
+1975  OnUSharpVideoDeserialization ownerPlaying=False isPlaying=False
+1975  loading screen = True, error tips = False
+1977  OnUSharpVideoDeserialization ownerPlaying=False isPlaying=False
+1977  loading screen = True, error tips = False
+1979  Using playback path: MF-MediaEngine-Hardware (1280x720@30.00)
+1979  OnUSharpVideoReady ownerPlaying=False waitForSync=False
+1979  loading screen = True, error tips = False
+1979  UpdateRenderTexture: Updating render texture for handler PlayingScreen
+1985  OnUSharpVideoDeserialization ownerPlaying=True isPlaying=True
+1985  loading screen = True, error tips = False
+1985  OnVideoStart: Started video:
+1985  loading screen = False, error tips = False
+1986  OnUSharpVideoDeserialization ownerPlaying=True isPlaying=True
+1986  loading screen = False, error tips = False
+3889  OnUSharpVideoStartVideoLoad songId=5357
+3895  AVProVideo Opening
+3898  Using playback path: MF-MediaEngine-Hardware (1280x720@29.97)
+3898  OnUSharpVideoReady ownerPlaying=False waitForSync=True
+3898  UpdateRenderTexture: Updating render texture for handler PlayingScreen
+3898  OnUSharpVideoDeserialization ownerPlaying=False isPlaying=True
+3898  OnVideoStart: Paused video:
+3899  OnUSharpVideoDeserialization ownerPlaying=True isPlaying=True
+3899  Update: Started video:
+3900  loading screen = True, error tips = False
+3908  loading screen = True, error tips = False
+3913  ForciblyResumeVideo ownerPlaying=True waitForSync=False, no need to act
+3917  loading screen = True, error tips = False
+3919  loading screen = True, error tips = False
+3932  loading screen = True, error tips = False
+4052  OnVideoEnd: Video ended
+
+# SWD 播放请求摘要，按 request_finished 记录的时间。解析器与 WMF 分列。
+end  songId  client  range  cache  status  bytesWritten  firstBodyMs  outcome
+1479.4268  9959  resolver  -  MISS  200  393216  1.0166  canceled
+1482.6495  9959  WMF  bytes=0-  MISS  206  8126464  1.3103  canceled
+1520.148  9959  WMF  bytes=7036928-56530336  MISS  206  49493409  1.0392  completed
+1686.1568  139  resolver  -  HIT  200  262144  0.542  canceled
+1689.4209  139  WMF  bytes=0-  HIT  206  8028160  0.5033  canceled
+1742.5822  139  WMF  bytes=7110656-83281305  HIT  206  76170650  1.0012  completed
+1790.7104  139  resolver  -  HIT  200  393216  0  canceled
+1791.2019  139  WMF  -  HIT  304  0  <nil>  completed
+1976.5942  4559  resolver  -  MISS  200  393216  1.7013  canceled
+1979.8827  4559  WMF  bytes=0-  MISS  206  8028160  1.1625  canceled
+1979.8896  4559  WMF  bytes=7151616-37525255  MISS  206  491520  4.1029  canceled
+2012.7514  4559  WMF  bytes=7151616-37525255  MISS  206  30373640  1.6577  completed
+3894.9978  5357  resolver  -  MISS  200  262144  4051.3995  canceled
+3898.1637  5357  WMF  bytes=0-  MISS  206  7340032  1.1677  canceled
+3916.869  5357  WMF  bytes=6840320-20006715  MISS  206  13166396  1.0192  completed
+
+# 现场观察，时间区间为读屏调用范围，声音据玩家反馈
+9959  玩家报告声音持续，屏幕停在封面，未刷新。结束前单次读屏与曲库封面构图相符。
+139   +1764 至 +1768、+1771 至 +1775  两次读屏均为同一标题封面，场内角色位置变化，玩家报告有声。
+139   +1789  玩家单击本地刷新，反馈画面恢复。
+139   +1816 至 +1823  两次读屏所见舞者姿势不同，已显示舞蹈视频。
+4559  +1985  OnVideoStart 直接起播，玩家确认换歌后正常起播。
+5357  +3973  SWD 工作区 91 个临时文件中可匹配同资源副本全部 20 块的 SHA256，副本按 1 MiB 切分，末块按实际长度。
+5357  +3992 至 +3996、+3999 至 +4003  玩家报告同样症状。两次读屏中角色姿势变化，屏幕均为 PLAYERS 封面。
+
+# 暂停后由 Update 起播的五次记录。前四次未逐首确认画面，最后一次观察到停封面。
+open  songId  ready  fps  source
+5382  6487   5385  25.00  临时块，游戏日志提前结束
+6105  11630  6108  30.00  临时块
+8418  6493   8421  25.00  临时块
+8670  1981   8670  23.98  完整文件
+8912  1981   8915  23.98  同一资源，WMF 收到 304
+
+# SWD 播放器请求摘要，仅 WMF。
+end  songId  client  range  cache  status  bytesWritten  firstBodyMs  outcome
+5385.2755  6487  WMF  bytes=0-  MISS  206  7536640  1.5039  canceled
+5424.1398  6487  WMF  bytes=6758400-60817882  MISS  206  54059483  2.204  completed
+6108.2949  11630  WMF  bytes=0-  MISS  206  8323072  1.099  canceled
+6108.3106  11630  WMF  bytes=7503872-43945139  MISS  206  589824  13.1637  canceled
+6142.0444  11630  WMF  bytes=7503872-43945139  MISS  206  36441268  1.208  completed
+8421.6402  6493  WMF  bytes=0-  MISS  206  7798784  1.2599  canceled
+8464.5413  6493  WMF  bytes=6955008-66997853  MISS  206  60042846  2.586  completed
+8670.9463  1981  WMF  bytes=0-  HIT  206  3407872  1.521  canceled
+8714.9717  1981  WMF  bytes=2113536-33424953  HIT  206  31311418  1.025  completed
+8912.3842  1981  WMF  -  HIT  304  0  <nil>  completed
+
+# 1981 再次加载。游戏日志同秒按原行序排列。
+8910  OnUSharpVideoStartVideoLoad songId=1981
+8912  AVProVideo Opening
+8915  OnUSharpVideoReady ownerPlaying=False waitForSync=True
+8920  OnUSharpVideoDeserialization ownerPlaying=False isPlaying=True
+8920  OnVideoStart: Paused video:
+8920  OnUSharpVideoDeserialization ownerPlaying=True isPlaying=True
+8920  Update: Started video:
+8921  loading screen = True, error tips = False
+8971 至 8979  两次读屏均为 1981 的 PERMISSION TO DANCE 标题封面，场内角色位置有变化。未独立核听音频。
+9011  loading screen = True, error tips = False
+9076  OnLeftRoom。自 +8912 打开至离房未见 S、关闭加载画面或手动刷新。
+9078.7722  SWD playback_timeline song_id=0
+9226.0817  SWD application_stopped

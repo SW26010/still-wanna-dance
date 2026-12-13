@@ -10,6 +10,8 @@ Fluent UI 迁移已替代旧引导布局；浏览器验证记录见[UI 验证](.
 
 ## 文件索引
 
+2026-12-12 [非 owner 有声但画面停在歌曲封面](../acceptance/live-acceptance-20261212-01.md)根据日志核对 44 次 AVPro 打开的同步顺序与封面状态，结合部分场次的现场音画反馈，另以 33 次 Unity 提前暂停记录对照。[时间线](live-20261212-01/timeline.txt)与[清单](live-20261212-01/manifest.json)
+
 2026-11-21 [正式播放缺块与房间进度](../acceptance/live-acceptance-20261121-01.md)记录 owner 收到 206 后长时间无正文时的同步进度、卡住后手动刷新，以及非 owner 连续四次收到同一缺块的 504 后自动恢复。[证据清单](live-20261121-01/manifest.json)
 
 2026-11-18 [非 owner 日常播放日志核对](../acceptance/live-acceptance-20261118-01.md)覆盖 9 次播放、13 条同步与 21 次两秒交接。两次片尾同步随后被游戏校正，本场没有入口 504 或 owner 断流样本。[证据清单](live-20261118-01/manifest.json)

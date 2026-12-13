@@ -1,0 +1,21 @@
+{
+  "batch": "LIVE-20261212-01",
+  "hashBasis": "git-blob (UTF-8 normalized to LF)",
+  "sourceRevision": "d76c59d5cc114f744afd836ff67be01960f2e6b9",
+  "executableSHA256": "f4f5d91e1bf241f8ccefd97578c41df435b7af16e91e6cbc05893ee5bbd19274",
+  "build": "SWD.exe, Go 1.27.3, vcs.modified=false",
+  "source": "Three VRChat logs and SWD request logs for the live run, player feedback, game window observations, offline media checks and deduplicated Unity playback events from archived local runs.",
+  "sanitization": "Relative time for the live run, aggregated historical counts by date, selected numeric fields and observations. No account or room identifiers, URLs, private paths, screenshots or media.",
+  "files": [
+    {
+      "path": "docs/acceptance/live-acceptance-20261212-01.md",
+      "bytes": 8255,
+      "sha256": "91048cd17500af96808aa5211aa04341166af48fffce36f57ab23f199849a039"
+    },
+    {
+      "path": "docs/evidence/live-20261212-01/timeline.txt",
+      "bytes": 13093,
+      "sha256": "8eba45c672529b6324fafcb094ffd2e3203e3fecfc4e4e85e458f6e7777c6f8e"
+    }
+  ]
+}

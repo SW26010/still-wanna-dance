@@ -7,9 +7,9 @@ import (
 	"testing"
 )
 
-// Reference results from route_smooth.py and route_trust.py. The same fixed
-// distributions contain fast, slow and failed deliveries with different costs.
-func TestRoutePolicyMatchesAdaptiveTrial(t *testing.T) {
+// Reference results from the trial model with predicted utility as one
+// observation and leader weights evaluated at temperature 0.25.
+func TestRoutePolicyMatchesReferenceDistribution(t *testing.T) {
 	routes := []routePolicyCandidate{
 		{outcomes: routeOutcomes{success: [8]float64{0: .85, 4: .05}, seconds: [8]float64{0: .85 * .7, 4: .05 * 7},
 			failures: .1, failureSeconds: 1.2, wasteMiB: .03},
@@ -26,11 +26,11 @@ func TestRoutePolicyMatchesAdaptiveTrial(t *testing.T) {
 		temp  float64
 		p     [3]float64
 	}{
-		{0, true, .8204561311138041, [3]float64{.6106728983158037, .3866220042636154, .0027050974205809542}},
-		{2, true, .7719783382121039, [3]float64{.24805291949730998, .7455221210275127, .006424959475177359}},
-		{8, false, .9969495235171133, [3]float64{.009559695435596741, .9861141474187453, .004326157145658106}},
-		{8, true, .8375560425202108, [3]float64{.15446642257213494, .8407488491736721, .004784728254192994}},
-		{math.Inf(1), true, .7202221447133632, [3]float64{.3760480555297443, .606526845704407, .017425098765848728}},
+		{0, true, .5548637841563719, [3]float64{.7077664241053194, .28952856109835323, .002705014796327383}},
+		{2, true, .7558140908895642, [3]float64{.24548181004466837, .7480932688604496, .006424921094882016}},
+		{8, false, .6536846233945061, [3]float64{.007023240869718112, .9886506019846238, .004326157145658106}},
+		{8, true, .6462500381126808, [3]float64{.11320294021783421, .88241007609076, .004386983691405885}},
+		{math.Inf(1), true, .4403996639304722, [3]float64{.37624564188559106, .6174495242911634, .006304833823245458}},
 	} {
 		temp, _ := applyRoutePolicy(routes, tc.slack, tc.retry)
 		if math.Abs(temp-tc.temp) > 1e-12 {

@@ -81,6 +81,28 @@ func TestRoutePolicyEvidenceSeparatesHostAndIP(t *testing.T) {
 	}
 }
 
+func TestRoutePolicyBlockingPickUsesIdleRouteHistory(t *testing.T) {
+	now := time.Now()
+	h := NewDownloadRoutes(true, "")
+	k := routeKey{"video.example", "192.0.2.1"}
+	e := h.entry(k, now)
+	for range 8 {
+		h.observePolicy(k, e, now.Add(-time.Hour), now, 700*time.Millisecond, false, DefaultBlockSize)
+	}
+
+	// The route's successes have aged out of the short window. Its own
+	// history still makes it a better bet than the 999 unmeasured routes.
+	pool := make([]eligibleRoute, 1000)
+	for i := range pool {
+		pool[i].index = i
+	}
+	pool[0].entry = e
+	h.policyDraw = func() float64 { return .5 }
+	if pick, d := h.chooseInitialRoute(k.host, pool, now, now, true); pick != 0 {
+		t.Fatalf("blocking draw selected route %d, lowest loss on %d, temperature %g", pick, d.lowestIndex, d.temperature)
+	}
+}
+
 func TestRoutePolicyEvidenceEvictionDropsContributions(t *testing.T) {
 	now := time.Now()
 	h := NewDownloadRoutes(true, "")

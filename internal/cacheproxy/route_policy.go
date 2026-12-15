@@ -57,8 +57,7 @@ func (d deliveryInterval) loss(slack float64) float64 {
 	return (area + undelivered*routeTerminalLoss) / (d.hi - d.lo)
 }
 
-// Utility halves every service interval after need-by. The pre-dispatch
-// confidence used for temperature includes recent failures as zero utility.
+// Utility halves every service interval after need-by.
 func (d deliveryInterval) utility(slack, service float64) float64 {
 	if d.hi <= slack {
 		return 1
@@ -80,15 +79,21 @@ func (o *routeOutcomes) singleLoss(slack float64) float64 {
 	return total
 }
 
-func (o *routeOutcomes) confidence(slack, service float64) float64 {
-	utility, mass := 0.5, 1+o.failures // One neutral prior observation.
+func (o *routeOutcomes) totalUtility(slack, service float64) float64 {
+	var utility float64
 	for i, n := range o.success {
 		if n > 0 {
-			mass += n
 			utility += n * deliveryAround(o.seconds[i]/n).utility(slack, service)
 		}
 	}
-	return utility / mass
+	return utility
+}
+
+// The prediction counts as one observation, so an idle route keeps its
+// estimated utility. Recent failures add mass with zero utility.
+func (c *routePolicyCandidate) confidence(slack, service float64) float64 {
+	predicted := c.outcomes.totalUtility(slack, service)
+	return (predicted + c.recent.totalUtility(slack, service)) / (1 + c.recent.mass())
 }
 
 // applyRoutePolicy scores eligible routes for the same complete block and sets
@@ -132,12 +137,15 @@ func distributeRouteTraffic(routes []routePolicyCandidate, slack, minService, be
 	for i := range routes {
 		bestLoss = min(bestLoss, routes[i].loss)
 	}
+	// Assess the leaders at full confidence (the minimum temperature).
+	// Distant alternatives then have little influence on how much to trust them.
+	const minTemperature = 1 / routeTemperature
 	var weights, confidence float64
 	for i := range routes {
 		c := &routes[i]
-		w := math.Exp(bestLoss - c.loss)
+		w := math.Exp((bestLoss - c.loss) / minTemperature)
 		weights += w
-		confidence += w * c.recent.confidence(max(0., slack), minService)
+		confidence += w * c.confidence(max(0., slack), minService)
 	}
 	temperature = math.Pow(routeTemperature, 1-2*confidence/weights)
 	room := 1.

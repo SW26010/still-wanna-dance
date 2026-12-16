@@ -170,7 +170,13 @@ for(const close of ['Escape','button','backdrop'])test(`preview restores focus a
     const old=await player.elementHandle();
     if(close==='Escape')await page.keyboard.press('Escape');
     else if(close==='button')await page.getByRole('button',{name:'关闭预览',exact:true}).click();
-    else await page.mouse.click(5,5);
+    else {
+      await page.mouse.move(5,5);
+      await page.mouse.down();
+      // The dialog still owns focus while the backdrop is held down.
+      await expect(page.locator('[role="dialog"]:focus-within')).toHaveCount(1);
+      await page.mouse.up();
+    }
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(trigger).toBeFocused();
     expect(await old!.evaluate(v=>v.getAttribute('src'))).toBeNull();

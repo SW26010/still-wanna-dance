@@ -7,6 +7,13 @@
     {
       "path": "internal/console/assets/webui/app.js",
       "kind": "large-text",
+      "bytes": 1321675,
+      "sha256": "361770868e2ceaabec4359020a40304bc80894663f6ea8df4a5b23d1f3918280",
+      "reason": "离线 WebUI 在按下曲库预览遮罩时保留对话框焦点，关闭后由 Fluent 恢复触发按钮焦点。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
       "bytes": 1321630,
       "sha256": "5b9a5ac59ebce8dc0ccf5171299c460bce3d7e4a0316bd441c786d7994b6b5c2",
       "reason": "离线 WebUI 首页新增游戏提示，并在首次读取最近请求时显示加载状态。"

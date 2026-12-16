@@ -99,7 +99,8 @@ export function LibraryPreview({storageID,target,onClose}:{storageID:string;targ
     };
   },[storageID,target]);
   return <Dialog open onOpenChange={(_,data)=>{if(!data.open)onClose();}}>
-    <DialogSurface className="library-preview"><DialogBody>
+    {/* Keep focus in the dialog until the backdrop click closes it and Fluent restores the trigger. */}
+    <DialogSurface className="library-preview" backdrop={{onMouseDown:event=>event.preventDefault()}}><DialogBody>
       <DialogTitle>预览 · <span className={target.label===target.resource?'resource-id':undefined}>{target.label}</span></DialogTitle>
       <DialogContent>
         <video ref={video} controls playsInline preload="none" aria-label="曲库预览播放器"/>

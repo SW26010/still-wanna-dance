@@ -50,6 +50,21 @@ for(const restore of [true,false])test(`exit uses the active restore policy (${r
   expect(api.calls.filter(c=>/^(activation\/|hosts\/|queue\/|start$|stop$|exit$)/.test(c.path)).map(c=>c.path)).toEqual(['exit']);
 });
 
+test('recent requests only shows an empty state after the first response',async({page})=>{
+  await mockAPI(page);
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/requests?limit=1',async route=>{
+    await pending;
+    await route.fulfill({json:{requests:[]}});
+  });
+  await page.goto('/');
+  try {
+    await expect(page.getByText('最近请求：正在读取…',{exact:true})).toBeVisible();
+  } finally {release();}
+  await expect(page.getByText('最近请求：暂无记录',{exact:true})).toBeVisible();
+});
+
 test('opening the network page does not restart acceleration or request detection',async({page})=>{
   const api=await mockAPI(page);api.state.running=true;api.state.hosts.ready=true;
   await page.route('**/api/requests?*',route=>route.fulfill({json:{requests:[{at:new Date().toISOString(),status:200,outcome:'completed'}]}}));
@@ -137,7 +152,7 @@ for(const restore of [true,false])test(`stop and resume follow the active restor
   // The hint follows its card's 30rem container threshold, not viewport width.
   await page.setViewportSize({width:restore?1440:320,height:900});await page.goto('/');
   const browserHint=page.getByText('可关闭浏览器，减少资源占用',{exact:true});
-  const cdnHint=page.getByText('请在房间内将 CDN 设为 Auto、CF 或 HKG',{exact:true});
+  const cdnHint=page.getByRole('button',{name:'游戏提示',exact:true});
   await expect(browserHint).toHaveCount(0);
   await expect(cdnHint).toHaveCount(0);
   const card=page.locator('#activation'),before=await card.boundingBox();
@@ -158,16 +173,23 @@ for(const restore of [true,false])test(`stop and resume follow the active restor
     expect(hintBox.y+hintBox.height).toBeLessThanOrEqual(titleBox.y+titleBox.height);
     const cdnBox=(await cdnHint.boundingBox())!,browserBox=(await browserHint.boundingBox())!;
     expect(cdnBox.x).toBe(browserBox.x);
-    expect(browserBox.y+browserBox.height).toBeLessThanOrEqual(cdnBox.y);
-    const font=(element:HTMLElement)=>{const s=getComputedStyle(element);return [s.fontFamily,s.fontSize,s.fontWeight,s.lineHeight,s.color];};
-    expect(await cdnHint.evaluate(font)).toEqual(await browserHint.evaluate(font));
-    await page.mouse.move(0,0);await expect(page.getByRole('tooltip')).toBeHidden();
-    await cdnHint.hover();await expect(page.getByRole('tooltip')).toHaveText('SHA 不支持加速');
-    await page.keyboard.press('Escape');await expect(page.getByRole('tooltip')).toBeHidden();
-    await page.mouse.move(0,0);await cdnHint.focus();
-    await expect(page.getByRole('tooltip')).toHaveText('SHA 不支持加速');
-    await expect(cdnHint).toHaveAccessibleDescription('SHA 不支持加速');
-    await page.keyboard.press('Escape');await expect(page.getByRole('tooltip')).toBeHidden();
+    expect(cdnBox.y+cdnBox.height).toBeLessThanOrEqual(browserBox.y);
+    const textStyle=(element:HTMLElement)=>{const style=getComputedStyle(element);return [style.color,style.font,style.textDecorationLine];};
+    expect(await cdnHint.evaluate(textStyle)).toEqual(await browserHint.evaluate(textStyle));
+    const infoIcon=cdnHint.locator('svg[aria-hidden="true"]');
+    await expect(infoIcon).toBeVisible();
+    const details=page.getByRole('tooltip').filter({hasText:'请在房间内将 CDN'});
+    await expect(details).toBeHidden();
+    await cdnHint.hover();
+    await expect(details).toHaveText('请在房间内将 CDN 设为 Auto、CF 或 HKG，并将播放器设为 Unity。');
+    await page.keyboard.press('Escape');await expect(details).toBeHidden();
+    await infoIcon.click();await expect(details).toBeVisible();
+    await card.getByRole('heading',{name:'加速运行中'}).click();await expect(details).toBeHidden();
+    await cdnHint.focus();await expect(details).toBeVisible();
+    await page.keyboard.press('Escape');await expect(details).toBeHidden();
+    await expect(cdnHint).toBeFocused();
+    await page.keyboard.press('Enter');await expect(details).toBeVisible();
+    await page.keyboard.press('Escape');await expect(details).toBeHidden();
     await cdnHint.blur();
     expect(await card.boundingBox()).toEqual(before);
     expect(await stop.boundingBox()).toEqual(buttonBefore);

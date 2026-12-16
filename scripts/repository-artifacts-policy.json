@@ -7,6 +7,13 @@
     {
       "path": "internal/console/assets/webui/app.js",
       "kind": "large-text",
+      "bytes": 1321630,
+      "sha256": "5b9a5ac59ebce8dc0ccf5171299c460bce3d7e4a0316bd441c786d7994b6b5c2",
+      "reason": "离线 WebUI 首页新增游戏提示，并在首次读取最近请求时显示加载状态。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
       "bytes": 1331966,
       "sha256": "51433414e6a09d6e29d8eb0d01b52c9e7ee4d628c5a212d77ccaaa499d48da2d",
       "reason": "离线 WebUI 的曲库预览默认使用 50% 音量，并在本次程序运行期间沿用用户调整。"

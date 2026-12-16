@@ -28,7 +28,7 @@ func TestHTTPSLiveBrowser(t *testing.T) {
 		t.Fatal("API returned no valid resource domains")
 	}
 	t.Logf("API-confirmed resource domains: %v", c.resources.ResourceDomains())
-	l, err := net.Listen("tcp4", "127.0.0.1:443")
+	l, err := net.Listen("tcp4", gatewayIP+":443")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,6 +45,6 @@ func TestHTTPSLiveBrowser(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- p.serve() }()
 	defer func() { p.close(); <-done }()
-	t.Log("HTTPS browser acceptance ready at 127.0.0.1:443 for two minutes")
+	t.Logf("HTTPS browser acceptance ready at %s for two minutes", l.Addr())
 	<-time.After(2 * time.Minute)
 }

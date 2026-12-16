@@ -25,8 +25,10 @@ import (
 func (c *Console) start() (err error) {
 	c.lifecycleMu.Lock()
 	defer c.lifecycleMu.Unlock()
-	return c.startLocked()
+	return c.startLocked(c.editor.hosts.status())
 }
+
+func listenerPort(l net.Listener) int { return l.Addr().(*net.TCPAddr).Port }
 
 func testWorkDirectory(t *testing.T) *cacheproxy.WorkDirectory {
 	t.Helper()
@@ -94,8 +96,7 @@ func testConsoleWithSeed(t *testing.T, seeded bool) *Console {
 	setTestLibraryPaths(&c.settings, filepath.Join(root, "library"))
 	c.settings.VRChatLogDir = filepath.Join(root, "logs")
 	c.editor.initializeSettings(c.settings)
-	c.videoAddress = "127.0.0.1:0"
-	c.httpsAddress = "127.0.0.1:0"
+	c.videoPort, c.httpsPort = 0, 0
 	return c
 }
 
@@ -125,7 +126,7 @@ func TestHostsRoundTripAndConflicts(t *testing.T) {
 			t.Fatal("accepted conflict", data)
 		}
 	}
-	changed := strings.Replace(enabled, "127.0.0.1 api.udon.dance", "1.2.3.4 api.udon.dance", 1)
+	changed := strings.Replace(enabled, gatewayIP+" api.udon.dance", "1.2.3.4 api.udon.dance", 1)
 	if _, err := transformHosts(changed, "disable"); err == nil {
 		t.Fatal("silently removed edited mapping")
 	}
@@ -144,19 +145,19 @@ func TestSettingsPersistAndPortConflict(t *testing.T) {
 	if other.settings != c.settings {
 		t.Fatal("settings not persisted")
 	}
-	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	l, err := net.Listen("tcp4", gatewayIP+":0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer l.Close()
-	c.videoAddress = l.Addr().String()
+	c.videoPort = listenerPort(l)
 	if err = c.start(); err == nil {
 		t.Fatal("occupied port accepted")
 	}
 	if c.httpServer != nil {
 		t.Fatal("false running state")
 	}
-	c.videoAddress = "127.0.0.1:0"
+	c.videoPort = 0
 	if err = c.start(); err != nil {
 		t.Fatal(err)
 	}

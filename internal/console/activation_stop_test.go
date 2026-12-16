@@ -88,7 +88,7 @@ func TestAccelerationStopRestoreFailureStillStopsGateway(t *testing.T) {
 				if err := h.prepareRestore(); err != nil {
 					t.Fatal(err)
 				}
-				owned = strings.ReplaceAll(owned, "127.0.0.1 api", "192.0.2.1 api")
+				owned = strings.ReplaceAll(owned, gatewayIP+" api", "192.0.2.1 api")
 				if err := os.WriteFile(h.path, []byte(owned), 0600); err != nil {
 					t.Fatal(err)
 				}

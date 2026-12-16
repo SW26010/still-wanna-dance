@@ -214,6 +214,6 @@ node --test scripts/acceptance-protocol.test.mjs
 
 `results.json` 的总体 `outcome` 为 passed/failed/blocked，退出码分别为 0/1/2；程序检查失败时返回 1。blocked 不表示检查通过，失败原因可结合报告和进程日志判断。
 
-`scripts/game-hosts.ps1` 仅用于人工联合验收：先要求 1343 的 API 热缓存 Range 探测通过，再添加 `api.udon.dance` 映射；Disable 只清理当前验收会话标记的 API 映射。它不会添加两个历史视频域名；旧版操作结果见[验收记录](acceptance/early-service-20260925.md)。日常接入使用 WebUI 或托盘，开发检查不自动执行此脚本。
+`scripts/game-hosts.ps1` 仅用于人工联合验收：先要求 `127.83.87.68:80` 上的 1343 API 热缓存 Range 探测通过，再添加 `api.udon.dance` 到该地址的映射；Disable 只清理当前验收会话标记的 API 映射。它不会添加两个历史视频域名；旧版操作结果见[验收记录](acceptance/early-service-20260925.md)。日常接入使用 WebUI 或托盘，开发检查不自动执行此脚本。
 
 WebUI 的设计约定、浏览器验收与平台验证边界见 [可访问性验收](webui-accessibility.md)。

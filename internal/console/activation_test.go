@@ -171,15 +171,15 @@ func TestActivationPortFailureRollsBackHosts(t *testing.T) {
 	for _, https := range []bool{false, true} {
 		t.Run(map[bool]string{false: "http", true: "https"}[https], func(t *testing.T) {
 			c := testConsole(t)
-			l, err := net.Listen("tcp4", "127.0.0.1:0")
+			l, err := net.Listen("tcp4", gatewayIP+":0")
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer l.Close()
 			if https {
-				c.httpsAddress = l.Addr().String()
+				c.httpsPort = listenerPort(l)
 			} else {
-				c.videoAddress = l.Addr().String()
+				c.videoPort = listenerPort(l)
 			}
 			ready := false
 			var actions []string
@@ -212,12 +212,12 @@ func TestActivationPortFailureRollsBackHosts(t *testing.T) {
 
 func TestActivationSeparatesPortAndRollbackFailures(t *testing.T) {
 	c := testConsole(t)
-	occupied, err := net.Listen("tcp4", "127.0.0.1:0")
+	occupied, err := net.Listen("tcp4", gatewayIP+":0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer occupied.Close()
-	c.videoAddress = occupied.Addr().String()
+	c.videoPort = listenerPort(occupied)
 	ready := false
 	err = c.enableAcceleration(func() HostsStatus { return HostsStatus{Ready: ready} }, func(action string) error {
 		if action == "rollback" {
@@ -286,5 +286,10 @@ func TestAutoAccelerationUsesOwnedHosts(t *testing.T) {
 	c.AutoStart()
 	if !c.DesktopState().CDN || c.activation.Phase != "waiting" || !c.editor.hosts.status().Ready {
 		t.Fatal(c.activation)
+	}
+	for _, l := range []net.Listener{c.videoListener, c.https.listener} {
+		if ip := l.Addr().(*net.TCPAddr).IP.String(); ip != "127.0.0.1" {
+			t.Fatalf("legacy hosts mapping served on %s", ip)
+		}
 	}
 }

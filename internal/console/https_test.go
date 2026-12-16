@@ -27,7 +27,7 @@ import (
 
 func relayListener(t *testing.T) net.Listener {
 	t.Helper()
-	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	l, err := net.Listen("tcp4", gatewayIP+":0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -330,15 +330,15 @@ func TestHTTPSRelayCloseCancelsDialAndIncompleteHello(t *testing.T) {
 func TestHTTPSPortConflictRollsBackAndRestarts(t *testing.T) {
 	c := testConsole(t)
 	httpPort := relayListener(t)
-	c.videoAddress = httpPort.Addr().String()
+	c.videoPort = listenerPort(httpPort)
 	httpPort.Close()
 	occupied := relayListener(t)
 	defer occupied.Close()
-	c.httpsAddress = occupied.Addr().String()
+	c.httpsPort = listenerPort(occupied)
 	if err := c.start(); err == nil || !strings.Contains(err.Error(), "HTTPS") {
 		t.Fatalf("missing HTTPS port error: %v", err)
 	}
-	if c.httpServer != nil || c.https != nil || c.service != nil || portAvailable(c.videoAddress) != nil {
+	if c.httpServer != nil || c.https != nil || c.service != nil || portAvailable(httpPort.Addr().String()) != nil {
 		t.Fatal("failed start left a partially running CDN")
 	}
 	w := httptest.NewRecorder()
@@ -358,7 +358,7 @@ func TestHTTPSPortConflictRollsBackAndRestarts(t *testing.T) {
 		if err := c.stop(); err != nil {
 			t.Fatal(err)
 		}
-		if portAvailable(c.videoAddress) != nil || portAvailable(c.httpsAddress) != nil {
+		if portAvailable(httpPort.Addr().String()) != nil || portAvailable(occupied.Addr().String()) != nil {
 			t.Fatal("stop did not release both ports")
 		}
 	}
@@ -399,7 +399,7 @@ func TestHTTPSRelayCloseStopsEstablishedTunnel(t *testing.T) {
 func TestHTTPSStartupStorageFailureReleasesPorts(t *testing.T) {
 	c := testConsole(t)
 	video, secure := relayListener(t), relayListener(t)
-	c.videoAddress, c.httpsAddress = video.Addr().String(), secure.Addr().String()
+	c.videoPort, c.httpsPort = listenerPort(video), listenerPort(secure)
 	video.Close()
 	secure.Close()
 	// The config's parent exists, but a NUL byte is not a valid directory.
@@ -407,7 +407,7 @@ func TestHTTPSStartupStorageFailureReleasesPorts(t *testing.T) {
 	if err := c.start(); err == nil {
 		t.Fatal("invalid storage accepted")
 	}
-	if portAvailable(c.videoAddress) != nil || portAvailable(c.httpsAddress) != nil {
+	if portAvailable(video.Addr().String()) != nil || portAvailable(secure.Addr().String()) != nil {
 		t.Fatal("engine failure leaked listeners")
 	}
 	if c.videoListener != nil || c.https != nil || c.httpServer != nil {

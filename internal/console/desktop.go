@@ -17,7 +17,10 @@ func (c *Console) OpenWebUIOnLaunch() bool {
 
 // DesktopState and DesktopCommand use the home page's readiness and activation flow.
 func (c *Console) DesktopState() desktop.State {
+	// Status reads must remain independent of lifecycleMu while UAC is pending.
+	hosts := c.editor.hosts.status()
 	c.mu.Lock()
+	hosts = hosts.forGateway(c.videoListener)
 	s := desktop.State{CDN: c.httpServer != nil, Batch: c.batch.Running, TermsAccepted: c.terms.valid(), Theme: c.settings.Theme}
 	restore := c.settings.RestoreHostsOnStopOrExit
 	switch c.activation.Phase {
@@ -25,8 +28,6 @@ func (c *Console) DesktopState() desktop.State {
 		s.Activating = true
 	}
 	c.mu.Unlock()
-	// Status reads must remain independent of lifecycleMu while UAC is pending.
-	hosts := c.editor.hosts.status()
 	s.Ready = s.CDN && hosts.Ready
 	s.NeedsExitPreparation = restore && hosts.Managed && !hosts.ExitRestorePrepared
 	return s

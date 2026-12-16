@@ -13,12 +13,12 @@ func TestAccelerationRollbackRetainsHelperForRetry(t *testing.T) {
 		c := testConsole(t)
 		h, launches := fixtureHostsController(t, initial)
 		c.editor.hosts = h
-		occupied, err := net.Listen("tcp4", "127.0.0.1:0")
+		occupied, err := net.Listen("tcp4", gatewayIP+":0")
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer occupied.Close()
-		c.httpsAddress = occupied.Addr().String()
+		c.httpsPort = listenerPort(occupied)
 		for range 2 {
 			if err := c.enableAcceleration(h.status, c.changeHostsLocked); err == nil {
 				t.Fatal("occupied gateway reported success")

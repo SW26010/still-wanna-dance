@@ -38,7 +38,7 @@ func TestLifecycleIOLeavesStateResponsive(t *testing.T) {
 			// Fixed, initially free addresses make status probe the actual gateway
 			// ports; :0 would always probe a different, available port.
 			video, secure := relayListener(t), relayListener(t)
-			c.videoAddress, c.httpsAddress = video.Addr().String(), secure.Addr().String()
+			c.videoPort, c.httpsPort = listenerPort(video), listenerPort(secure)
 			video.Close()
 			secure.Close()
 			message := "cache_engine_ready"

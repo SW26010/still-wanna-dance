@@ -20,7 +20,7 @@ func restartTestConsole(t *testing.T, c *Console) *Console {
 		t.Fatal(err)
 	}
 	next.editor.hosts, _ = fixtureHostsController(t, readHostsFixture(t, c.editor.hosts.path))
-	next.videoAddress, next.httpsAddress = c.videoAddress, c.httpsAddress
+	next.videoPort, next.httpsPort = c.videoPort, c.httpsPort
 	next.checksumURL, next.apiBase = c.checksumURL, c.apiBase
 	t.Cleanup(func() { next.Close() })
 	return next

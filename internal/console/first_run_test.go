@@ -192,7 +192,7 @@ func TestFirstRunAccelerationNeedsNoStorageSetup(t *testing.T) {
 	}
 	t.Cleanup(func() { c.Close() })
 	c.editor.hosts, _ = fixtureHostsController(t, hostsBaseline)
-	c.videoAddress, c.httpsAddress, c.checksumURL = "127.0.0.1:0", "127.0.0.1:0", ""
+	c.videoPort, c.httpsPort, c.checksumURL = 0, 0, ""
 	c.settings.VRChatLogDir = t.TempDir()
 	if err := c.acceptTerms(); err != nil {
 		t.Fatal(err)

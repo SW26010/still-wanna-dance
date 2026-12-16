@@ -214,7 +214,7 @@ func TestHostsExitReportsChangedEntryWithoutElevationOrOverwriting(t *testing.T)
 	if err := h.change("enable", true); err != nil {
 		t.Fatal(err)
 	}
-	edited := strings.ReplaceAll(readHostsFixture(t, h.path), "127.0.0.1 api.udon.dance", "192.0.2.1 api.udon.dance")
+	edited := strings.ReplaceAll(readHostsFixture(t, h.path), gatewayIP+" api.udon.dance", "192.0.2.1 api.udon.dance")
 	if err := os.WriteFile(h.path, []byte(edited), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -451,7 +451,7 @@ func TestHostsRepairClearsOnlyResolvedPermissionError(t *testing.T) {
 				if err := h.prepareRestore(); err != nil {
 					t.Fatal(err)
 				}
-				if err := os.WriteFile(h.path, []byte(strings.ReplaceAll(owned, "127.0.0.1 api", "192.0.2.1 api")), 0600); err != nil {
+				if err := os.WriteFile(h.path, []byte(strings.ReplaceAll(owned, gatewayIP+" api", "192.0.2.1 api")), 0600); err != nil {
 					t.Fatal(err)
 				}
 			}

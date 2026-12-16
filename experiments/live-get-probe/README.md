@@ -2,11 +2,11 @@
 
 ## #36 本地正文放行实验
 
-`-body-manifest <JSON> -listen 127.0.0.1:80 -body-control <JSON>` 启用独立 HTTP 夹具，完全绕开正式缓存引擎。manifest 是 `{song,file,md5}` 数组；启动逐文件重新计算 MD5，不修改视频。只对列出的歌曲提供 `/Api/Songs/play?id=...`，其余歌曲返回 404。标准库 `ServeContent` 保留单 Range、后缀 Range、HEAD、条件请求与 Content-Length 语义；多 Range 与产品一样不支持。
+`-body-manifest <JSON> -listen 127.83.87.68:80 -body-https 127.83.87.68:443 -body-control <JSON>` 启用独立 HTTP 夹具，完全绕开正式缓存引擎。manifest 是 `{song,file,md5}` 数组；启动逐文件重新计算 MD5，不修改视频。只对列出的歌曲提供 `/Api/Songs/play?id=...`，其余歌曲返回 404。标准库 `ServeContent` 保留单 Range、后缀 Range、HEAD、条件请求与 Content-Length 语义；多 Range 与产品一样不支持。
 
 控制文件为 `{"limitBytes":-1}`（不限量）或非负累计额度；只控制 User-Agent 以 `NSPlayer/` 开始的 GET 视频正文，所有此类并发请求共用额度。解析器 GET 不受限，仍独立计数；这只能回答 WMF 数据路径的供数上界，不能断言解析器数据对起播无贡献。基线须先核实实际 UA。上调额度继续放行，额度用尽时连接保持打开，不伪造 EOF；降低额度不能收回已交付字节。每次写出最多 16 KiB，记录实际返回字节数、文件偏移和 Flush 结果。这里的成功 Write 是服务端接受的正文量，不能严格证明游戏已经消费；Flush 失败、取消及重复区间需分别保留。
 
-默认额外监听 `127.0.0.1:443`，仅将加密 TCP 原样转发到 `api.udon.dance:443`，不解密 TLS；`-body-https ''` 可关闭。启动前停止产品网关，保留控制台用于正常条款/hosts 流程。与 SOCKS 模式共用 `-stop-file` 和 `-duration`，不能同时使用两种模式。
+HTTP 和 HTTPS 监听地址须与本次保留的 [hosts 映射](../../docs/console.md#hosts)一致。上例使用新接入地址，复用旧映射时两处均改为 `127.0.0.1`。省略 `-body-https` 时仍默认监听 `127.0.0.1:443`，仅将加密 TCP 原样转发到 `api.udon.dance:443`，不解密 TLS；`-body-https ''` 可关闭。启动前停止产品网关，保留控制台用于正常条款/hosts 流程。与 SOCKS 模式共用 `-stop-file` 和 `-duration`，不能同时使用两种模式。
 
 独立样本前按下文取得停止、清空正式队列及关闭预览的反馈，再重启夹具重置累计额度。即使响应设置了 `Cache-Control: no-store`，客户端仍可能保有旧媒体缓存，应以本次真实 GET 确认读取；正式和预览由实际操作标记，不能只靠 UA/Range 推断。长暂停导致超时或新 GET 时保留为实验干扰，再用短暂停对照。`body-summary.mjs <日志>` 输出白名单请求和正文区间摘要；`writeBytes` 保留各响应的实际 Write 字节（含错误文本），视频区间及歌曲累计量仅包含 GET 200/206。原始逐次写入轨迹与游戏日志留在忽略目录，公开前按统一时间原点脱敏。
 

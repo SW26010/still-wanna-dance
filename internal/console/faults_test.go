@@ -24,12 +24,12 @@ func TestAutomaticAndTrayFailuresShareIncident(t *testing.T) {
 	c.settings.AutoAccelerate = true
 	center := faults.New()
 	c.SetFaultCenter(center)
-	occupied, err := net.Listen("tcp4", "127.0.0.1:0")
+	occupied, err := net.Listen("tcp4", gatewayIP+":0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer occupied.Close()
-	c.httpsAddress = occupied.Addr().String()
+	c.httpsPort = listenerPort(occupied)
 	c.AutoStart()
 	select {
 	case <-center.Wake():
@@ -48,19 +48,19 @@ func TestAutomaticAndTrayFailuresShareIncident(t *testing.T) {
 	default:
 	}
 	occupied.Close()
-	c.httpsAddress = "127.0.0.1:0"
+	c.httpsPort = 0
 	if err := c.DesktopCommand(desktop.StartAcceleration); err != nil {
 		t.Fatal("manual recovery failed", err)
 	}
 	if err := c.DesktopCommand(desktop.StopAcceleration); err != nil {
 		t.Fatal(err)
 	}
-	again, err := net.Listen("tcp4", "127.0.0.1:0")
+	again, err := net.Listen("tcp4", gatewayIP+":0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer again.Close()
-	c.httpsAddress = again.Addr().String()
+	c.httpsPort = listenerPort(again)
 	if err := c.DesktopCommand(desktop.StartAcceleration); err == nil {
 		t.Fatal("second occupied port unexpectedly accepted")
 	}

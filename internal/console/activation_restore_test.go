@@ -94,7 +94,7 @@ func TestRestoreDirectConnectionPreparationFailureLeavesAccelerationUnchanged(t 
 			c := testConsole(t)
 			owned, _ := transformHosts(hostsBaseline, "enable")
 			if !canceled {
-				owned = strings.ReplaceAll(owned, "127.0.0.1 api", "192.0.2.1 api")
+				owned = strings.ReplaceAll(owned, gatewayIP+" api", "192.0.2.1 api")
 			}
 			h, launches := fixtureHostsController(t, owned)
 			c.editor.hosts = h

@@ -59,8 +59,8 @@ func (c *Console) enableAcceleration(inspect func() HostsStatus, change func(str
 		c.mu.Unlock()
 		return err
 	}
-	hosts := inspect()
-	if hosts.Conflict {
+	hosts := inspect().forGateway(c.videoListener)
+	if hosts.readFailed || hosts.Conflict {
 		connectionErr = fmt.Errorf("接入检查失败：%s", hosts.Message)
 		return connectionErr
 	}
@@ -92,15 +92,15 @@ func (c *Console) enableAcceleration(inspect func() HostsStatus, change func(str
 		connectionErr = fmt.Errorf("游戏接入失败：%w", err)
 		return connectionErr
 	}
-	if hosts = inspect(); !hosts.Ready {
+	if hosts = inspect().forGateway(c.videoListener); !hosts.Ready {
 		connectionErr = fmt.Errorf("hosts 接入检查未通过：%s", hosts.Message)
 		return connectionErr
 	}
 	c.activationPhase("starting")
-	if err = c.startLocked(); err != nil {
+	if err = c.startLocked(hosts); err != nil {
 		return err
 	}
-	if hosts = inspect(); !hosts.Ready {
+	if hosts = inspect().forGateway(c.videoListener); !hosts.Ready {
 		connectionErr = fmt.Errorf("网关启动后的 hosts 接入检查未通过：%s", hosts.Message)
 		return connectionErr
 	}

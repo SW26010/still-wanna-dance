@@ -81,8 +81,8 @@ type Console struct {
 	token               string
 	previewKey          string // Process-local media signing key, never exposed to WebUI.
 	address             string
-	videoAddress        string
-	httpsAddress        string
+	videoPort           int
+	httpsPort           int
 	https               *httpsRelay
 	service             *cacheproxy.Server
 	blockEngineWaiters  map[chan struct{}]bool // lazy, only while a visible timeline awaits engine creation; mu
@@ -173,7 +173,7 @@ func newConsoleWithWorkError(configPath, address string, dns directResolver, wor
 		c.editor.workPath = work.Path()
 	}
 	c.work, c.workOpenError = work, workErr
-	c.videoAddress, c.httpsAddress = "127.0.0.1:80", "127.0.0.1:443"
+	c.videoPort, c.httpsPort = 80, 443
 	c.apiBase, c.checksumURL = playbacksource.DefaultBaseURL, cacheproxy.UdonCatalogURL
 	c.previewKey = rand.Text()
 	c.dns = dns
@@ -267,8 +267,13 @@ func (c *Console) autoStart() {
 	}
 }
 
+func (c *Console) gatewayAddresses(hosts HostsStatus) (string, string) {
+	ip := hosts.listenIP()
+	return net.JoinHostPort(ip, strconv.Itoa(c.videoPort)), net.JoinHostPort(ip, strconv.Itoa(c.httpsPort))
+}
+
 // Caller holds lifecycleMu, not mu.
-func (c *Console) startLocked() (err error) {
+func (c *Console) startLocked(hosts HostsStatus) (err error) {
 	if !c.termsAccepted() {
 		return errors.New("请先打开 WebUI 阅读并同意使用条款")
 	}
@@ -290,19 +295,20 @@ func (c *Console) startLocked() (err error) {
 		c.startGatewayQueueLocked()
 		return nil
 	}
+	videoAddress, httpsAddress := c.gatewayAddresses(hosts)
 	// Publish ownership together with binding so status probes cannot contend
 	// with our listeners, including while the engine is still opening.
 	c.mu.Lock()
-	l, err := net.Listen("tcp4", c.videoAddress)
+	l, err := net.Listen("tcp4", videoAddress)
 	if err != nil {
 		c.mu.Unlock()
-		return desktop.PortError(c.videoAddress, err)
+		return desktop.PortError(videoAddress, err)
 	}
-	secure, err := net.Listen("tcp4", c.httpsAddress)
+	secure, err := net.Listen("tcp4", httpsAddress)
 	if err != nil {
 		l.Close()
 		c.mu.Unlock()
-		return fmt.Errorf("网页 HTTPS 转发启动失败：%w", desktop.PortError(c.httpsAddress, err))
+		return fmt.Errorf("网页 HTTPS 转发启动失败：%w", desktop.PortError(httpsAddress, err))
 	}
 	relay := newHTTPSRelay(secure, c.dialHTTPSUpstream)
 	relay.beginResourceLoad = c.resources.BeginResourceLoad
@@ -578,6 +584,7 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == "/api/status" && r.Method == "GET" {
+		hosts := c.editor.hosts.status()
 		c.mu.Lock()
 		running := c.httpServer != nil
 		saved := c.editor.snapshot()
@@ -622,6 +629,7 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			DownloadRoutes []cacheproxy.RouteObservation `json:"downloadRoutes,omitempty"`
 		}{
 			Running: running, Settings: saved, ActiveSettings: c.settings,
+			Hosts:                hosts.forGateway(c.videoListener),
 			RestartRequired:      saved != c.settings,
 			VideoImportSuggested: c.videoImportSuggestion,
 			ProxyModeMigrated:    c.proxyModeMigrated,
@@ -649,13 +657,14 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// Port ownership and running must come from the same snapshot. Binding,
 		// releasing and probing ports share mu; engine I/O never holds it.
 		if !running {
-			result.PortOK = c.videoListener != nil || portAvailable(c.videoAddress) == nil
+			videoAddress, httpsAddress := c.gatewayAddresses(hosts)
+			result.PortOK = c.videoListener != nil || portAvailable(videoAddress) == nil
 			if !result.PortOK {
-				result.PortOwner = desktop.PortOwner(c.videoAddress)
+				result.PortOwner = desktop.PortOwner(videoAddress)
 			}
-			result.HTTPSPortOK = c.https != nil || portAvailable(c.httpsAddress) == nil
+			result.HTTPSPortOK = c.https != nil || portAvailable(httpsAddress) == nil
 			if !result.HTTPSPortOK {
-				result.HTTPSPortOwner = desktop.PortOwner(c.httpsAddress)
+				result.HTTPSPortOwner = desktop.PortOwner(httpsAddress)
 			}
 		}
 		c.mu.Unlock()
@@ -667,7 +676,6 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if c.workOpenError != nil {
 			result.WorkError = applog.SafeError(c.workOpenError).Error()
 		}
-		result.Hosts = c.editor.hosts.status()
 		result.VideoImportSuggested = result.VideoImportSuggested && result.Hosts.Ready && !result.Hosts.Managed && !result.Hosts.Conflict
 		if c.storageOpenError != nil {
 			result.StorageError = applog.SafeError(c.storageOpenError).Error()

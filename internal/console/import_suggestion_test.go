@@ -18,7 +18,7 @@ func firstRunImportConsole(t *testing.T) *Console {
 	}
 	t.Cleanup(func() { c.Close() })
 	c.editor.hosts, _ = fixtureHostsController(t, "127.0.0.1 api.udon.dance # user\r\n")
-	c.videoAddress, c.httpsAddress, c.checksumURL = "127.0.0.1:0", "127.0.0.1:0", ""
+	c.videoPort, c.httpsPort, c.checksumURL = 0, 0, ""
 	if err := c.acceptTerms(); err != nil {
 		t.Fatal(err)
 	}
@@ -49,13 +49,16 @@ func TestVideoImportSuggestionRequiresUnmanagedLocalAPI(t *testing.T) {
 		want        bool
 	}{
 		{"missing", hostsBaseline, false},
+		{"unmanaged gateway", "127.83.87.68 api.udon.dance # user\r\n", true},
 		{"user", "127.0.0.1 api.udon.dance # user\r\n", true},
 		{"other tool", "127.0.0.1 API.UDON.DANCE. # Another tool\r\n", true},
+		{"managed gateway", "\r\n127.83.87.68 api.udon.dance # SWD managed\r\n", false},
 		{"managed", "\r\n127.0.0.1 api.udon.dance # SWD managed\r\n", false},
 		{"other domain", "127.0.0.1 play.udon.dance\r\n", false},
 		{"comment", "# 127.0.0.1 api.udon.dance\r\n", false},
 		{"conflict", "192.0.2.1 api.udon.dance\r\n", false},
 		{"IPv6", "::1 api.udon.dance\r\n", false},
+		{"both gateway addresses", "127.83.87.68 api.udon.dance\r\n127.0.0.1 api.udon.dance\r\n", false},
 		{"mixed conflict", "127.0.0.1 api.udon.dance\r\n192.0.2.1 api.udon.dance\r\n", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -118,7 +121,7 @@ func TestVideoImportSuggestionFirstRunAndAcknowledgement(t *testing.T) {
 			}
 			t.Cleanup(func() { reopened.Close() })
 			reopened.editor.hosts = hosts
-			reopened.videoAddress, reopened.httpsAddress = "127.0.0.1:0", "127.0.0.1:0"
+			reopened.videoPort, reopened.httpsPort = 0, 0
 			if videoImportSuggested(t, reopened) {
 				t.Fatal("reopening an existing configuration repeated the first-run suggestion")
 			}

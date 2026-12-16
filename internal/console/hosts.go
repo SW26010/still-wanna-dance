@@ -8,13 +8,15 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"still-wanna-dance/internal/catalogmeta"
 )
 
-const marker = "# SWD managed"
-
-// Playback is served at the API entry, so no resource domains need to be
-// presumed or mapped before the API returns them.
-var domains = []string{"api.udon.dance"}
+const (
+	marker          = "# SWD managed"
+	gatewayIP       = "127.83.87.68" // ASCII for S, W, D.
+	legacyGatewayIP = "127.0.0.1"
+)
 
 func hostsPath() string {
 	if runtime.GOOS == "windows" {
@@ -30,35 +32,32 @@ type HostsStatus struct {
 	Ready               bool   `json:"ready"`
 	Conflict            bool   `json:"conflict"`
 	Message             string `json:"message"`
+	mappedIP            string
+	readFailed          bool
 }
 
-func hasManagedHosts(data string) bool {
-	for _, line := range strings.Split(data, "\n") {
-		if !strings.Contains(line, marker) {
-			continue
-		}
-		body, _, _ := strings.Cut(line, "#")
-		fields := strings.Fields(body)
-		if len(fields) < 2 {
-			continue
-		}
-		// Only current API mappings are ours. Keep recognizing their edited
-		// address or formatting so restoration can report unsafe changes.
-		for _, host := range fields[1:] {
-			for _, domain := range domains {
-				if strings.EqualFold(strings.TrimSuffix(host, "."), domain) {
-					return true
-				}
-			}
-		}
+func (s HostsStatus) listenIP() string {
+	if s.mappedIP == legacyGatewayIP && !s.Conflict {
+		return legacyGatewayIP
 	}
-	return false
+	return gatewayIP
 }
 
-func inspectHosts(data string) (result HostsStatus) {
-	defer func() { result.Managed = hasManagedHosts(data) }()
-	found := map[string]bool{}
-	conflict := false
+// An external edit can switch between two otherwise valid addresses.
+func (s HostsStatus) forGateway(listener net.Listener) HostsStatus {
+	if listener != nil && !s.readFailed && !s.Conflict && listener.Addr().(*net.TCPAddr).IP.String() != s.listenIP() {
+		s.Ready, s.Conflict = false, true
+		s.Message = "播放网关与游戏接入地址不一致，请停止加速后重试。"
+	}
+	return s
+}
+
+func hasManagedHosts(data string) bool { return inspectHosts(data).Managed }
+
+// Only the playback API is mapped. Keep recognizing edited managed entries
+// even in a conflict so restoration can report unsafe changes.
+func inspectHosts(data string) HostsStatus {
+	var s HostsStatus
 	for _, line := range strings.Split(data, "\n") {
 		body, _, _ := strings.Cut(line, "#")
 		fields := strings.Fields(body)
@@ -66,31 +65,35 @@ func inspectHosts(data string) (result HostsStatus) {
 			continue
 		}
 		for _, host := range fields[1:] {
-			host = strings.ToLower(strings.TrimSuffix(host, "."))
-			for _, d := range domains {
-				if host == d {
-					if fields[0] == "127.0.0.1" {
-						found[d] = true
-					} else {
-						conflict = true
-					}
-				}
+			if !strings.EqualFold(strings.TrimSuffix(host, "."), catalogmeta.UdonHost) {
+				continue
 			}
+			s.Managed = s.Managed || strings.Contains(line, marker)
+			ip := fields[0]
+			if (ip != gatewayIP && ip != legacyGatewayIP) || (s.mappedIP != "" && s.mappedIP != ip) {
+				s.Conflict = true
+			}
+			s.mappedIP = ip
+			break
 		}
 	}
-	if conflict {
-		return HostsStatus{Conflict: true, Message: "发现已有冲突映射，请先检查 hosts；不会覆盖其他程序的配置。"}
+	switch {
+	case s.Conflict:
+		s.Message = "发现已有冲突映射，请先检查 hosts；不会覆盖其他程序的配置。"
+	case s.mappedIP != "":
+		s.Ready = true
+		s.Message = "播放 API 已接入本地；资源域名由 API 返回。"
+	default:
+		s.Message = "尚未接入游戏，请在加速页点击「开始加速」。"
 	}
-	if len(found) == len(domains) {
-		return HostsStatus{Ready: true, Message: "播放 API 已接入本地；资源域名由 API 返回。"}
-	}
-	return HostsStatus{Message: "尚未接入游戏，请在加速页点击「开始加速」。"}
+	return s
 }
 
 func (h *hostsController) status() HostsStatus {
 	var s HostsStatus
 	b, err := os.ReadFile(h.path)
 	if err != nil {
+		s.readFailed = true
 		s.Message = err.Error()
 	} else {
 		s = inspectHosts(string(b))
@@ -103,8 +106,8 @@ func (h *hostsController) status() HostsStatus {
 }
 
 // SWD always adds the leading separator. Only the final CRLF can be absent at EOF.
-func managedHostsEntry(domain string) string {
-	return "\r\n127.0.0.1 " + domain + " " + marker
+func managedHostsEntry(ip string) string {
+	return "\r\n" + ip + " " + catalogmeta.UdonHost + " " + marker
 }
 
 func transformHosts(data, action string) (string, error) {
@@ -116,33 +119,26 @@ func transformHosts(data, action string) (string, error) {
 		if s.Ready {
 			return data, nil
 		}
-		// Append only mappings not already supplied by the user.
-		for _, d := range domains {
-			found := false
-			for _, line := range strings.Split(data, "\n") {
-				f := strings.Fields(strings.SplitN(line, "#", 2)[0])
-				if len(f) < 2 {
-					continue
-				}
-				for _, h := range f[1:] {
-					if strings.EqualFold(strings.TrimSuffix(h, "."), d) && f[0] == "127.0.0.1" {
-						found = true
-					}
-				}
-			}
-			if !found {
-				data += managedHostsEntry(d) + "\r\n"
-			}
-		}
-		return data, nil
+		return data + managedHostsEntry(gatewayIP) + "\r\n", nil
 	}
 	if action != "disable" {
 		return "", fmt.Errorf("unknown hosts action")
 	}
-	for _, d := range domains {
-		entry := managedHostsEntry(d)
+	for _, ip := range []string{gatewayIP, legacyGatewayIP} {
+		entry := managedHostsEntry(ip)
 		data = strings.TrimSuffix(data, entry)
-		data = strings.ReplaceAll(data, entry+"\r\n", "")
+		for {
+			before, after, found := strings.Cut(data, entry+"\r\n")
+			if !found {
+				break
+			}
+			// A later append may rely on SWD's separator if the original
+			// last line was unterminated. At EOF restore the exact prefix.
+			if before != "" && after != "" && !strings.HasSuffix(before, "\n") && !strings.HasPrefix(after, "\n") && !strings.HasPrefix(after, "\r\n") {
+				before += "\r\n"
+			}
+			data = before + after
+		}
 	}
 	if hasManagedHosts(data) {
 		return "", fmt.Errorf("Still Wanna Dance 的标记条目已被修改，请手动检查 hosts")

@@ -76,12 +76,12 @@ func TestAutoStartFailureKeepsConsoleAvailable(t *testing.T) {
 	if err := os.MkdirAll(c.settings.VRChatLogDir, 0700); err != nil {
 		t.Fatal(err)
 	}
-	occupied, err := net.Listen("tcp4", "127.0.0.1:0")
+	occupied, err := net.Listen("tcp4", gatewayIP+":0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer occupied.Close()
-	c.httpsAddress = occupied.Addr().String()
+	c.httpsPort = listenerPort(occupied)
 	c.settings.AutoAccelerate = true
 
 	c.AutoStart()

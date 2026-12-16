@@ -122,19 +122,19 @@ func TestDesktopRepairsRunningGateway(t *testing.T) {
 
 func TestDesktopActivationRollsBackAndRetries(t *testing.T) {
 	c := testConsole(t)
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	listener, err := net.Listen("tcp4", gatewayIP+":0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer listener.Close()
-	c.httpsAddress = listener.Addr().String()
+	c.httpsPort = listenerPort(listener)
 	if err := c.DesktopCommand(desktop.StartAcceleration); err == nil {
 		t.Fatal("occupied HTTPS port accepted")
 	}
 	if s := c.DesktopState(); s.CDN || s.Ready || s.Activating || c.activation.Phase != "failed" || c.activation.Error == "" || readHostsFixture(t, c.editor.hosts.path) != hostsBaseline {
 		t.Fatal("failed tray activation was not rolled back", s, c.activation)
 	}
-	c.httpsAddress = "127.0.0.1:0"
+	c.httpsPort = 0
 	if err := c.DesktopCommand(desktop.StartAcceleration); err != nil || !c.DesktopState().Ready {
 		t.Fatal("tray retry failed", err)
 	}

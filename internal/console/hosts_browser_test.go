@@ -149,7 +149,7 @@ func TestHostsPolicyBrowser(t *testing.T) {
 	for _, phase := range []string{"default", "persistent"} {
 		h, launches := fixtureHostsController(t, hostsBaseline)
 		c.editor.hosts = h
-		c.videoAddress, c.httpsAddress, c.checksumURL = "127.0.0.1:0", "127.0.0.1:0", ""
+		c.videoPort, c.httpsPort, c.checksumURL = 0, 0, ""
 		ui := httptest.NewUnstartedServer(c)
 		c.address = ui.Listener.Addr().String()
 		ui.Start()
@@ -220,7 +220,7 @@ func TestVideoImportSuggestionBrowser(t *testing.T) {
 			}
 			t.Cleanup(func() { c.Close() })
 			c.editor.hosts = hosts
-			c.videoAddress, c.httpsAddress, c.checksumURL = "127.0.0.1:0", "127.0.0.1:0", ""
+			c.videoPort, c.httpsPort, c.checksumURL = 0, 0, ""
 		}
 	}
 }

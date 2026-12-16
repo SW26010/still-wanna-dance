@@ -109,7 +109,7 @@ func (s *Store) ImportSongUsage(ctx context.Context, h *SongUsageImport, overwri
 	}
 	select {
 	case err := <-command.done:
-		return s.storageError(err)
+		return s.metadataWriteError(ctx, err)
 	case <-ctx.Done():
 		select {
 		case <-command.started:
@@ -120,7 +120,7 @@ func (s *Store) ImportSongUsage(ctx context.Context, h *SongUsageImport, overwri
 			return ctx.Err()
 		}
 	}
-	return s.storageError(<-command.done)
+	return s.metadataWriteError(ctx, <-command.done)
 }
 
 func replaceSongUsage(ctx context.Context, db *sql.DB, h *SongUsageImport, overwrite bool) (resultErr error) {

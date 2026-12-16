@@ -73,6 +73,22 @@ Still Wanna Dance（SWD）是面向 VRChat WannaDance 的视频加速与管理�
 
 **停用或卸载前如何恢复直连？** 到「关于 → 使用帮助 → 备份与升级」点击「恢复游戏直连」。这会停止加速，即使此前关闭了自动恢复也能使用。看到恢复成功或无需恢复的提示后，再退出程序。[游戏接入与恢复](docs/console.md#hosts)
 
+## 加速器兼容性
+
+| [网易 UU 加速器](docs/research/uu-vrchat-modes-20261217.md) | 能否与 SWD 共用 |
+| --- | :---: |
+| 进程模式 | ✅ |
+| 路由模式（Wintun） | ✅ |
+| 路由模式（网易 TAP） | ✅ |
+
+| [雷神加速器](docs/research/leigod-modes-20261217.md) | 能否与 SWD 共用 |
+| --- | :---: |
+| 模式一 | ✅ |
+| 模式二 | ✅ |
+| 模式三 | ✅ |
+| 模式四 | ❌ |
+| AI 智能 | ❓ |
+
 ## 常见问题
 
 **游戏里选哪个 CDN？** 在 WannaDance 房间里选 **Auto、CF 或 HKG**，SWD 就能为游戏的 HTTP 播放提前下载并复用视频。SHA 暂不支持。HTTPS 播放走加密透传，由原站提供视频。具体兼容情况见[支持范围](docs/scope.md)。

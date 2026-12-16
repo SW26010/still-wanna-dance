@@ -70,6 +70,22 @@ Closing the browser leaves acceleration and queue preloading running. Reopen the
 
 **How do I restore the game's direct connection?** Before you stop using or uninstall SWD, open About → Help → Backups and upgrades (`关于 → 使用帮助 → 备份与升级`) and click Restore direct connection (`恢复游戏直连`). This stops acceleration and works even if you disabled automatic restoration. Exit the app once it confirms that routing was restored or that no restoration was needed. See [game routing and restoration](docs/console.md#hosts).
 
+## Game accelerator compatibility
+
+| [NetEase UU](docs/research/uu-vrchat-modes-20261217.md) | Works with SWD |
+| --- | :---: |
+| Process Mode | ✅ |
+| Route Mode (Wintun) | ✅ |
+| Route Mode (NetEase TAP) | ✅ |
+
+| [LeiGod](docs/research/leigod-modes-20261217.md) | Works with SWD |
+| --- | :---: |
+| Mode 1 | ✅ |
+| Mode 2 | ✅ |
+| Mode 3 | ✅ |
+| Mode 4 | ❌ |
+| AI | ❓ |
+
 ## Common questions
 
 **Which CDN should I select in the game?** Choose **Auto, CF, or HKG** in WannaDance to use preloading and local video reuse for in-game HTTP playback. SHA is unsupported. HTTPS video streams pass through as encrypted connections to the origin. See [supported scope](docs/scope.md) for compatibility details.

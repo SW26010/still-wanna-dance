@@ -51,6 +51,8 @@
 
 扩大到两个完整 Go 包时，Console 通过（258.981 秒），cacheproxy 未全绿（281.141 秒）：`TestPlaybackAPIStreamsAndReusesVideoCache` 的第三个 HEAD 得到 `502 / video metadata unavailable`，预期 200。该 HEAD、文件检查及测试实现本轮未修改。随后当前源码与修改前 `41de6cec` 的独立源码各定向运行十次均通过，尚未确定首次失败原因，不能将整包标为通过，也不据此宣称已修复。日志为 `artifacts/history-packages-20261115.log`、`history-head-current-20261115.log`、`history-head-baseline-20261115.log`；此项属于独立非 VRC 跟进，本轮不扩大修改下载或 HEAD 行为。
 
+**2026-12-13 补充**：上述失败已归因并修复——受控复现确认 HEAD 与发布重命名（Windows `MoveFileEx`）事务窗口重叠时，未进入回退过滤的瞬态打开拒绝（`ERROR_SHARING_VIOLATION`／`ERROR_ACCESS_DENIED`）被映射为 502，与该节失败高度吻合（原始日志未记录当次错误码）；修复前受控复现 10/10 得到相同签名。归因、修复与验证见[HEAD 瞬态拒绝回退验证](head-transient-refusal-20261213.md)；本节原始失败记录与日志保留，不改写为当时通过。
+
 旧[计数与分页记录](request-history-read-cost-20261115.md)及[历史长读隔离记录](request-history-write-isolation-20261115.md)保留原始失败和当时结果，已在页首标明替代范围；其全量统计、精确计数、非时间排序和派生索引不再作为现行约束。
 
 ## 统计展示与触发调整（同日补充）

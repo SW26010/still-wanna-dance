@@ -191,6 +191,24 @@ func TestHostsHelperDisconnectUsesSameExitPolicy(t *testing.T) {
 	}
 }
 
+func TestHostsExitRestoresMappingWithoutFinalNewline(t *testing.T) {
+	const original = "127.0.0.1 localhost"
+	const initial = original + "\r\n127.0.0.1 api.udon.dance # SWD managed"
+	h, _ := fixtureHostsController(t, initial)
+	if err := h.prepareRestore(); err != nil {
+		t.Fatal(err)
+	}
+	if got := readHostsFixture(t, h.path); got != initial {
+		t.Fatalf("preparing restore changed hosts: %q", got)
+	}
+	if err := h.close(true); err != nil {
+		t.Fatal(err)
+	}
+	if got := readHostsFixture(t, h.path); got != original {
+		t.Fatalf("expected original unterminated line, got %q", got)
+	}
+}
+
 func TestHostsExitReportsChangedEntryWithoutElevationOrOverwriting(t *testing.T) {
 	h, launches := fixtureHostsController(t, hostsBaseline)
 	if err := h.change("enable", true); err != nil {

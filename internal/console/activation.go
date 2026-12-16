@@ -60,22 +60,20 @@ func (c *Console) enableAcceleration(inspect func() HostsStatus, change func(str
 		return err
 	}
 	hosts := inspect()
-	if hosts.Conflict {
+	if hosts.readFailed || hosts.Conflict {
 		connectionErr = fmt.Errorf("接入检查失败：%s", hosts.Message)
 		return connectionErr
+	}
+	// Hold both real listeners before pointing any new traffic at the gateway.
+	// A failed bind must not dispatch even a rollback to the hosts helper.
+	c.activationPhase("starting")
+	if err = c.startLocked(); err != nil {
+		return err
 	}
 	wasReady := hosts.Ready
 	defer func() {
 		if err == nil {
 			return
-		}
-		if !wasRunning {
-			c.mu.Lock()
-			running := c.httpServer != nil
-			c.mu.Unlock()
-			if running {
-				c.stopLocked()
-			}
 		}
 		if !wasReady {
 			if rollbackErr := change("rollback"); rollbackErr != nil {
@@ -84,26 +82,23 @@ func (c *Console) enableAcceleration(inspect func() HostsStatus, change func(str
 				err = errors.Join(err, rollbackErr)
 			}
 		}
+		if !wasRunning {
+			c.stopLocked()
+		}
 	}()
 	c.activationPhase("hosts")
-	// Only missing mappings require authorization here. Restoration permission
-	// for an existing connection is prepared separately at the user's request.
-	if err = change("enable"); err != nil {
-		connectionErr = fmt.Errorf("游戏接入失败：%w", err)
-		return connectionErr
+	// Reuse an existing mapping without requesting permission to change it.
+	if !wasReady {
+		if err = change("enable"); err != nil {
+			connectionErr = fmt.Errorf("游戏接入失败：%w", err)
+			return connectionErr
+		}
 	}
 	if hosts = inspect(); !hosts.Ready {
 		connectionErr = fmt.Errorf("hosts 接入检查未通过：%s", hosts.Message)
 		return connectionErr
 	}
-	c.activationPhase("starting")
-	if err = c.startLocked(); err != nil {
-		return err
-	}
-	if hosts = inspect(); !hosts.Ready {
-		connectionErr = fmt.Errorf("网关启动后的 hosts 接入检查未通过：%s", hosts.Message)
-		return connectionErr
-	}
+	c.startGatewayQueueLocked()
 	c.mu.Lock()
 	if c.httpServer == nil || c.videoListener == nil || c.https == nil {
 		err = errors.New("视频网关尚未就绪")

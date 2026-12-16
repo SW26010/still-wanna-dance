@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -167,7 +168,7 @@ func TestActivationRejectsKnownBlockCacheFailureBeforeHosts(t *testing.T) {
 	}
 }
 
-func TestActivationPortFailureRollsBackHosts(t *testing.T) {
+func TestActivationPortFailurePrecedesHosts(t *testing.T) {
 	for _, https := range []bool{false, true} {
 		t.Run(map[bool]string{false: "http", true: "https"}[https], func(t *testing.T) {
 			c := testConsole(t)
@@ -188,8 +189,8 @@ func TestActivationPortFailureRollsBackHosts(t *testing.T) {
 				ready = action == "enable"
 				return nil
 			})
-			if err == nil || c.DesktopState().CDN || c.activation.Phase != "failed" || ready || strings.Join(actions, ",") != "enable,rollback" {
-				t.Fatal("port conflict not reported", err)
+			if err == nil || c.DesktopState().CDN || c.activation.Phase != "failed" || ready || len(actions) != 0 {
+				t.Fatal("port conflict must fail without touching hosts", err, actions)
 			}
 			if c.cdnError == "" || c.activation.ConnectionError != "" {
 				t.Fatal("port conflict was attributed to hosts", c.activation, c.cdnError)
@@ -210,26 +211,51 @@ func TestActivationPortFailureRollsBackHosts(t *testing.T) {
 	}
 }
 
-func TestActivationSeparatesPortAndRollbackFailures(t *testing.T) {
+func TestActivationReadFailurePrecedesGateway(t *testing.T) {
 	c := testConsole(t)
-	occupied, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer occupied.Close()
-	c.videoAddress = occupied.Addr().String()
-	ready := false
-	err = c.enableAcceleration(func() HostsStatus { return HostsStatus{Ready: ready} }, func(action string) error {
-		if action == "rollback" {
-			return errors.New("fixture restore denied")
-		}
-		ready = true
+	h := newHostsController(filepath.Join(t.TempDir(), "missing"), nil)
+	defer h.close(false)
+	err := c.enableAcceleration(h.status, func(string) error {
+		t.Fatal("unexpected change after hosts read failure")
 		return nil
 	})
-	if err == nil || c.cdnError == "" || strings.Contains(c.cdnError, "fixture restore denied") ||
-		c.activation.ConnectionError != "未能撤销本次游戏接入：fixture restore denied" ||
-		!strings.Contains(c.activation.Error, c.cdnError) || !strings.Contains(c.activation.Error, c.activation.ConnectionError) {
-		t.Fatal("combined failure lost its component ownership", c.activation, c.cdnError, err)
+	if err == nil || c.activation.Phase != "failed" || c.activation.ConnectionError == "" || c.httpServer != nil || c.cdnError != "" {
+		t.Fatal("hosts read failure was not reported before starting the gateway", err, c.activation)
+	}
+}
+
+func TestActivationGatewayReadyBeforeHosts(t *testing.T) {
+	c := testConsole(t)
+	h := c.editor.hosts
+	change := func(action string) error {
+		if action == "enable" {
+			if c.httpServer == nil || c.videoListener == nil || c.https == nil || c.queueDesired || h.status().Ready {
+				t.Fatal("expected both listeners before routing traffic or starting the queue")
+			}
+			// A non-playback request gets a local redirect. Do not follow it.
+			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+			defer cancel()
+			req, err := http.NewRequestWithContext(ctx, http.MethodHead, "http://"+c.videoListener.Addr().String()+"/", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Host = "api.udon.dance"
+			resp, err := (&http.Transport{DisableKeepAlives: true}).RoundTrip(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp.Body.Close()
+			if resp.StatusCode != http.StatusTemporaryRedirect || resp.Header.Get("Location") != "https://api.udon.dance/" {
+				t.Fatal("gateway wasn't serving the API before hosts activation", resp.Status)
+			}
+		}
+		return c.changeHostsLocked(action)
+	}
+	if err := c.enableAcceleration(h.status, change); err != nil {
+		t.Fatal(err)
+	}
+	if got := readHostsFixture(t, h.path); got != hostsBaseline+"\r\n127.0.0.1 api.udon.dance # SWD managed\r\n" || !c.queueDesired {
+		t.Fatal("unexpected activation result", got)
 	}
 }
 

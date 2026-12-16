@@ -25,7 +25,11 @@ import (
 func (c *Console) start() (err error) {
 	c.lifecycleMu.Lock()
 	defer c.lifecycleMu.Unlock()
-	return c.startLocked()
+	if err := c.startLocked(); err != nil {
+		return err
+	}
+	c.startGatewayQueueLocked()
+	return nil
 }
 
 func testWorkDirectory(t *testing.T) *cacheproxy.WorkDirectory {

@@ -78,7 +78,7 @@ test('full preflight covers every race test once and builds delivery after all c
   assert.equal(result.record.environment.python, 'Python 3.12.13');
   const pythonCheck = result.calls.find(call => call[0] === 'uv' && call.includes('unittest'));
   assert.ok(pythonCheck.includes('--managed-python') && pythonCheck.includes('3.12.13'));
-  assert.ok(result.calls.some(call => call.includes('test') && call.includes('./...') && call.includes('-count=1')));
+  assert.ok(result.calls.some(call => call.includes('test') && call.includes('./...') && call.includes('-count=1') && call.includes('-timeout=15m')));
   assert.equal(result.settings, 'caller-settings'); assert.equal(result.hosts, 'caller-hosts');
   const integrationFlag = '-run=^(TestSettingsSeparateBrowsers|TestHostsPolicyBrowser)$';
   const integration = result.contexts.filter(call => call.args.includes(integrationFlag));

@@ -102,6 +102,11 @@ func (h *hostsController) status() HostsStatus {
 	return s
 }
 
+// SWD always adds the leading separator. Only the final CRLF can be absent at EOF.
+func managedHostsEntry(domain string) string {
+	return "\r\n127.0.0.1 " + domain + " " + marker
+}
+
 func transformHosts(data, action string) (string, error) {
 	if action == "enable" {
 		s := inspectHosts(data)
@@ -126,7 +131,7 @@ func transformHosts(data, action string) (string, error) {
 				}
 			}
 			if !found {
-				data += "\r\n127.0.0.1 " + d + " " + marker + "\r\n"
+				data += managedHostsEntry(d) + "\r\n"
 			}
 		}
 		return data, nil
@@ -135,7 +140,9 @@ func transformHosts(data, action string) (string, error) {
 		return "", fmt.Errorf("unknown hosts action")
 	}
 	for _, d := range domains {
-		data = strings.ReplaceAll(data, "\r\n127.0.0.1 "+d+" "+marker+"\r\n", "")
+		entry := managedHostsEntry(d)
+		data = strings.TrimSuffix(data, entry)
+		data = strings.ReplaceAll(data, entry+"\r\n", "")
 	}
 	if hasManagedHosts(data) {
 		return "", fmt.Errorf("Still Wanna Dance 的标记条目已被修改，请手动检查 hosts")

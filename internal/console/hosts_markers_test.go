@@ -15,15 +15,21 @@ func TestHostsPreservesOtherMarkers(t *testing.T) {
 	if err != nil || restored != original {
 		t.Fatal(restored, err)
 	}
+	restored, err = transformHosts(strings.TrimSuffix(enabled, "\r\n"), "disable")
+	if err != nil || restored != original {
+		t.Fatalf("restore without final CRLF: %q, %v", restored, err)
+	}
 	for _, edited := range []string{
 		"127.0.0.2 api.udon.dance " + marker,
 		"127.0.0.1\tAPI.UDON.DANCE. " + marker,
 		"127.0.0.1 another.example api.udon.dance " + marker,
+		"127.0.0.1 api.udon.dance " + marker + " ",
+		"127.0.0.1 api.udon.dance " + marker + " # edited",
 	} {
 		if !hasManagedHosts(edited) {
 			t.Fatalf("modified API entry lost ownership: %q", edited)
 		}
-		if _, err := transformHosts(edited, "disable"); err == nil {
+		if _, err := transformHosts(original+"\r\n"+edited, "disable"); err == nil {
 			t.Fatalf("modified API entry accepted: %q", edited)
 		}
 	}

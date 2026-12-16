@@ -89,6 +89,12 @@ Still Wanna Dance（SWD）是面向 VRChat WannaDance 的视频加速与管理�
 | 模式四 | ❌ |
 | AI 智能 | ❓ |
 
+| [迅游加速器](docs/research/xunyou-vrchat-modes-20261217.md) | 能否与 SWD 共用 |
+| --- | :---: |
+| 自动模式 | ✅ |
+| 进程模式 | ✅ |
+| 路由模式 | ✅ |
+
 ## 常见问题
 
 **游戏里选哪个 CDN？** 在 WannaDance 房间里选 **Auto、CF 或 HKG**，SWD 就能为游戏的 HTTP 播放提前下载并复用视频。SHA 暂不支持。HTTPS 播放走加密透传，由原站提供视频。具体兼容情况见[支持范围](docs/scope.md)。

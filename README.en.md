@@ -86,6 +86,12 @@ Closing the browser leaves acceleration and queue preloading running. Reopen the
 | Mode 4 | ❌ |
 | AI | ❓ |
 
+| [Xunyou](docs/research/xunyou-vrchat-modes-20261217.md) | Works with SWD |
+| --- | :---: |
+| Auto Mode | ✅ |
+| Process Mode | ✅ |
+| Route Mode | ✅ |
+
 ## Common questions
 
 **Which CDN should I select in the game?** Choose **Auto, CF, or HKG** in WannaDance to use preloading and local video reuse for in-game HTTP playback. SHA is unsupported. HTTPS video streams pass through as encrypted connections to the origin. See [supported scope](docs/scope.md) for compatibility details.

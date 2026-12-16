@@ -8,7 +8,7 @@ import (
 )
 
 // Reference results from the trial model with predicted utility as one
-// observation and leader weights evaluated at temperature 0.25.
+// observation. The 1.2s case puts the runner-up within the leader scale.
 func TestRoutePolicyMatchesReferenceDistribution(t *testing.T) {
 	routes := []routePolicyCandidate{
 		{outcomes: routeOutcomes{success: [8]float64{0: .85, 4: .05}, seconds: [8]float64{0: .85 * .7, 4: .05 * 7},
@@ -26,10 +26,11 @@ func TestRoutePolicyMatchesReferenceDistribution(t *testing.T) {
 		temp  float64
 		p     [3]float64
 	}{
-		{0, true, .5548637841563719, [3]float64{.7077664241053194, .28952856109835323, .002705014796327383}},
-		{2, true, .7558140908895642, [3]float64{.24548181004466837, .7480932688604496, .006424921094882016}},
-		{8, false, .6536846233945061, [3]float64{.007023240869718112, .9886506019846238, .004326157145658106}},
-		{8, true, .6462500381126808, [3]float64{.11320294021783421, .88241007609076, .004386983691405885}},
+		{0, true, .5548637841563719, [3]float64{.8405847736494878, .15671021160519927, .002705014745312953}},
+		{1.2, true, .4388968370161842, [3]float64{.5270262016405097, .46750311831403674, .005470680045453425}},
+		{2, true, .7558140908895642, [3]float64{.2104551565071325, .7831200245362938, .006424818956573787}},
+		{8, false, .6536846233945061, [3]float64{.0069236087172145295, .9887502341371274, .004326157145658106}},
+		{8, true, .6462500381126808, [3]float64{.09535715538343988, .9002964403283572, .004346404288203102}},
 		{math.Inf(1), true, .4403996639304722, [3]float64{.37624564188559106, .6174495242911634, .006304833823245458}},
 	} {
 		temp, _ := applyRoutePolicy(routes, tc.slack, tc.retry)
@@ -62,6 +63,46 @@ func TestRoutePolicyColdAndConcurrentDraws(t *testing.T) {
 	_, explore = applyRoutePolicy(routes, math.Inf(1), true)
 	if routes[0].probability >= routes[1].probability || explore <= minRouteExploration {
 		t.Fatalf("busy p=%g idle p=%g unbounded exploration=%g", routes[0].probability, routes[1].probability, explore)
+	}
+}
+
+func TestRoutePolicyUrgentDeliveryInLargePool(t *testing.T) {
+	// Each IP has one full-block success against the same host history.
+	// A small group took one second, the rest took three.
+	const leaders = 16
+	host := routeOutcomes{success: [8]float64{2: 1}, seconds: [8]float64{2: 3}}
+	routes := make([]routePolicyCandidate, 1000)
+	for i := range routes {
+		own := host
+		if i < leaders {
+			own = routeOutcomes{success: [8]float64{0: 1}, seconds: [8]float64{0: 1}}
+		}
+		routes[i] = routePolicyCandidate{outcomes: own.withPrior(&host, individualPriorWeight), observations: 1}
+	}
+	share := func(slack float64) float64 {
+		applyRoutePolicy(routes, slack, true)
+		var p float64
+		for _, c := range routes[:leaders] {
+			p += c.probability
+		}
+		return p
+	}
+	urgent, waiting, unbounded := share(0), share(1), share(math.Inf(1))
+	if urgent <= .5 || urgent <= waiting || waiting <= unbounded {
+		t.Fatalf("fast group probability at zero, one second, no deadline: %g, %g, %g", urgent, waiting, unbounded)
+	}
+
+	// A slight edge should win when idle and yield to a close peer when busy.
+	fast := routeOutcomes{success: [8]float64{0: 1}, seconds: [8]float64{0: .8}}
+	routes[0].outcomes = fast.withPrior(&host, individualPriorWeight)
+	applyRoutePolicy(routes, 0, true)
+	if routes[0].probability <= routes[1].probability {
+		t.Fatalf("idle leader p=%g, runner-up p=%g", routes[0].probability, routes[1].probability)
+	}
+	routes[0].active = 1
+	applyRoutePolicy(routes, 0, true)
+	if routes[0].probability >= routes[1].probability {
+		t.Fatalf("busy leader p=%g, idle runner-up p=%g", routes[0].probability, routes[1].probability)
 	}
 }
 

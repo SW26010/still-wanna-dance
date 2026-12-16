@@ -19,7 +19,7 @@ const (
 	minRouteExploration = 0.01
 	maxRouteExploration = 0.20
 	routeDiversity      = 2. // Asymptotic preference for an idle path over a busy one.
-	routeTemperature    = 4. // Endpoints of the adaptive range are 1/T and T.
+	routeTemperature    = 4. // Base temperature ranges from 1/T to T.
 )
 
 type routePolicyCandidate struct {
@@ -137,7 +137,7 @@ func distributeRouteTraffic(routes []routePolicyCandidate, slack, minService, be
 	for i := range routes {
 		bestLoss = min(bestLoss, routes[i].loss)
 	}
-	// Assess the leaders at full confidence (the minimum temperature).
+	// Assess the leaders at full confidence (the minimum base temperature).
 	// Distant alternatives then have little influence on how much to trust them.
 	const minTemperature = 1 / routeTemperature
 	var weights, confidence float64
@@ -153,13 +153,20 @@ func distributeRouteTraffic(routes []routePolicyCandidate, slack, minService, be
 		positive := max(0., slack)
 		room = positive / (positive + minService)
 	}
+	// A large pool can outweigh a few fast routes by sheer number. With
+	// little time left, account for each doubling beyond a two-route pool.
+	extraBits := (1 - room) * (math.Log2(float64(max(2, len(routes)))) - 1)
 	exploration = minRouteExploration + (maxRouteExploration-minRouteExploration)*room*(1-bestOnTime)
 	var deliverySum, explorationSum float64
 	for i := range routes {
 		c := &routes[i]
 		active := float64(c.active)
 		diversity := math.Pow(routeDiversity, -active/(1+active))
-		c.delivery = diversity * math.Exp((bestLoss-c.loss)/temperature)
+		// Phase in the pool penalty over the same loss scale used to assess
+		// leaders, so an idle near-peer can still beat a busy leader.
+		gap := c.loss - bestLoss
+		scale := 1 + extraBits*min(1, gap/minTemperature)
+		c.delivery = diversity * math.Exp(-gap/temperature*scale)
 		c.exploration = diversity / (math.Sqrt(1+c.observations) * c.service)
 		deliverySum += c.delivery
 		explorationSum += c.exploration

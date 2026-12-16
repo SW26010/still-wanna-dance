@@ -272,7 +272,7 @@ func (c *Console) gatewayAddresses(hosts HostsStatus) (string, string) {
 	return net.JoinHostPort(ip, strconv.Itoa(c.videoPort)), net.JoinHostPort(ip, strconv.Itoa(c.httpsPort))
 }
 
-// Caller holds lifecycleMu, not mu.
+// Caller holds lifecycleMu, not mu. Queue startup waits for hosts verification.
 func (c *Console) startLocked(hosts HostsStatus) (err error) {
 	if !c.termsAccepted() {
 		return errors.New("请先打开 WebUI 阅读并同意使用条款")
@@ -292,7 +292,6 @@ func (c *Console) startLocked(hosts HostsStatus) (err error) {
 		return errors.New("程序正在退出")
 	}
 	if running {
-		c.startGatewayQueueLocked()
 		return nil
 	}
 	videoAddress, httpsAddress := c.gatewayAddresses(hosts)
@@ -342,7 +341,6 @@ func (c *Console) startLocked(hosts HostsStatus) (err error) {
 			c.failCDN(h, err)
 		}
 	}()
-	c.startGatewayQueueLocked()
 	return nil
 }
 

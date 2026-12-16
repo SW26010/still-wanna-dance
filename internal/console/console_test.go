@@ -25,7 +25,11 @@ import (
 func (c *Console) start() (err error) {
 	c.lifecycleMu.Lock()
 	defer c.lifecycleMu.Unlock()
-	return c.startLocked(c.editor.hosts.status())
+	if err := c.startLocked(c.editor.hosts.status()); err != nil {
+		return err
+	}
+	c.startGatewayQueueLocked()
+	return nil
 }
 
 func listenerPort(l net.Listener) int { return l.Addr().(*net.TCPAddr).Port }

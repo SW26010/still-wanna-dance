@@ -68,9 +68,9 @@ func TestQueueFollowsGatewayStopFailureAndActivationRollback(t *testing.T) {
 			checks := 0
 			inspect := func() HostsStatus {
 				checks++
-				if outcome == "activation-rollback" && checks == 3 {
-					if !c.queue.snapshot().Running {
-						t.Fatal("gateway did not start queue")
+				if outcome == "activation-rollback" && checks == 2 {
+					if c.queueDesired || c.queue.snapshot().Running {
+						t.Fatal("queue started before hosts verification")
 					}
 					return HostsStatus{Message: "fixture final verification failed"}
 				}
@@ -94,10 +94,12 @@ func TestQueueFollowsGatewayStopFailureAndActivationRollback(t *testing.T) {
 			if c.httpServer != nil || c.queue.snapshot().Running || c.queueDesired || len(c.queue.snapshot().Songs) != 0 || queueHasCancelForTest(&c.queue) {
 				t.Fatal("gateway left room log work alive")
 			}
-			select {
-			case <-queueDoneForTest(&c.queue):
-			default:
-				t.Fatal("queue shutdown was not awaited")
+			if outcome != "activation-rollback" {
+				select {
+				case <-queueDoneForTest(&c.queue):
+				default:
+					t.Fatal("queue shutdown was not awaited")
+				}
 			}
 		})
 	}

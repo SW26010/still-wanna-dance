@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	"still-wanna-dance/internal/applog"
 	"still-wanna-dance/internal/upstreamrequest"
 	"still-wanna-dance/internal/videometa"
 )
@@ -98,18 +99,19 @@ func (r Resolver) Resolve(ctx context.Context, id int64) (Address, error) {
 
 func fetch(ctx context.Context, client *http.Client, base string, entry Entry, id, maxBytes int64, target string) (Address, error) {
 	started := time.Now()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	var trace upstreamrequest.RequestTrace
+	req, err := http.NewRequestWithContext(trace.Watch(ctx, nil), http.MethodGet, target, nil)
 	if err != nil {
 		return Address{}, err
 	}
 	resp, err := upstreamrequest.Do(client, req)
 	if err != nil {
-		return Address{}, err
+		return Address{}, trace.Failure("", applog.SafeError(err))
 	}
 	defer resp.Body.Close()
 	u, _, err := videometa.PlaybackLocation(resp, maxBytes)
 	if err != nil {
-		return Address{}, fmt.Errorf("playback source %s: %w", entry.ID, err)
+		return Address{}, trace.Failure("headers", fmt.Errorf("playback source %s: %w", entry.ID, err))
 	}
 	address := Address{SongID: id, URL: u.String(), API: base + Path, Node: entry.Node, QueryStartedAt: started, ObservedAt: time.Now()}
 	if channel, ok := client.Transport.(interface{ ChannelID() string }); ok {

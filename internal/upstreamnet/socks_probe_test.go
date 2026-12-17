@@ -1,6 +1,7 @@
 package upstreamnet
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -8,7 +9,29 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"still-wanna-dance/internal/applog"
+	"still-wanna-dance/internal/upstreamrequest"
 )
+
+func TestSOCKS5HandshakeFailureLog(t *testing.T) {
+	address := probePeer(t, func(conn net.Conn) {
+		io.ReadFull(conn, make([]byte, 4))
+		conn.Write([]byte{5, 255})
+	})
+	dial, err := NewAuthenticatedSOCKS5Dialer(address, "private-user", "private-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = dial(t.Context(), "tcp", "example.test:443")
+	var logs bytes.Buffer
+	applog.New(&logs, applog.Info).Warn("失败", upstreamrequest.FailureFields("external-socks5", err))
+	line := logs.String()
+	if !strings.Contains(line, "upstream_stage=proxy_handshake") || !strings.Contains(line, "peer_class=loopback") ||
+		!strings.Contains(line, "peer_family=4") || strings.Contains(line, "private-") || strings.Contains(line, "127.0.0.1") || strings.Contains(line, "example.test") {
+		t.Fatal(line)
+	}
+}
 
 func probePeer(t *testing.T, serve func(net.Conn)) string {
 	t.Helper()

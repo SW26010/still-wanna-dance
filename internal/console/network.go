@@ -13,6 +13,13 @@ import (
 
 type upstreamDialFunc func(context.Context, string, string) (net.Conn, error)
 
+func (s Settings) effectiveUpstream() string {
+	if s.UpstreamMode == "proxy" {
+		return s.ProxyBackend
+	}
+	return s.UpstreamMode
+}
+
 // Console composes the existing DNS pool and dial contracts and owns shutdown.
 type directResolver interface {
 	upstreamrequest.DNSPool

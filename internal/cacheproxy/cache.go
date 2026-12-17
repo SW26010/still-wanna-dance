@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"still-wanna-dance/internal/applog"
+	"still-wanna-dance/internal/upstreamrequest"
 )
 
 var errBusy = errors.New("download capacity reached")
@@ -320,7 +321,7 @@ func (s *Server) startFlightLocked(v video, background bool, log *slog.Logger) (
 		} else if errors.Is(f.err, ErrNotRetained) {
 			f.log.Debug("任务未保留完整视频", "event_name", "cache_not_retained")
 		} else if f.err != nil {
-			f.log.Error("资源准备任务失败", "event_name", "cache_task_failed", "key", v.key, "error", applog.SafeError(f.err))
+			f.log.Error("资源准备任务失败", "event_name", "cache_task_failed", "key", v.key, "error", applog.SafeError(f.err), upstreamrequest.FailureFields(s.cfg.UpstreamMode, f.err))
 		}
 		if f.spool != nil {
 			f.spool.finish(f.err)

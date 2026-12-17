@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"still-wanna-dance/internal/catalogmeta"
+	"still-wanna-dance/internal/upstreamrequest"
 	"still-wanna-dance/internal/upstreamstate"
 )
 
@@ -51,6 +52,7 @@ func (c *Console) dialHTTPSUpstream(ctx context.Context, network, origin string)
 }
 
 type httpsRelay struct {
+	upstreamMode      string
 	isResourceHost    func(string) bool
 	beginResourceLoad func() func()
 	listener          net.Listener
@@ -92,7 +94,7 @@ func (p *httpsRelay) serve() error {
 				p.mu.Unlock()
 			}()
 			if err := p.forward(client); err != nil && p.ctx.Err() == nil {
-				slog.Debug("HTTPS 转发失败", "event_name", "https_forward_failed", "error", err)
+				slog.Debug("HTTPS 转发失败", "event_name", "https_forward_failed", "error", err, upstreamrequest.FailureFields(p.upstreamMode, err))
 			}
 		}()
 	}
@@ -161,16 +163,16 @@ func (p *httpsRelay) forward(client net.Conn) error {
 	upstream, err := p.dial(ctx, "tcp", origin)
 	cancel()
 	if err != nil {
-		return err
+		return upstreamrequest.AtStage("connect", nil, err)
 	}
 	defer upstream.Close()
 	stop := context.AfterFunc(p.ctx, func() { upstream.Close() })
 	defer stop()
 	if err = upstream.SetWriteDeadline(time.Now().Add(10 * time.Second)); err != nil {
-		return err
+		return upstreamrequest.AtStage("forward_hello", upstream.RemoteAddr(), err)
 	}
 	if _, err = io.Copy(upstream, bytes.NewReader(hello)); err != nil {
-		return err
+		return upstreamrequest.AtStage("forward_hello", upstream.RemoteAddr(), err)
 	}
 	client.SetDeadline(time.Now().Add(2 * time.Minute))
 	upstream.SetDeadline(time.Now().Add(2 * time.Minute))

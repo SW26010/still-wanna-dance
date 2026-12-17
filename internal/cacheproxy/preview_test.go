@@ -76,7 +76,7 @@ func TestPreviewColdHotAndNoGameEffects(t *testing.T) {
 		http.ServeContent(w, r, "video.mp4", time.Time{}, strings.NewReader(payload))
 	}, func(cfg *Config) {
 		cfg.CacheUnlimited = true
-		cfg.BeginVideoRequest = func(time.Time) func() { activation.Add(1); return func() { activation.Add(1) } }
+		cfg.BeginVideoRequest = func(time.Time) func() bool { activation.Add(1); return func() bool { activation.Add(1); return true } }
 		cfg.ResolvePlayback = func(context.Context, string) (string, error) { queries.Add(1); return videoURL(payload), nil }
 	})
 	target := seedPreview(t, s, payload)

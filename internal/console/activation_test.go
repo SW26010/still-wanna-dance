@@ -1,6 +1,7 @@
 package console
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"still-wanna-dance/internal/applog"
 	"still-wanna-dance/internal/cacheproxy"
 )
 
@@ -41,6 +43,8 @@ func TestActivationWithBlockedPublicationInZeroRetentionMode(t *testing.T) {
 func TestActivationRecordsPlaybackArrivalOnResolutionFailure(t *testing.T) {
 	c := testConsole(t)
 	cfg := fixtureCacheConfig()
+	var logs bytes.Buffer
+	cfg.Logger = applog.New(&logs, applog.Info)
 	cfg.Store, cfg.Work, cfg.VideoDir = c.store, c.work, libraryPaths(c.settings).VideoDir
 	cfg.BeginVideoRequest = c.beginVideoRequest
 	cfg.ResolvePlayback = func(context.Context, string) (string, error) {
@@ -65,6 +69,16 @@ func TestActivationRecordsPlaybackArrivalOnResolutionFailure(t *testing.T) {
 	c.service.ServeHTTP(w, httptest.NewRequest("GET", "http://api.udon.dance/Api/Songs/play?id=1", nil))
 	if w.Code != 502 || c.activation.FirstRequest.IsZero() {
 		t.Fatalf("resolution status=%d, arrival=%v", w.Code, c.activation.FirstRequest)
+	}
+	c.service.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("HEAD", "http://api.udon.dance/Api/Songs/play?id=1", nil))
+	if err := c.service.Close(); err != nil {
+		t.Fatal(err)
+	}
+	text := logs.String()
+	if strings.Count(text, "event_name=first_playback_request") != 1 || strings.Count(text, "event_name=request_finished") != 2 ||
+		strings.Index(text, "event_name=first_playback_request") > strings.Index(text, "event_name=playback_check_failed") ||
+		!strings.Contains(text, "arrived_at=") || strings.Contains(text, "?id=") {
+		t.Fatal(text)
 	}
 }
 
@@ -119,25 +133,30 @@ func TestActivationFailuresAndRetry(t *testing.T) {
 		t.Fatal("retry retained connection failure", c.activation)
 	}
 	old := c.activation.ReadyAt.Add(-time.Nanosecond)
-	c.beginVideoRequest(old)()
-	if !c.activation.FirstRequest.IsZero() {
+	if c.beginVideoRequest(old)() || !c.activation.FirstRequest.IsZero() {
 		t.Fatal("old in-flight request counted")
 	}
-	c.beginVideoRequest(time.Now())()
+	earlier := c.beginVideoRequest(c.activation.ReadyAt)
+	if !c.beginVideoRequest(time.Now())() {
+		t.Fatal("first valid arrival missing")
+	}
 	first := c.activation.FirstRequest
-	c.beginVideoRequest(time.Now())()
-	if first.IsZero() || !c.activation.FirstRequest.Equal(first) {
+	if c.beginVideoRequest(time.Now())() || first.IsZero() || !c.activation.FirstRequest.Equal(first) {
 		t.Fatal("first arrival not retained")
+	}
+	if earlier() || !c.activation.FirstRequest.Equal(c.activation.ReadyAt) {
+		t.Fatal("out-of-order validation must correct the timestamp without another event")
 	}
 	late := c.beginVideoRequest(time.Now())
 	if err := c.enableAcceleration(inspect, func(string) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
-	late()
-	if !c.activation.FirstRequest.IsZero() {
+	if late() || !c.activation.FirstRequest.IsZero() {
 		t.Fatal("retry retained old observation")
 	}
-	c.beginVideoRequest(time.Now())()
+	if !c.beginVideoRequest(time.Now())() {
+		t.Fatal("new activation lost its first request")
+	}
 	if err := c.stop(); err != nil {
 		t.Fatal(err)
 	}

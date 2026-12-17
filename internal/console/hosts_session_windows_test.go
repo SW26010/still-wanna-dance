@@ -61,6 +61,15 @@ func TestHostsElevationClassifiesOnlyNativeCancellation(t *testing.T) {
 			if (err != nil) != tc.failed || errors.Is(err, errHostsAuthorizationCanceled) != tc.canceled || !tc.failed && pid != 42 {
 				t.Fatalf("pid=%d err=%v output=%q", pid, err, out)
 			}
+			if tc.name == "access denied" || tc.canceled {
+				want := windows.ERROR_ACCESS_DENIED
+				if tc.canceled {
+					want = windows.ERROR_CANCELLED
+				}
+				if detail, ok := errors.AsType[*hostsFailure](err); !ok || detail.code == nil || *detail.code != want {
+					t.Fatalf("native authorization code %d lost: %v", want, err)
+				}
+			}
 		})
 	}
 	if _, err := hostsElevationResult(nil, context.Canceled); errors.Is(err, errHostsAuthorizationCanceled) {

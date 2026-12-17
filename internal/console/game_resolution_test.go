@@ -49,12 +49,12 @@ func TestGameResolutionRecheckAndRecovery(t *testing.T) {
 	defer slog.SetDefault(old)
 	synctest.Test(t, func(t *testing.T) {
 		local, other := netip.MustParseAddr(gatewayIP), netip.MustParseAddr("192.0.2.1")
-		answer := other
+		answers := []netip.Addr{other}
 		c := &Console{lookupGameHost: func(ctx context.Context, network, host string) ([]netip.Addr, error) {
 			if network != "ip" || host != catalogmeta.UdonHost {
 				t.Error(network, host)
 			}
-			return []netip.Addr{answer}, nil
+			return answers, nil
 		}}
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
@@ -68,18 +68,43 @@ func TestGameResolutionRecheckAndRecovery(t *testing.T) {
 			}
 		}
 		check(0, "")
-		answer = local
+		answers = []netip.Addr{local}
 		check(2, "")
-		answer = other
+		answers = []netip.Addr{other}
 		check(15, "")
 		check(2, "mismatch")
 		check(5, "mismatch")
-		answer = local
+		answers = []netip.Addr{local, other}
+		check(5, "mismatch")
+		check(2, "mixed")
+		answers = []netip.Addr{local}
 		check(5, "")
 		check(15, "")
 	})
-	if strings.Count(logs.String(), "game_resolution_issue") != 1 || strings.Count(logs.String(), "game_resolution_recovered") != 1 || strings.Contains(logs.String(), "192.0.2.1") {
+	if strings.Contains(logs.String(), "192.0.2.1") {
 		t.Fatal(logs.String())
+	}
+	records := json.NewDecoder(&logs)
+	type record struct {
+		Event   string `json:"event_name"`
+		Level   string
+		Result  string
+		Elapsed int `json:"elapsed_ms"`
+	}
+	for _, want := range []record{
+		{"game_resolution_initial", "INFO", "mismatch", 0},
+		{"game_resolution_transient", "INFO", "", 2000},
+		{"game_resolution_issue", "WARN", "mismatch", 0},
+		{"game_resolution_issue", "WARN", "mixed", 0},
+		{"game_resolution_recovered", "INFO", "", 19000},
+	} {
+		var got record
+		if err := records.Decode(&got); err != nil || got != want {
+			t.Fatalf("expected %+v, got %+v (%v)", want, got, err)
+		}
+	}
+	if records.More() {
+		t.Fatal("unexpected duplicate resolution log")
 	}
 }
 

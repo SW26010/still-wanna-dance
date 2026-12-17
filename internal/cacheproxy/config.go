@@ -29,8 +29,8 @@ type Config struct {
 	// BeginVideoRequest captures an observation window at HTTP arrival. The
 	// returned callback runs only after validating a GET/HEAD video or playback
 	// API request, before upstream resolution; it does not imply success.
-	// Prefetch and HTTPS relay never call it.
-	BeginVideoRequest func(time.Time) func()
+	// It returns true once per activation. Prefetch and HTTPS relay never call it.
+	BeginVideoRequest func(time.Time) func() bool
 	Store             *Store         // Application-owned; the engine never closes a supplied store.
 	Work              *WorkDirectory // Application-owned block workspace, prepared before startup logging.
 	VideoDir          string
@@ -89,6 +89,7 @@ type Config struct {
 // RouteConfig connects a download executor to the active upstream's shared
 // observations and its current direct IP candidates.
 type RouteConfig struct {
+	UpstreamMode     string // active backend for diagnostics only
 	DownloadRoutes   *DownloadRoutes
 	DirectCandidates upstreamrequest.Candidates
 }

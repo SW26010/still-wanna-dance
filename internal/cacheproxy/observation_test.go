@@ -13,8 +13,8 @@ func TestPlaybackArrivalObservedBeforeUpstreamResolution(t *testing.T) {
 		t.Run(method, func(t *testing.T) {
 			s, _ := setup(t, func(w http.ResponseWriter, r *http.Request) { serveFixtureContent(w, r, payload) })
 			var arrivals []time.Time
-			s.cfg.BeginVideoRequest = func(at time.Time) func() {
-				return func() { arrivals = append(arrivals, at) }
+			s.cfg.BeginVideoRequest = func(at time.Time) func() bool {
+				return func() bool { arrivals = append(arrivals, at); return len(arrivals) == 1 }
 			}
 			resolverCalls := 0
 			fail := true
@@ -68,7 +68,9 @@ func TestPlaybackArrivalObservedBeforeUpstreamResolution(t *testing.T) {
 func TestVideoObservationExcludesPrefetchAndNonVideo(t *testing.T) {
 	s, _ := setup(t, func(w http.ResponseWriter, r *http.Request) { serveFixtureContent(w, r, payload) })
 	var arrivals []time.Time
-	s.cfg.BeginVideoRequest = func(at time.Time) func() { return func() { arrivals = append(arrivals, at) } }
+	s.cfg.BeginVideoRequest = func(at time.Time) func() bool {
+		return func() bool { arrivals = append(arrivals, at); return len(arrivals) == 1 }
+	}
 	if _, err := s.Prefetch(context.Background(), videoURL(payload)); err != nil {
 		t.Fatal(err)
 	}

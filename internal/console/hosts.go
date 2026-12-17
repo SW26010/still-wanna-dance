@@ -2,6 +2,7 @@ package console
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -33,7 +34,14 @@ type HostsStatus struct {
 	Conflict            bool   `json:"conflict"`
 	Message             string `json:"message"`
 	mappedIP            string
-	readFailed          bool
+	readErr             error
+}
+
+func (s HostsStatus) problem() error {
+	if s.readErr != nil {
+		return s.readErr
+	}
+	return errors.New(s.Message)
 }
 
 func (s HostsStatus) listenIP() string {
@@ -45,7 +53,7 @@ func (s HostsStatus) listenIP() string {
 
 // An external edit can switch between two otherwise valid addresses.
 func (s HostsStatus) forGateway(listener net.Listener) HostsStatus {
-	if listener != nil && !s.readFailed && !s.Conflict && listener.Addr().(*net.TCPAddr).IP.String() != s.listenIP() {
+	if listener != nil && s.readErr == nil && !s.Conflict && listener.Addr().(*net.TCPAddr).IP.String() != s.listenIP() {
 		s.Ready, s.Conflict = false, true
 		s.Message = "播放网关与游戏接入地址不一致，请停止加速后重试。"
 	}
@@ -100,7 +108,7 @@ func (h *hostsController) status() HostsStatus {
 	var s HostsStatus
 	b, err := os.ReadFile(h.path)
 	if err != nil {
-		s.readFailed = true
+		s.readErr = err
 		s.Message = err.Error()
 	} else {
 		s = inspectHosts(string(b))
@@ -153,17 +161,19 @@ func transformHosts(data, action string) (string, error) {
 	return data, nil
 }
 
-func applyHosts(p, action string) error {
+func planHostsChange(p, action string) ([]byte, string, error) {
 	b, err := os.ReadFile(p)
 	if err != nil {
-		return err
+		return nil, "", hostsError(action, "read", err)
 	}
 	next, err := transformHosts(string(b), action)
-	if err != nil {
+	return b, next, hostsError(action, "validate", err)
+}
+
+func applyHosts(p, action string) error {
+	b, next, err := planHostsChange(p, action)
+	if err != nil || next == string(b) {
 		return err
-	}
-	if next == string(b) {
-		return nil
 	}
 	return writeHostsChange(p, b, []byte(next))
 }

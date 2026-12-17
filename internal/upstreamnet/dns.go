@@ -17,6 +17,7 @@ import (
 	"golang.getoutline.org/sdk/transport"
 
 	"still-wanna-dance/internal/applog"
+	"still-wanna-dance/internal/upstreamrequest"
 )
 
 // Resolver uses certificate-verified DoH, never OS hosts or plaintext DNS.
@@ -336,7 +337,7 @@ func (d *Resolver) DialContext(ctx context.Context, network, address string) (ne
 	}
 	ips, err := d.lookup(ctx, host)
 	if err != nil {
-		return nil, err
+		return nil, upstreamrequest.AtStage("dns", nil, err)
 	}
 	dialer := d.dialer
 	if dialer == nil {

@@ -10,6 +10,7 @@ import (
 
 	"still-wanna-dance/internal/applog"
 	"still-wanna-dance/internal/blocksched"
+	"still-wanna-dance/internal/upstreamrequest"
 )
 
 type methodKey struct{ target, path string }
@@ -451,7 +452,8 @@ retryBlock:
 				}
 			}
 			attempted = true
-			w.f.log.Debug("视频块等待重试", "event_name", "block_retry", "error", applog.SafeError(err), "block", block, "upstream_host", v.host, "retry_at", maxTime(retry.backoff.until, retry.ipUntil))
+			w.f.log.Debug("视频块等待重试", "event_name", "block_retry", "error", applog.SafeError(err), "block", block, "upstream_host", v.host, "retry_at", maxTime(retry.backoff.until, retry.ipUntil),
+				upstreamrequest.FailureFields(w.s.cfg.UpstreamMode, err))
 		}
 		a.mu.Lock()
 		if a.err == nil && !slices.ContainsFunc(a.urls, awaitingPass) {

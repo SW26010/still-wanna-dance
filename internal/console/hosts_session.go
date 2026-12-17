@@ -8,10 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"os"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"still-wanna-dance/internal/legal"
@@ -33,7 +35,50 @@ type hostsRequest struct {
 }
 
 type hostsReply struct {
-	Error string `json:"error,omitempty"`
+	Error string         `json:"error,omitempty"`
+	Stage string         `json:"stage,omitempty"`
+	Code  *syscall.Errno `json:"code,omitempty"`
+}
+
+// The controller owns the action. Preserve the failing step across the helper
+// boundary without changing user-facing messages or parsing localized errors.
+type hostsFailure struct {
+	action, stage string
+	code          *syscall.Errno
+	cause         error
+}
+
+func (e *hostsFailure) Error() string { return e.cause.Error() }
+func (e *hostsFailure) Unwrap() error { return e.cause }
+
+func hostsError(action, stage string, err error) error {
+	if err == nil {
+		return nil
+	}
+	if detail, ok := errors.AsType[*hostsFailure](err); ok {
+		return &hostsFailure{action, detail.stage, detail.code, err}
+	}
+	return &hostsFailure{action, stage, diagnosticErrorCode(err), err}
+}
+
+func hostsLogFields(err error) slog.Attr {
+	// An unsuccessful rollback must not obscure the original activation error.
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		var fields []slog.Attr
+		for _, child := range joined.Unwrap() {
+			fields = append(fields, hostsLogFields(child))
+		}
+		return slog.GroupAttrs("", fields...)
+	}
+	detail, ok := errors.AsType[*hostsFailure](err)
+	if !ok {
+		return slog.Attr{}
+	}
+	fields := []slog.Attr{slog.String("stage", detail.stage)}
+	if detail.code != nil {
+		fields = append(fields, slog.Uint64("error_code", uint64(*detail.code)))
+	}
+	return slog.GroupAttrs("hosts_"+detail.action, fields...)
 }
 
 type hostsConnection interface {
@@ -87,14 +132,10 @@ func (h *hostsController) change(action string, restore bool) error {
 			h.rollbackReady = false
 			h.prepared.Store(h.previousPrepared)
 		}
-		return err
+		return hostsError(action, "helper", err)
 	}
 	h.rollbackReady = false
-	data, err := os.ReadFile(h.path)
-	if err != nil {
-		return err
-	}
-	next, err := transformHosts(string(data), action)
+	data, next, err := planHostsChange(h.path, action)
 	if err != nil {
 		return err
 	}
@@ -105,18 +146,18 @@ func (h *hostsController) change(action string, restore bool) error {
 	}
 	if h.session == nil {
 		if action == "disable" {
-			return errHostsRestorePermission
+			return hostsError(action, "permission", errHostsRestorePermission)
 		}
 		err = h.ensureSession(true)
 		if err != nil {
-			return err
+			return hostsError(action, "authorize", err)
 		}
 	}
 	h.previousPrepared = h.prepared.Load()
 	h.rollbackReady = action == "enable"
 	err = h.session.request(hostsRequest{Action: action, RestoreOnExit: restore, TermsVersion: legal.Version})
 	h.prepared.Store(err == nil && action == "enable" && restore)
-	return err
+	return hostsError(action, "helper", err)
 }
 
 // Prepare capability without changing hosts or the helper's crash cleanup.
@@ -131,20 +172,20 @@ func (h *hostsController) prepareRestoreWithNotice(publishAuthorization bool) er
 	}
 	data, err := os.ReadFile(h.path)
 	if err != nil {
-		return err
+		return hostsError("prepare", "read", err)
 	}
 	if !hasManagedHosts(string(data)) {
 		return nil
 	}
 	if _, err = transformHosts(string(data), "disable"); err != nil {
-		return err
+		return hostsError("prepare", "validate", err)
 	}
 	if err = h.ensureSession(publishAuthorization); err != nil {
-		return err
+		return hostsError("prepare", "authorize", err)
 	}
 	err = h.session.request(hostsRequest{Action: "prepare", TermsVersion: legal.Version})
 	h.prepared.Store(err == nil)
-	return err
+	return hostsError("prepare", "helper", err)
 }
 
 func (h *hostsController) close(restore bool) error {
@@ -155,7 +196,7 @@ func (h *hostsController) close(restore bool) error {
 	h.cancel()
 	if h.session != nil {
 		// Never launch, reconnect, or retry elevation from this path.
-		h.err = errors.Join(h.session.request(hostsRequest{Action: "close", RestoreOnExit: restore}), h.session.close())
+		h.err = hostsError("close", "helper", errors.Join(h.session.request(hostsRequest{Action: "close", RestoreOnExit: restore}), h.session.close()))
 	}
 	return h.err
 }
@@ -200,7 +241,7 @@ func (c *hostsClient) request(request hostsRequest) error {
 		return fail(err)
 	}
 	if reply.Error != "" {
-		return errors.New(reply.Error)
+		return &hostsFailure{request.Action, reply.Stage, reply.Code, errors.New(reply.Error)}
 	}
 	return nil
 }
@@ -247,9 +288,10 @@ func serveHostsSession(conn net.Conn, path string, flush func()) (result error) 
 			if previous != nil {
 				var current []byte
 				current, err = os.ReadFile(path)
+				err = hostsError("rollback", "read", err)
 				if err == nil && string(current) != string(previous) {
 					if string(current) != string(applied) {
-						err = errors.New("hosts 在接入后被修改，无法安全撤销本次接入，请检查游戏接入状态")
+						err = hostsError("rollback", "concurrent_change", errors.New("hosts 在接入后被修改，无法安全撤销本次接入，请检查游戏接入状态"))
 					} else {
 						err = writeHostsChange(path, current, previous)
 						if err == nil {
@@ -265,15 +307,12 @@ func serveHostsSession(conn net.Conn, path string, flush func()) (result error) 
 		case "prepare":
 			if err = legal.CheckAcceptance(request.TermsVersion); err == nil {
 				var data []byte
-				data, err = os.ReadFile(path)
-				if err == nil {
-					_, err = transformHosts(string(data), "disable")
-				}
+				data, _, err = planHostsChange(path, "disable")
 				if err == nil {
 					var file *os.File
 					file, err = stageHostsFile(path, data)
 					if err == nil {
-						err = errors.Join(file.Close(), os.Remove(file.Name()))
+						err = hostsError("prepare", "cleanup", errors.Join(file.Close(), os.Remove(file.Name())))
 					}
 				}
 			}
@@ -281,21 +320,18 @@ func serveHostsSession(conn net.Conn, path string, flush func()) (result error) 
 			previous, applied = nil, nil
 			if err = legal.CheckAcceptance(request.TermsVersion); err == nil {
 				var data []byte
-				data, err = os.ReadFile(path)
+				var next string
+				data, next, err = planHostsChange(path, "enable")
 				if err == nil {
-					var next string
-					next, err = transformHosts(string(data), "enable")
-					if err == nil {
-						previous, applied, previousRestore = data, []byte(next), restore
-						if next != string(data) {
-							err = writeHostsChange(path, data, applied)
-							if err == nil {
-								flush()
-							}
-						}
+					previous, applied, previousRestore = data, []byte(next), restore
+					if next != string(data) {
+						err = writeHostsChange(path, data, applied)
 						if err == nil {
-							restore = request.RestoreOnExit
+							flush()
 						}
+					}
+					if err == nil {
+						restore = request.RestoreOnExit
 					}
 				}
 			}
@@ -315,6 +351,10 @@ func serveHostsSession(conn net.Conn, path string, flush func()) (result error) 
 		reply := hostsReply{}
 		if err != nil {
 			reply.Error = err.Error()
+			reply.Stage, reply.Code = "validate", diagnosticErrorCode(err)
+			if detail, ok := errors.AsType[*hostsFailure](err); ok {
+				reply.Stage, reply.Code = detail.stage, detail.code
+			}
 		}
 		_ = conn.SetWriteDeadline(time.Now().Add(hostsReplyTimeout))
 		if writeErr := json.NewEncoder(conn).Encode(reply); writeErr != nil {

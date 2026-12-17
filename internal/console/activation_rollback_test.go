@@ -1,10 +1,13 @@
 package console
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"strings"
 	"testing"
+
+	"still-wanna-dance/internal/applog"
 )
 
 func TestAccelerationRollbackRetainsHelperForRetry(t *testing.T) {
@@ -95,5 +98,10 @@ func TestAccelerationReportsRollbackFailureAndKeepsConcurrentHostsEdit(t *testin
 	}
 	if c.activation.ConnectionError != c.activation.Error || !strings.Contains(c.activation.ConnectionError, "hosts 接入检查未通过") || c.cdnError != "" {
 		t.Fatal("verification and rollback failures belong to the connection", c.activation, c.cdnError)
+	}
+	var logs bytes.Buffer
+	applog.New(&logs, applog.Info).Error("操作失败", hostsLogFields(err))
+	if !strings.Contains(logs.String(), "hosts_enable.stage=verify") || !strings.Contains(logs.String(), "hosts_rollback.stage=concurrent_change") || strings.Contains(logs.String(), "error_code") {
+		t.Fatal(logs.String())
 	}
 }

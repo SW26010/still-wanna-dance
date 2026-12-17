@@ -2,6 +2,7 @@ package console
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"testing"
@@ -24,6 +25,8 @@ func TestHostsSessionReplacementFailureKeepsOriginal(t *testing.T) {
 	defer windows.CloseHandle(locked)
 	if err := h.change("enable", true); err == nil {
 		t.Fatal("hosts were changed despite denied replacement")
+	} else if detail, ok := errors.AsType[*hostsFailure](err); !ok || detail.action != "enable" || detail.stage != "open" || detail.code == nil || *detail.code != windows.ERROR_SHARING_VIOLATION {
+		t.Fatalf("helper lost error details: %+v (%v)", detail, err)
 	}
 	if err := h.change("rollback", true); err != nil {
 		t.Fatal("failed write could not be rolled back", err)
@@ -58,6 +61,8 @@ func TestHostsCommitFailureKeepsOriginal(t *testing.T) {
 	})
 	if err := replaceHostsFile(path, []byte(hostsBaseline), contents); err == nil {
 		t.Fatal("replacement ignored an open reader denying deletion")
+	} else if detail, ok := errors.AsType[*hostsFailure](err); !ok || detail.stage != "replace" || detail.code == nil {
+		t.Fatalf("missing replacement details: %+v (%v)", detail, err)
 	}
 	if readHostsFixture(t, path) != hostsBaseline {
 		t.Fatal("failed rename changed hosts")

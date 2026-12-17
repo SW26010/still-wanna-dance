@@ -57,13 +57,10 @@ func (c *Console) diagnosticEnvironmentLocked() (*diagnosticEnvironment, diagnos
 	if c.https != nil {
 		targets.https = c.https.listener.Addr().(*net.TCPAddr).AddrPort()
 	}
-	upstream := s.UpstreamMode
-	if upstream == "proxy" {
-		upstream = s.ProxyBackend
-		if upstream == "external-socks5" {
-			address, _ := netip.ParseAddrPort(s.SOCKS5Address)
-			targets.proxy = address.Addr()
-		}
+	upstream := s.effectiveUpstream()
+	if upstream == "external-socks5" {
+		address, _ := netip.ParseAddrPort(s.SOCKS5Address)
+		targets.proxy = address.Addr()
 	}
 	gateway := diagnosticFields{
 		"pid": os.Getpid(), "processStarted": c.identity.Started, "webUIPort": targets.webUI.Port(),

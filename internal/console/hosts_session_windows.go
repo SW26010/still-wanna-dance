@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -124,15 +125,22 @@ func hostsElevationScript(exe, pipe string, parent int) string {
 	// classification; other localized failures must remain visible.
 	return "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $ErrorActionPreference = 'Stop'; try { $startInfo = [System.Diagnostics.ProcessStartInfo]::new(); $startInfo.FileName = '" + strings.ReplaceAll(exe, "'", "''") +
 		"'; $startInfo.Arguments = '-hosts-session " + pipe + " -hosts-parent " + strconv.Itoa(parent) +
-		"'; $startInfo.UseShellExecute = $true; $startInfo.Verb = 'runas'; $startInfo.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden; $p = [System.Diagnostics.Process]::Start($startInfo); $p.Id } catch { $e = $_.Exception; while ($null -ne $e) { if ($e -is [System.ComponentModel.Win32Exception] -and $e.NativeErrorCode -eq " + strconv.Itoa(int(windows.ERROR_CANCELLED)) +
-		") { exit " + strconv.Itoa(int(windows.ERROR_CANCELLED)) + " }; $e = $e.InnerException }; [Console]::Error.WriteLine($_.Exception.Message); exit 1 }"
+		"'; $startInfo.UseShellExecute = $true; $startInfo.Verb = 'runas'; $startInfo.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden; $p = [System.Diagnostics.Process]::Start($startInfo); $p.Id } catch { " +
+		"$code = $null; for ($e = $_.Exception; $null -ne $e; $e = $e.InnerException) { if ($e -is [System.ComponentModel.Win32Exception]) { " +
+		"if ($e.NativeErrorCode -eq " + strconv.Itoa(int(windows.ERROR_CANCELLED)) + ") { exit " + strconv.Itoa(int(windows.ERROR_CANCELLED)) + " }; $code = $e.NativeErrorCode } }; " +
+		"@{error=$_.Exception.Message;code=$code} | ConvertTo-Json -Compress; exit 1 }"
 }
 
 func hostsElevationResult(out []byte, err error) (uint32, error) {
 	if err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) && exitErr.ExitCode() == int(windows.ERROR_CANCELLED) {
-			return 0, errHostsAuthorizationCanceled
+			code := windows.ERROR_CANCELLED
+			return 0, &hostsFailure{stage: "authorize", code: &code, cause: errHostsAuthorizationCanceled}
+		}
+		var reply hostsReply
+		if json.Unmarshal(out, &reply) == nil && reply.Error != "" {
+			return 0, &hostsFailure{stage: "authorize", code: reply.Code, cause: fmt.Errorf("hosts 授权未完成：%s %w", reply.Error, err)}
 		}
 		return 0, fmt.Errorf("hosts 授权未完成：%s %w", strings.TrimSpace(string(out)), err)
 	}

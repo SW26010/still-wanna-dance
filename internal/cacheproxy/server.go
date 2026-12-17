@@ -249,6 +249,7 @@ func newServer(cfg Config, initialRead string) (*Server, error) {
 	go s.retentionLoop()
 	s.scheduler = newDownloadScheduler(cfg)
 	cfg.Logger.Info("资源引擎已就绪", "event_name", "cache_engine_ready", "removed_partials", cleaned, "max_local_validations", cfg.MaxLocalValidations,
+		"upstream_mode", cfg.UpstreamMode,
 		"block_size_bytes", cfg.BlockSize,
 		"video_request_soft_limit", cfg.DownloadConcurrencySoftLimit, "download_grow_interval_ms", cfg.DownloadGrowInterval.Milliseconds(),
 		"download_timeout_ms", cfg.DownloadTimeout.Milliseconds(), "video_budget_bytes", cfg.VideoBudgetBytes, "cache_unlimited", cfg.CacheUnlimited)
@@ -381,15 +382,21 @@ func (s *Server) serveVideo(w http.ResponseWriter, r *http.Request, preview *pre
 	defer s.wg.Done()
 	id := s.sequence.Add(1)
 	start := time.Now()
-	var observed func()
-	if preview == nil && s.cfg.BeginVideoRequest != nil {
-		observed = s.cfg.BeginVideoRequest(start)
-	}
 	r = r.WithContext(applog.WithTrace(r.Context()))
 	if preview != nil {
 		r = r.WithContext(context.WithValue(r.Context(), playbackOriginKey{}, originPreview))
 	}
-	log := s.cfg.Logger.With("trace_id", applog.TraceID(r.Context()), "request_id", id, "method", r.Method, "host", r.Host, "path", r.URL.Path, "range", r.Header.Get("Range"), "user_agent", r.UserAgent())
+	requestLog := s.cfg.Logger.With("trace_id", applog.TraceID(r.Context()), "request_id", id, "method", r.Method)
+	var observed func()
+	if preview == nil && s.cfg.BeginVideoRequest != nil {
+		confirm := s.cfg.BeginVideoRequest(start)
+		observed = func() {
+			if confirm != nil && confirm() {
+				requestLog.Info("本轮加速已收到首个有效播放请求", "event_name", "first_playback_request", "arrived_at", start)
+			}
+		}
+	}
+	log := requestLog.With("host", r.Host, "path", r.URL.Path, "range", r.Header.Get("Range"), "user_agent", r.UserAgent())
 	response := &responseWriter{ResponseWriter: w, started: start}
 	clientContext := r.Context()
 	w = response

@@ -113,10 +113,11 @@ func (t *rangeTransfer) fetch(ctx context.Context, v video, buffer *[]byte, atte
 			return err
 		}
 		defer resp.Body.Close()
-		body := resp.Body
-		observation := body.(*resourceBody).observation
+		body := resp.Body.(*resourceBody)
+		observation := body.observation
 		defer func() {
 			if bodyStarted && (errors.Is(result, errUpstreamDownload) || errors.Is(result, io.ErrUnexpectedEOF)) {
+				result = body.trace.Failure("body", result)
 				sharedUntil = observation.finish(n, result)
 			}
 		}()
@@ -141,7 +142,7 @@ func (t *rangeTransfer) fetch(ctx context.Context, v video, buffer *[]byte, atte
 			if errors.Is(err, errRangeUnsupported) {
 				flight.log.Warn("上游不支持所需 Range", "event_name", "range_unsupported", "upstream_host", blockVideo.host, "status", resp.StatusCode, "block", block)
 			}
-			return err
+			return body.trace.Failure("headers", err)
 		}
 		etag := resp.Header.Get("ETag")
 		if bound := download.etagFor(blockVideo); bound != "" && bound != etag {

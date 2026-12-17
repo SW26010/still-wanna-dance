@@ -266,7 +266,7 @@ func (c *Console) autoStart() {
 		err := c.enableAcceleration(c.editor.hosts.status, c.changeHostsLocked)
 		c.reportFault("action:activation", err)
 		if err != nil {
-			slog.Error("自动开启加速失败", "event_name", "auto_acceleration_failed", "error", err)
+			slog.Error("自动开启加速失败", "event_name", "auto_acceleration_failed", "error", err, hostsLogFields(err))
 		}
 	}
 }
@@ -314,6 +314,7 @@ func (c *Console) startLocked(hosts HostsStatus) (err error) {
 		return fmt.Errorf("网页 HTTPS 转发启动失败：%w", desktop.PortError(httpsAddress, err))
 	}
 	relay := newHTTPSRelay(secure, c.dialHTTPSUpstream)
+	relay.upstreamMode = c.settings.effectiveUpstream()
 	relay.beginResourceLoad = c.resources.BeginResourceLoad
 	relay.isResourceHost = c.resources.IsResourceDomain
 	c.videoListener, c.https = l, relay
@@ -462,7 +463,7 @@ func (c *Console) Close() error {
 	c.lifecycleMu.Unlock()
 	if hostsErr != nil {
 		hostsErr = fmt.Errorf("退出时未能确认游戏连接已清理，下次启动后请恢复游戏直连：%w", hostsErr)
-		slog.Error("游戏接入映射清理失败", "event_name", "hosts_cleanup_failed", "error", hostsErr)
+		slog.Error("游戏接入映射清理失败", "event_name", "hosts_cleanup_failed", "error", hostsErr, hostsLogFields(hostsErr))
 	}
 	c.mu.Lock()
 	metadata := c.metadata
@@ -930,7 +931,7 @@ func writeActionResult(w http.ResponseWriter, r *http.Request, err error) {
 		result.reported = true
 	}
 	if err != nil {
-		slog.Error("WebUI 操作失败", "event_name", "console_action_failed", "action", r.URL.Path, "error", err)
+		slog.Error("WebUI 操作失败", "event_name", "console_action_failed", "action", r.URL.Path, "error", err, hostsLogFields(err))
 		if writeSettingsValidation(w, err) {
 			return
 		}

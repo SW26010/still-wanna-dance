@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -244,6 +245,49 @@ func TestPersistentBlockHeaderBudgetWithLargePool(t *testing.T) {
 				}
 			})
 		})
+	}
+}
+
+func TestRouteAttemptLogsHTTPFailureBeforeSuccessfulFallback(t *testing.T) {
+	logs := new(logCapture)
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	defer slog.SetDefault(old)
+
+	s := testSessionServer(t, blocksched.Config{SoftLimit: 1})
+	s.cfg = DefaultConfig()
+	s.cfg.UpstreamMode = "direct"
+	s.cfg.DownloadRoutes = NewDownloadRoutes(true, "")
+	var calls []string
+	var paths routeFixture
+	for _, ip := range []string{"192.0.2.1", "192.0.2.2"} {
+		tr := resourceTransportFunc(func(r *http.Request) (*http.Response, error) {
+			calls = append(calls, ip)
+			if len(calls) == 1 {
+				return &http.Response{StatusCode: http.StatusServiceUnavailable, Body: http.NoBody, Request: r}, nil
+			}
+			return fixtureRangeResponse(r, payload), nil
+		})
+		paths = append(paths, upstreamrequest.Candidate{Host: "play.udon.dance", Mode: "direct", IP: ip, Transport: tr})
+	}
+	s.cfg.DirectCandidates = paths
+	if err := readFixtureBlock(t, s, videoURL(payload), time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	rows := s.cfg.DownloadRoutes.Snapshot()
+	if len(calls) != 2 || calls[0] == calls[1] || len(rows) != 1 || rows[0].Failed || rows[0].IP != calls[1] {
+		t.Fatalf("unexpected route health after 503: calls=%v rows=%+v", calls, rows)
+	}
+	var attempts []map[string]any
+	for _, r := range logs.records(t) {
+		if r["event_name"] == "resource_route_attempt" {
+			attempts = append(attempts, r)
+		}
+	}
+	if len(attempts) != 2 || attempts[0]["ip"] != calls[0] || attempts[0]["status"] != float64(503) ||
+		attempts[0]["network_failure"] != false || attempts[0]["upstream_stage"] != "headers" ||
+		attempts[0]["upstream_mode"] != "direct" || attempts[1]["status"] != nil || attempts[1]["upstream_stage"] != nil {
+		t.Fatal(attempts)
 	}
 }
 

@@ -36,7 +36,8 @@ func (c *Console) resolveSongURL(ctx context.Context, id int64) (string, error) 
 	}
 	address, err := resolver.Resolve(ctx, id)
 	if err != nil {
-		return "", applog.SafeError(err)
+		// An overall deadline can expire before any individual attempt reports.
+		return "", upstreamrequest.AtStage("unknown", nil, applog.SafeError(err))
 	}
 	c.resources.ObserveResourceSourcesAtRevision(revision, "playback/"+address.Node+"/"+strconv.FormatInt(id, 10), []upstreamrequest.ResourceSource{{
 		API:  address.API + "?node=" + address.Node + "&id=" + strconv.FormatInt(id, 10),

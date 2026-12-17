@@ -379,6 +379,31 @@ func TestLogsMalformedLocationIsRedacted(t *testing.T) {
 	}
 }
 
+func TestBlockRetryLogsBodyFailureWithoutQuery(t *testing.T) {
+	s, logs := loggingServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", fmt.Sprint(len(payload)))
+		w.Header().Set("Content-Range", fmt.Sprintf("bytes 0-%d/%d", len(payload)-1, len(payload)))
+		w.WriteHeader(http.StatusPartialContent)
+		io.WriteString(w, payload[:2])
+	})
+	s.cfg.UpstreamMode = "direct"
+	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+	defer cancel()
+	if _, err := s.Prefetch(ctx, videoURL(payload)+"&token=private-token"); err == nil {
+		t.Fatal("expected short body")
+	}
+	s.Close()
+	for _, record := range logs.records(t) {
+		if record["event_name"] == "block_retry" {
+			if record["upstream_stage"] != "body" || record["upstream_mode"] != "direct" || record["peer_class"] != "loopback" || strings.Contains(fmt.Sprint(record), "private-token") {
+				t.Fatal(record)
+			}
+			return
+		}
+	}
+	t.Fatal("missing retry evidence")
+}
+
 type brokenWriter struct{ header http.Header }
 
 func (w brokenWriter) Header() http.Header       { return w.header }

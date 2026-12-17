@@ -1,6 +1,7 @@
 package console
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"still-wanna-dance/internal/applog"
 	"still-wanna-dance/internal/catalogmeta"
 	"still-wanna-dance/internal/upstreamcheck"
 	"still-wanna-dance/internal/upstreamrequest"
@@ -42,6 +44,32 @@ func TestProxyPrimaryCatalogReportsOversizedResponse(t *testing.T) {
 	})}
 	if _, err := c.fetchCatalogSnapshot(t.Context()); err == nil || err.Error() != "清单过大" {
 		t.Fatalf("unexpected refresh error: %v", err)
+	}
+}
+
+func TestCatalogFailureStagesAcrossSources(t *testing.T) {
+	for _, source := range []string{catalogmeta.UdonURL, catalogmeta.SourceURL("kiva")} {
+		for _, stage := range []string{"validate", "body", "headers"} {
+			t.Run(source+"/"+stage, func(t *testing.T) {
+				c := &Console{settings: Settings{UpstreamMode: "proxy"}}
+				c.client = &http.Client{Transport: catalogTransport(func(r *http.Request) (*http.Response, error) {
+					resp := &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("invalid catalog")), Request: r}
+					switch stage {
+					case "body":
+						resp.Body = truncatedCatalogBody{}
+					case "headers":
+						resp.StatusCode = http.StatusServiceUnavailable
+					}
+					return resp, nil
+				})}
+				_, err := c.fetchCatalogSource(t.Context(), source)
+				var logs bytes.Buffer
+				applog.New(&logs, applog.Info).Warn("清单读取失败", upstreamrequest.FailureFields("external-socks5", err))
+				if !strings.Contains(logs.String(), "upstream_stage="+stage) {
+					t.Fatalf("unexpected failure stage for %v: %s", err, logs.String())
+				}
+			})
+		}
 	}
 }
 

@@ -56,7 +56,7 @@ WebUI 不提供日志阅读器；原 `/api/logs`、`/api/logs/export` 与 `#/log
 - `swd/`：跨现行及保留的旧分片按记录时间裁剪，兼容旧 JSON 行，只读取时间字段，保留正文。
 - `vrc/`：跨 `output_log_*.txt` 收集，按 `yyyy.MM.dd HH:mm:ss` 以本机时区解释，无时间戳续行随上一条记录保留。无法还原历史时区变更；不以文件修改时间筛选。
 - `manifest.json` 和 `说明.txt` 记录构建、范围、收集时间、VRC 时区假设、记录／文件数量与读取问题。请求和两种日志的 `firstAt`、`lastAt` 是这次实际导出记录的最早和最晚时间（Unix 毫秒），没有记录时省略。日志文件读取中途截断时标记 `truncated`。首末时间之间可能有缺口，空结果也可能由日志关闭、历史清理或读取失败造成。
-- `manifest.json` 有 `gameResolution` 时，记录导出时最近一次[播放域名系统解析](console.md#开始加速)的时间、域名、预期网关、IPv4／IPv6 返回数量、单次结果和复查确认的异常。快照不按所选时间段过滤，不记录返回的其他 IP。时段内的变化可查 `game_resolution_issue`（Warn，确认异常或异常类型变化）和 `game_resolution_recovered`（Info，恢复）。持续相同的结果不重复记录，未收到请求也不触发解析告警。
+- `manifest.json` 有 `gameResolution` 时，记录导出时最近一次[播放域名系统解析](console.md#开始加速)的时间、域名、预期网关、IPv4／IPv6 返回数量、单次结果和复查确认的异常。快照不按所选时间段过滤，不记录返回的其他 IP。所选时段内的变化见[接入日志](#接入日志)。
 - `network-calibration.json`（有则附带）：读取已经存在的手动测速内存快照，含采集时间、当前阶段和已有结果；未初始化或尚未测速时静默省略，不增加缺失提示或部分收集状态。读取不初始化诊断、不触发测速、不等待进行中的测速结束、不读取缓存文件。快照保留原结果时间，不按所选时间段过滤，展示的是可用的最近测速结果；进程重启后不保留。
 - `environment.json` 记录以下环境摘要。仅系统事件按所选时段筛选。导出时的状态、进程内已有观测和故障发生时的情况可能不同，请结合各自时间及原始日志判断。
 
@@ -100,11 +100,27 @@ WebUI 不提供日志阅读器；原 `/api/logs`、`/api/logs/export` 与 `#/log
 
 例如在 Debug 下，两个播放请求共享一个下载时，会看到两个不同 `trace_id` 的 `cache_task_attached` 指向同一 flight；下载和发布只记录一次。客户端中断、移出队列不一定中止共享下载，必须分别检查请求结果和 flight 结果。
 
+## 接入日志
+
+按同一 `session_id` 对照网关、系统解析和实际请求。后台检查沿用[游戏连接的复查规则](console.md#开始加速)，状态接口和导出不触发新查询。系统环境摘要只在导出时采集。
+
+| 事件 | 能确认的事实 |
+| --- | --- |
+| `cdn_started` / `cdn_start_failed` / `cdn_failed` / `cdn_stopped` | 网关监听、启动失败、运行故障或停止。接入还要看后续 hosts 操作结果 |
+| `game_resolution_initial`（Info） | 本次检查启动后的首个结果。记录目标域名、预期监听地址、返回的 IPv4／IPv6 数量和结果。首次不符仍待复查 |
+| `game_resolution_issue`（Warn） | 复查确认异常或确认异常类型改变。`mismatch` 表示未返回目标，`mixed` 表示还返回其他地址，`unavailable` 表示查询不可用。`since` 是本段连续未匹配的首次观测时间 |
+| `game_resolution_transient` / `game_resolution_recovered`（Info） | 前者表示异常未获确认即复查正常，后者表示已确认的异常恢复。`elapsed_ms` 从本段首次未匹配算到再次仅返回目标地址，包含复查间隔。持续相同结果不刷屏，停止检查不记恢复 |
+| `first_playback_request`（Info） | 每轮接入就绪后只记录最先通过本地校验的播放 GET 或 HEAD，`arrived_at` 为该请求的到达时间。并发校验若乱序完成，诊断快照的 `firstRequest` 会回填更早的有效到达时间，日志不补发。通过请求标识关联 `request_finished`。上游失败也算到达，预览、预取和 HTTPS 透传不计入 |
+
+解析记录反映 SWD 进程看到的系统结果。收到请求不能证明来源进程或实际播放成功。尚未收到请求不触发警告。
+
+WebUI、托盘、自动加速和退出清理沿用 `console_action_failed`、`tray_action_failed`、`auto_acceleration_failed` 和 `hosts_cleanup_failed`。涉及 hosts 时，`hosts_enable`、`hosts_prepare`、`hosts_disable`、`hosts_rollback`、`hosts_close` 分别标明接入、准备恢复、恢复直连、撤销本次接入和退出清理。每组记录 `stage` 和能取得的数字 `error_code`，原操作和回滚同时失败时分别保留。比如 `hosts_enable.stage=open hosts_enable.error_code=32` 表示打开时遇到共享冲突，无法据此确认占用程序。`concurrent_change` 表示操作期间文件变化，`replace` 表示最终替换失败。普通状态读取不写这些事件。
+
 ## 过程和结果
 
 | 事件 | 用途 |
 | --- | --- |
-| `cache_engine_ready` | 引擎配置摘要、视频预算及启动清理的残留临时文件数；零预算是正常策略，退出原因需查前次进程日志 |
+| `cache_engine_ready` | 当前生效的上游、引擎配置摘要、视频预算及启动清理的残留临时文件数。零预算是正常策略，退出原因需查前次进程日志 |
 | `temporary_cleanup_removed` / `temporary_cleanup_skipped` / `temporary_cleanup_failed` | 回收、保留或无法清理的暂存路径；单个条目失败后继续检查同一目录 |
 | `config_work_cleanup_removed` / `config_work_cleanup_failed` | 配置锁持有者回收已知的原子写入工作槽；失败时保留槽和正式文件，由对应操作报告后续保存失败 |
 | `terms_receipt_read_failed` | 启动时同意记录无法读取；条款确认页可用，业务门禁保持关闭 |
@@ -131,6 +147,12 @@ WebUI 不提供日志阅读器；原 `/api/logs`、`/api/logs/export` 与 `#/log
 | `block_schedule`（Debug） | 块排队、开始、结束、期限退出、采样与开放数量变化；`event` / `reason` 说明事件和原因，`block_key` 标识块，附带活动数、开放量及期限等调度信息 |
 | `block_demand` / `block_demand_handoff`（Debug） | 单块有效需求及 GET／队列来源退出后的交接期限，用于核对需求、租约和本地保护边界 |
 | `playback_timing` / `queue_playback_timing`（Debug） | GET 与队列使用媒体信息推算的播放时间；游戏起止时间由播放器事件记录 |
+
+上游失败沿用 `catalog_source_failed`、`playback_check_failed`、`cache_task_failed`，逐次尝试和转发细节见 Debug 的 `resource_route_attempt`、`block_retry`、`https_forward_failed`。有上游错误证据时补充以下字段，多条错误合并时取其中首个带阶段的错误。单次尝试结束后仍可能重试成功。
+
+- `upstream_mode` 记录实际启用的 `direct`、`external-socks5` 或 `mihomo`。`upstream_stage` 记录可观测的解析、连接、代理握手、TLS、响应头、正文、内容验证或转发 ClientHello 阶段。`upstream_reason` 区分失败、超时、取消、响应头预算用尽或通道不可用。视频合并校验失败另见 `download_integrity_failed`。
+- 主备清单的正文读取失败都记为 `body`，格式、内容或大小校验失败都记为 `validate`。资源线路收到 HTTP 5xx 时，`resource_route_attempt` 保留该次 `status` 和 `upstream_stage=headers`，即使下一候选成功也可查到。此时 `network_failure=false`，该响应不计入线路网络故障。
+- 取得已连接的 TCP 对端时，`peer_family` 和 `peer_class` 记录地址族和类别。外部 SOCKS5 只能看到代理这一跳，内嵌 Mihomo 不推断底层节点。未连接或信息不可用时省略对端。不会为补字段再次拨号或查路由。HTTPS 透传看不到歌单正文和更新结果。
 
 `bytes` 在下载进度中表示已从上游读取的正文，在请求结果中表示成功写入响应的数据；二者口径不同。`idle_ms` 在本地视频检查或文件发布阶段也会增长，只有结合 `stage` 才能判断是否在等待网络。进度采样只观测，不改变超时、回退或下载优先级。
 

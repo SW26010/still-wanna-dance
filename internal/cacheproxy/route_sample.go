@@ -78,8 +78,10 @@ func sampleBlock(ctx context.Context, cfg Config, client *http.Client, target st
 	if err == nil && n < size {
 		err = io.ErrUnexpectedEOF
 	}
-	observation := resp.Body.(*resourceBody).observation
+	body := resp.Body.(*resourceBody)
+	observation := body.observation
 	if err != nil {
+		err = body.trace.Failure("body", err)
 		observation.finish(n, err)
 		return err
 	}

@@ -10,6 +10,7 @@ import (
 
 	"still-wanna-dance/internal/applog"
 	"still-wanna-dance/internal/playbacksource"
+	"still-wanna-dance/internal/upstreamrequest"
 )
 
 var errPlaybackUpstream = errors.New("playback upstream failed")
@@ -79,7 +80,7 @@ func (s *Server) resolvePlaybackLogged(ctx, caller context.Context, id string, l
 	log.Debug(message, "event_name", "prefetch_resolved", "elapsed_ms", time.Since(started).Milliseconds(), "success", err == nil,
 		"resource_key", v.key, "host", v.host, "error", applog.SafeError(err))
 	if err != nil {
-		log.Warn("播放资源检查失败", "event_name", "playback_check_failed", "error", applog.SafeError(err))
+		log.Warn("播放资源检查失败", "event_name", "playback_check_failed", "error", applog.SafeError(err), upstreamrequest.FailureFields(s.cfg.UpstreamMode, err))
 	} else if local.key != "" && v.key != local.key {
 		log.Warn("歌曲资源指纹不一致", "event_name", "song_md5_mismatch", "mapped_md5", local.key, "url_md5", v.key)
 	}

@@ -44,6 +44,7 @@ func (c *Console) stopGameResolutionLocked() {
 
 func (c *Console) watchGameResolution(ctx context.Context, expected netip.Addr) {
 	var previous gameResolution
+	var unmatchedSince time.Time
 	for ctx.Err() == nil {
 		probe, cancel := context.WithTimeout(ctx, 3*time.Second)
 		addrs, err := c.lookupGameHost(probe, "ip", catalogmeta.UdonHost)
@@ -58,12 +59,22 @@ func (c *Console) watchGameResolution(ctx context.Context, expected netip.Addr) 
 		}
 		c.gameResolution = &current
 		c.mu.Unlock()
-		if current.Issue != previous.Issue {
-			if current.Issue == "" {
-				slog.Info("播放域名系统解析已恢复", "event_name", "game_resolution_recovered", "host", current.Host, "expected", expected)
+		if current.Result != "matched" && unmatchedSince.IsZero() {
+			unmatchedSince = current.CheckedAt
+		}
+		switch {
+		case previous.CheckedAt.IsZero():
+			slog.Info("播放域名系统解析首次检查完成", "event_name", "game_resolution_initial", "host", current.Host, "expected", expected, "result", current.Result, "ipv4", current.IPv4, "ipv6", current.IPv6)
+		case current.Issue != "" && current.Issue != previous.Issue:
+			slog.Warn("播放域名系统解析异常", "event_name", "game_resolution_issue", "host", current.Host, "expected", expected, "result", current.Issue, "ipv4", current.IPv4, "ipv6", current.IPv6, "since", unmatchedSince)
+		case current.Result == "matched" && !unmatchedSince.IsZero():
+			elapsed := current.CheckedAt.Sub(unmatchedSince).Milliseconds()
+			if previous.Issue != "" {
+				slog.Info("播放域名系统解析已恢复", "event_name", "game_resolution_recovered", "host", current.Host, "expected", expected, "previous_issue", previous.Issue, "elapsed_ms", elapsed)
 			} else {
-				slog.Warn("播放域名系统解析异常", "event_name", "game_resolution_issue", "host", current.Host, "expected", expected, "result", current.Issue, "ipv4", current.IPv4, "ipv6", current.IPv6)
+				slog.Info("播放域名系统解析复查正常", "event_name", "game_resolution_transient", "host", current.Host, "expected", expected, "previous_result", previous.Result, "elapsed_ms", elapsed)
 			}
+			unmatchedSince = time.Time{}
 		}
 		previous = current
 		select {

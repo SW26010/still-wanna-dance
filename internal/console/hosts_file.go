@@ -22,69 +22,69 @@ func replaceHostsFile(path string, before []byte, contents io.Reader) error {
 	defer os.Remove(stage.Name())
 	defer stage.Close()
 	if _, err := io.Copy(stage, contents); err != nil {
-		return err
+		return hostsError("", "write", err)
 	}
 	if err := stage.Sync(); err != nil {
-		return err
+		return hostsError("", "sync", err)
 	}
 	if err := stage.Close(); err != nil {
-		return err
+		return hostsError("", "close_stage", err)
 	}
 	if err := saveHostsBackup(path, before); err != nil {
-		return err
+		return hostsError("", "backup", err)
 	}
 	// An unrelated editor may have changed hosts while the replacement was
 	// being prepared. Do not replace that content with our earlier snapshot.
 	current, err := os.ReadFile(path)
 	if err != nil {
-		return err
+		return hostsError("", "recheck", err)
 	}
 	if !bytes.Equal(current, before) {
-		return errors.New("hosts 在操作期间被修改，原文件未替换，请重试")
+		return hostsError("", "concurrent_change", errors.New("hosts 在操作期间被修改，原文件未替换，请重试"))
 	}
-	return commitHostsFile(stage.Name(), path)
+	return hostsError("", "replace", commitHostsFile(stage.Name(), path))
 }
 
 // Preparing recovery uses the same access and staging checks without changing
 // hosts or creating a backup. The caller always closes and removes its stage.
 func stageHostsFile(path string, before []byte) (*os.File, error) {
 	if err := workfiles.CheckDir(filepath.Dir(path)); err != nil {
-		return nil, err
+		return nil, hostsError("", "check_directory", err)
 	}
 	info, err := os.Lstat(path)
 	if err != nil {
-		return nil, err
+		return nil, hostsError("", "stat", err)
 	}
 	if !workfiles.Regular(info) {
-		return nil, errors.New("hosts 必须是普通文件，原文件未修改")
+		return nil, hostsError("", "validate", errors.New("hosts 必须是普通文件，原文件未修改"))
 	}
 	original, err := openHostsFile(path)
 	if err != nil {
-		return nil, err
+		return nil, hostsError("", "open", err)
 	}
 	defer original.Close()
 	actual, err := original.Stat()
 	if err != nil {
-		return nil, err
+		return nil, hostsError("", "stat", err)
 	}
 	if !workfiles.Regular(actual) || !os.SameFile(info, actual) {
-		return nil, errors.New("hosts 在操作期间被替换，原文件未修改，请重试")
+		return nil, hostsError("", "concurrent_change", errors.New("hosts 在操作期间被替换，原文件未修改，请重试"))
 	}
 	current, err := io.ReadAll(original)
 	if err != nil {
-		return nil, err
+		return nil, hostsError("", "read", err)
 	}
 	if !bytes.Equal(current, before) {
-		return nil, errors.New("hosts 在操作期间被修改，原文件未替换，请重试")
+		return nil, hostsError("", "concurrent_change", errors.New("hosts 在操作期间被修改，原文件未替换，请重试"))
 	}
 	stage, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".swd-*")
 	if err != nil {
-		return nil, err
+		return nil, hostsError("", "create_stage", err)
 	}
 	if err := preserveHostsPermissions(original, stage); err != nil {
 		stage.Close()
 		os.Remove(stage.Name())
-		return nil, fmt.Errorf("保留 hosts 权限：%w", err)
+		return nil, hostsError("", "permissions", fmt.Errorf("保留 hosts 权限：%w", err))
 	}
 	return stage, nil
 }

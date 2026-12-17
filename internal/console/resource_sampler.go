@@ -33,7 +33,7 @@ func (c *Console) routeConfigLocked() cacheproxy.RouteConfig {
 	if c.downloadRoutes == nil {
 		c.downloadRoutes = cacheproxy.NewDownloadRoutes(direct, c.files().State("download-routes"))
 	}
-	cfg := cacheproxy.RouteConfig{DownloadRoutes: c.downloadRoutes}
+	cfg := cacheproxy.RouteConfig{DownloadRoutes: c.downloadRoutes, UpstreamMode: c.settings.effectiveUpstream()}
 	if direct {
 		cfg.DirectCandidates, _ = c.client.Transport.(upstreamrequest.Candidates)
 	}

@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"golang.org/x/net/proxy"
+
+	"still-wanna-dance/internal/upstreamrequest"
 )
 
 // x/net's SOCKS connection embeds net.Conn, which hides TCP half-close.
@@ -119,9 +121,15 @@ func NewAuthenticatedSOCKS5Dialer(address, username, password string) (func(cont
 		conn, err := dialer.DialContext(ctx, network, target)
 		if err != nil {
 			if ctx.Err() != nil {
-				return nil, ctx.Err()
+				err = ctx.Err()
 			}
-			return nil, err
+			if forward.tcp != nil {
+				return nil, upstreamrequest.AtStage("proxy_handshake", forward.tcp.RemoteAddr(), err)
+			}
+			if _, ok := errors.AsType[*net.DNSError](err); ok {
+				return nil, upstreamrequest.AtStage("dns", nil, err)
+			}
+			return nil, upstreamrequest.AtStage("connect", nil, err)
 		}
 		return &socks5Conn{Conn: conn, transport: forward.tcp}, nil
 	}, nil

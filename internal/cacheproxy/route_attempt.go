@@ -4,9 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net"
 	"net/http"
-	"net/http/httptrace"
 	"strconv"
 	"sync"
 	"time"
@@ -16,6 +14,8 @@ import (
 )
 
 type networkAttempt struct {
+	requestTrace         upstreamrequest.RequestTrace
+	mode                 string
 	history              *DownloadRoutes
 	parent               context.Context
 	key                  routeKey
@@ -30,6 +30,9 @@ type networkAttempt struct {
 }
 
 func (a *networkAttempt) trace(ctx context.Context, changed func()) context.Context {
+	if a.reserved || !a.history.direct {
+		return a.requestTrace.Watch(ctx, nil)
+	}
 	setPeer := func(ip string) {
 		h := a.history
 		h.mu.Lock()
@@ -48,13 +51,7 @@ func (a *networkAttempt) trace(ctx context.Context, changed func()) context.Cont
 		h.mu.Unlock()
 		changed()
 	}
-	return httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
-		GetConn: func(string) { setPeer("") },
-		GotConn: func(info httptrace.GotConnInfo) {
-			if addr, ok := info.Conn.RemoteAddr().(*net.TCPAddr); ok && addr.IP.To16() != nil {
-				setPeer(addr.IP.String())
-			}
-		}})
+	return a.requestTrace.Watch(ctx, setPeer)
 }
 
 func (a *networkAttempt) currentIP() string {
@@ -105,7 +102,7 @@ func (s *Server) trackBlockRoute(id useBlockID, a *networkAttempt, release func(
 	}
 }
 
-func (a *networkAttempt) finish(bytes int64, networkErr error) time.Time {
+func (a *networkAttempt) finish(bytes int64, networkErr error, httpFailure ...slog.Attr) time.Time {
 	if a == nil {
 		return time.Time{}
 	}
@@ -138,7 +135,8 @@ func (a *networkAttempt) finish(bytes int64, networkErr error) time.Time {
 		if a.reserved || !a.history.direct {
 			sharedUntil = until
 		}
-		slog.Debug("资源线路尝试结束", "event_name", "resource_route_attempt", "host", key.host, "ip", key.ip, "source", a.source, "bytes", bytes, "discarded_bytes", discarded, "network_failure", failed, "duration", elapsed)
+		slog.Debug("资源线路尝试结束", "event_name", "resource_route_attempt", "host", key.host, "ip", key.ip, "source", a.source, "bytes", bytes, "discarded_bytes", discarded, "network_failure", failed, "duration", elapsed,
+			upstreamrequest.FailureFields(a.mode, networkErr), slog.GroupAttrs("", httpFailure...))
 	})
 	return sharedUntil
 }

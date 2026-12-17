@@ -60,8 +60,8 @@ func (c *Console) enableAcceleration(inspect func() HostsStatus, change func(str
 		return err
 	}
 	hosts := inspect().forGateway(c.videoListener)
-	if hosts.readFailed || hosts.Conflict {
-		connectionErr = fmt.Errorf("接入检查失败：%s", hosts.Message)
+	if hosts.readErr != nil || hosts.Conflict {
+		connectionErr = hostsError("enable", "inspect", fmt.Errorf("接入检查失败：%w", hosts.problem()))
 		return connectionErr
 	}
 	// Hold both real listeners before pointing any new traffic at the gateway.
@@ -95,7 +95,7 @@ func (c *Console) enableAcceleration(inspect func() HostsStatus, change func(str
 		}
 	}
 	if hosts = inspect().forGateway(c.videoListener); !hosts.Ready {
-		connectionErr = fmt.Errorf("hosts 接入检查未通过：%s", hosts.Message)
+		connectionErr = hostsError("enable", "verify", fmt.Errorf("hosts 接入检查未通过：%w", hosts.problem()))
 		return connectionErr
 	}
 	c.startGatewayQueueLocked()
@@ -170,18 +170,22 @@ func (c *Console) stopAcceleration(restoreDirect bool) (bool, error) {
 	return managed, err
 }
 
-func (c *Console) beginVideoRequest(arrived time.Time) func() {
+func (c *Console) beginVideoRequest(arrived time.Time) func() bool {
 	c.mu.Lock()
 	generation := c.activationGeneration
 	eligible := c.httpServer != nil && c.activation.Phase == "waiting" && !arrived.Before(c.activation.ReadyAt)
 	c.mu.Unlock()
-	return func() {
+	return func() bool {
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		if eligible && generation == c.activationGeneration && c.httpServer != nil && c.activation.Phase == "waiting" &&
-			(c.activation.FirstRequest.IsZero() || arrived.Before(c.activation.FirstRequest)) {
+		if !eligible || generation != c.activationGeneration || c.httpServer == nil || c.activation.Phase != "waiting" {
+			return false
+		}
+		first := c.activation.FirstRequest.IsZero()
+		if first || arrived.Before(c.activation.FirstRequest) {
 			c.activation.FirstRequest = arrived
 		}
+		return first
 	}
 }
 

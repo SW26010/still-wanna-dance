@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -220,6 +221,7 @@ func (s *Server) candidates(r *http.Request, attempts *resourceAttempts) *resour
 // route cache or health ranking. Close owns cancellation of a successful body.
 type resourceBody struct {
 	io.ReadCloser
+	trace       *upstreamrequest.RequestTrace
 	cancel      context.CancelFunc
 	ctx         context.Context
 	stopBody    func() bool
@@ -306,8 +308,14 @@ func (s *Server) resourceResponse(r *http.Request, attempts *resourceAttempts) (
 		// Reserve time for a bounded number of fallbacks without shortening the retry cursor.
 		headerShares := min(remaining, upstreamrequest.MaxOperationCandidates)
 		ctx, attemptClient, cancel := upstreamrequest.NewAttempt(r.Context(), &client, timeout, headerShares, attempts.fallbackDeadline)
-		if observation != nil && observation.history.direct && !observation.reserved {
+		var trace *upstreamrequest.RequestTrace
+		if observation != nil {
+			observation.mode = s.cfg.UpstreamMode
+			trace = &observation.requestTrace
 			ctx = observation.trace(ctx, s.notifyBlockObservation)
+		} else {
+			trace = new(upstreamrequest.RequestTrace)
+			ctx = trace.Watch(ctx, nil)
 		}
 		if s.cfg.BeginResourceLoad != nil {
 			endLoad, endRequest := s.cfg.BeginResourceLoad(), release
@@ -331,26 +339,32 @@ func (s *Server) resourceResponse(r *http.Request, attempts *resourceAttempts) (
 			}
 			closeBody := sync.OnceValue(resp.Body.Close)
 			stopBody := context.AfterFunc(ctx, func() { closeBody() })
-			resp.Body = &resourceBody{ReadCloser: resp.Body, cancel: cancel, ctx: ctx, stopBody: stopBody, closeBody: closeBody, attempts: attempts, release: release, observation: observation}
+			resp.Body = &resourceBody{ReadCloser: resp.Body, trace: trace, cancel: cancel, ctx: ctx, stopBody: stopBody, closeBody: closeBody, attempts: attempts, release: release, observation: observation}
 			return resp, nil
 		}
 		if stopWatch != nil {
 			stopWatch()
 		}
-		sharedUntil := observation.finish(0, upstreamrequest.AttemptError(ctx, err))
+		networkErr := trace.Failure("", applog.SafeError(upstreamrequest.AttemptError(ctx, err)))
+		err = networkErr
+		var httpFailure []slog.Attr
+		if networkErr == nil {
+			// A 5xx warrants fallback, but is not a transport failure for IP health.
+			err = trace.Failure("headers", fmt.Errorf("upstream status %d", resp.StatusCode))
+			httpFailure = []slog.Attr{slog.Int("status", resp.StatusCode), upstreamrequest.FailureFields(s.cfg.UpstreamMode, err)}
+		}
+		sharedUntil := observation.finish(0, networkErr, httpFailure...)
 		if r.Context().Err() == nil {
 			attempts.failedPath(candidates, sharedUntil)
 		}
-		if err == nil {
-			err = fmt.Errorf("upstream status %d", resp.StatusCode)
+		if networkErr == nil {
 			resp.Body.Close()
 		}
-		err = upstreamrequest.AttemptError(ctx, err)
 		cancel()
 		observation.release()
 		release()
 		candidates.err = err
-		failures = append(failures, applog.SafeError(err))
+		failures = append(failures, err)
 		if attempts.single || attempts.race != nil && attempts.routing.raced {
 			attempts.yieldedTarget = r.URL
 			break

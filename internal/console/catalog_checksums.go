@@ -34,7 +34,11 @@ func (c *Console) refreshLocalCatalog(ctx context.Context, store *cacheproxy.Sto
 	err := upstreamcheck.FetchCatalog(ctx, sources, func(ctx context.Context, source string) (cacheproxy.Catalog, error) {
 		candidate, err := c.fetchCatalogSource(ctx, source)
 		if err != nil && ctx.Err() == nil {
-			slog.Warn("曲库清单读取失败", "event_name", "catalog_source_failed", "source", source, "error", err)
+			c.mu.Lock()
+			mode := c.settings.effectiveUpstream()
+			c.mu.Unlock()
+			slog.Warn("曲库清单读取失败", "event_name", "catalog_source_failed", "source", source, "error", applog.SafeError(err),
+				upstreamrequest.FailureFields(mode, upstreamrequest.AtStage("unknown", nil, err)))
 			err = catalogSourceError(source, err)
 		}
 		return candidate, err
@@ -61,16 +65,23 @@ func (c *Console) fetchCatalogSnapshot(ctx context.Context) (cacheproxy.Catalog,
 func (c *Console) fetchCatalogSource(ctx context.Context, source string) (cacheproxy.Catalog, error) {
 	if cacheproxy.IsPrimaryCatalog(source) {
 		r, _, response := c.readPrimaryCatalog(ctx)
+		stage := r.Stage
+		if r.State == "invalid" {
+			// The probe times the body through validation. Logs distinguish a
+			// rejected catalog from a failed read, just as for backup sources.
+			stage = "validate"
+		}
 		if r.Err != nil {
-			return cacheproxy.Catalog{}, applog.SafeError(r.Err)
+			return cacheproxy.Catalog{}, upstreamrequest.AtStage(stage, nil, applog.SafeError(r.Err))
 		}
 		if r.State != "available" {
 			if r.HTTP != 0 && r.HTTP != http.StatusOK {
-				return cacheproxy.Catalog{}, fmt.Errorf("清单接口返回 %d", r.HTTP)
+				return cacheproxy.Catalog{}, upstreamrequest.AtStage("headers", nil, fmt.Errorf("清单接口返回 %d", r.HTTP))
 			}
-			return cacheproxy.Catalog{}, fmt.Errorf("清单读取失败（%s）", r.State)
+			return cacheproxy.Catalog{}, upstreamrequest.AtStage(stage, nil, fmt.Errorf("清单读取失败（%s）", r.State))
 		}
-		return response.Parse()
+		candidate, err := response.Parse()
+		return candidate, upstreamrequest.AtStage("validate", nil, err)
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
@@ -85,28 +96,29 @@ func (c *Console) fetchCatalogWithClient(ctx context.Context, client *http.Clien
 }
 
 func fetchCatalogResponse(ctx context.Context, client *http.Client, target, source string) (cacheproxy.Catalog, error) {
-	req, err := http.NewRequestWithContext(ctx, "GET", target, nil)
+	var trace upstreamrequest.RequestTrace
+	req, err := http.NewRequestWithContext(trace.Watch(ctx, nil), "GET", target, nil)
 	if err != nil {
 		return cacheproxy.Catalog{}, applog.SafeError(err)
 	}
 	resp, err := upstreamrequest.Do(client, req)
 	if err != nil {
-		return cacheproxy.Catalog{}, applog.SafeError(err)
+		return cacheproxy.Catalog{}, trace.Failure("", applog.SafeError(err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return cacheproxy.Catalog{}, fmt.Errorf("清单接口返回 %d", resp.StatusCode)
+		return cacheproxy.Catalog{}, trace.Failure("headers", fmt.Errorf("清单接口返回 %d", resp.StatusCode))
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, upstreamcheck.MaxCatalogBytes+1))
 	if err != nil {
-		return cacheproxy.Catalog{}, err
+		return cacheproxy.Catalog{}, trace.Failure("body", err)
 	}
 	if int64(len(body)) > upstreamcheck.MaxCatalogBytes {
-		return cacheproxy.Catalog{}, upstreamcheck.ErrCatalogTooLarge
+		return cacheproxy.Catalog{}, trace.Failure("validate", upstreamcheck.ErrCatalogTooLarge)
 	}
 	candidate, err := cacheproxy.ParseCatalog(body, source)
 	if err != nil {
-		return candidate, err
+		return candidate, trace.Failure("validate", err)
 	}
 	return candidate, nil
 }

@@ -39,10 +39,30 @@ test('system resolution changes only the game connection badge while acceleratio
   expect(api.calls.filter(c=>/^(activation|hosts|queue)\//.test(c.path)).map(c=>c.path)).toEqual(['activation/enable']);
 });
 
+test('hosts read failure is distinct from a missing mapping and clears on the next successful read',async({page})=>{
+  const api=await mockAPI(page);
+  api.state.running=true;
+  api.state.hosts={ready:false,readFailed:true,message:'读取 hosts 失败，文件正由其他进程使用。'};
+  await page.clock.install();
+  await page.goto('/');
+  const connection=page.getByRole('status',{name:'游戏连接',exact:true});
+  const tip=page.getByRole('tooltip');
+  await expect(connection).toHaveText('游戏连接：需检查');
+  await connection.focus();await page.clock.runFor(500);
+  await expect(tip).toHaveText(`hosts：${api.state.hosts.message}`);
+  api.state.hosts={ready:false,message:'尚未接入游戏。'};
+  await expectWithClock(page,()=>connection.textContent()).toBe('游戏连接：未接入');
+  await expect(tip).toContainText('可能请求 Windows 管理员授权');
+  api.state.hosts={ready:true,message:'播放 API 已接入本地。'};
+  await expectWithClock(page,()=>connection.textContent()).toBe('游戏连接：已接入');
+  await expect(tip).toHaveText(`hosts：${api.state.hosts.message}`);
+  expect(api.calls.filter(c=>/^(activation|hosts)\//.test(c.path))).toHaveLength(0);
+});
+
 test('confirmed resolution issues survive hosts read failures and explicit conflicts take precedence',async({page})=>{
   const api=await mockAPI(page);
   api.state.running=true;
-  api.state.hosts={ready:false,message:'读取 hosts 失败，文件正由其他进程使用。'};
+  api.state.hosts={ready:false,readFailed:true,message:'读取 hosts 失败，文件正由其他进程使用。'};
   api.state.gameResolution={issue:'mismatch'};
   await page.clock.install();
   await page.goto('/');

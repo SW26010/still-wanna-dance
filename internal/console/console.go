@@ -589,8 +589,17 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == "/api/status" && r.Method == "GET" {
+		type hostsResponse struct {
+			HostsStatus
+			ReadFailed bool `json:"readFailed,omitempty"`
+		}
 		hosts := c.editor.hosts.status()
 		c.mu.Lock()
+		// Only compare an existing mapping. Activation also checks the address
+		// it would write, which can differ from a running legacy listener.
+		if hosts.Ready {
+			hosts = hosts.forGateway(c.videoListener)
+		}
 		running := c.httpServer != nil
 		saved := c.editor.snapshot()
 		result := struct {
@@ -598,7 +607,7 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Settings              Settings                     `json:"settings"`
 			ActiveSettings        Settings                     `json:"activeSettings"`
 			RestartRequired       bool                         `json:"restartRequired"`
-			Hosts                 HostsStatus                  `json:"hosts"`
+			Hosts                 hostsResponse                `json:"hosts"`
 			GameResolution        *gameResolution              `json:"gameResolution,omitempty"`
 			PortOK                bool                         `json:"portOK"`
 			CDNError              string                       `json:"cdnError"`
@@ -635,7 +644,7 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			DownloadRoutes []cacheproxy.RouteObservation `json:"downloadRoutes,omitempty"`
 		}{
 			Running: running, Settings: saved, ActiveSettings: c.settings,
-			Hosts:                hosts.forGateway(c.videoListener),
+			Hosts:                hostsResponse{HostsStatus: hosts, ReadFailed: hosts.readErr != nil},
 			GameResolution:       c.gameResolution,
 			RestartRequired:      saved != c.settings,
 			VideoImportSuggested: c.videoImportSuggestion,

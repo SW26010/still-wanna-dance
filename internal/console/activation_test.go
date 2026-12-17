@@ -276,6 +276,40 @@ func TestActivationGatewayReadyBeforeHosts(t *testing.T) {
 	}
 }
 
+func TestHostsStatusDistinguishesReadFailureFromMissingMapping(t *testing.T) {
+	c := testConsole(t)
+	h := c.editor.hosts
+	if err := os.WriteFile(h.path, []byte(hostsBaseline+"127.0.0.1 api.udon.dance\r\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.start(); err != nil {
+		t.Fatal(err)
+	}
+	check := func(readFailed bool) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		c.ServeHTTP(w, httptest.NewRequest("GET", "http://"+c.address+"/api/status", nil))
+		var status struct {
+			Running bool
+			Hosts   struct{ Ready, Conflict, ReadFailed bool }
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &status); err != nil {
+			t.Fatal(err)
+		}
+		if !status.Running || status.Hosts.Ready || status.Hosts.Conflict || status.Hosts.ReadFailed != readFailed {
+			t.Fatalf("readFailed=%v: %+v", readFailed, status)
+		}
+	}
+	if err := os.Remove(h.path); err != nil {
+		t.Fatal(err)
+	}
+	check(true)
+	if err := os.WriteFile(h.path, []byte(hostsBaseline), 0600); err != nil {
+		t.Fatal(err)
+	}
+	check(false)
+}
+
 func TestActivationRejectsChangedGatewayAddress(t *testing.T) {
 	c := testConsole(t)
 	h := c.editor.hosts

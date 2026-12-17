@@ -99,7 +99,7 @@ func inspectHostMappings(data string) (HostsStatus, int) {
 		s.Ready = true
 		s.Message = "播放 API 已接入本地；资源域名由 API 返回。"
 	default:
-		s.Message = "尚未接入游戏，请在加速页点击「开始加速」。"
+		s.Message = "尚未接入游戏。"
 	}
 	return s, entries
 }

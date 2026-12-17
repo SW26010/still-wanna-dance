@@ -2420,6 +2420,13 @@
       "reason": "离线 WebUI 的游戏连接徽章在 hosts 读取失败时保留确认的解析异常，并同时说明读取问题。"
     },
     {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1322950,
+      "sha256": "68729348de87e479b7eab80f149824a4739dabbf5877c6cc52a0579c88e11066",
+      "reason": "离线 WebUI 的游戏连接徽章区分 hosts 读取失败与确认无映射，读取失败时不提示授权。"
+    },
+    {
       "path": "docs/images/webui-acceleration.png",
       "kind": "readme-screenshot",
       "bytes": 82820,

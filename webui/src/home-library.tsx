@@ -34,7 +34,7 @@ export function Home({visible}: {visible:boolean}) {
   const connectionError=a.connectionError||(s.hosts.conflict?s.hosts.message:'');
   const resolutionIssue=s.running?s.gameResolution?.issue:undefined;
   const connectionFailed=resolutionIssue==='mismatch'||!!connectionError&&!s.hosts.ready;
-  const needsCheck=!!connectionError||needsExitPreparation||!!resolutionIssue;
+  const needsCheck=s.hosts.readFailed||!!connectionError||needsExitPreparation||!!resolutionIssue;
   const connectionReason=connectionError||(needsExitPreparation?'尚未取得恢复权限，停止或退出时无法恢复直连。':'');
   const hostsMessage=resolutionIssue&&s.hosts.ready?'':s.hosts.message;
   const reasonIncludesHosts=!!hostsMessage&&connectionReason.includes(hostsMessage);
@@ -42,7 +42,7 @@ export function Home({visible}: {visible:boolean}) {
     resolutionIssue&&resolutionReasons[resolutionIssue],
     hostsMessage&&`hosts：${reasonIncludesHosts?connectionReason:hostsMessage}`,
     !reasonIncludesHosts&&connectionReason,
-    !s.hosts.ready&&!connectionReason&&!resolutionIssue&&activationPermissionHint,
+    !s.hosts.ready&&!needsCheck&&activationPermissionHint,
   ].filter(Boolean).join(' ');
   const [connectionPhase,connectionColor]:[string,ComponentProps<typeof StatusBadge>['color']]=
     uncertain?['待确认','informative']:

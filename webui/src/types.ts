@@ -50,7 +50,7 @@ export interface Status {
   update?: UpdateStatus;
   running: boolean; settings: Settings; activeSettings: Settings; restartRequired: boolean;
   gameResolution?: {issue?: 'mismatch'|'mixed'|'unavailable'};
-  hosts: {ready: boolean; managed?: boolean; exitRestorePrepared?: boolean; authorizationID?: string; conflict?: boolean; message: string}; portOK: boolean; httpsPortOK: boolean;
+  hosts: {ready: boolean; readFailed?: boolean; managed?: boolean; exitRestorePrepared?: boolean; authorizationID?: string; conflict?: boolean; message: string}; portOK: boolean; httpsPortOK: boolean;
   portOwner?: {name: string; pid: number}; httpsPortOwner?: {name: string; pid: number}; cdnError?: string;
   storageError?: string; storageConfirmation?: string; storageIssues?: Record<string,{message:string;severity:'error'|'warning';value:string}>; workError?: string; actionErrors?: Record<string,string>; batch: BatchJob; lastBatch: BatchJob; import: ImportJob;
   fileLogError?: string;

@@ -317,11 +317,11 @@ func TestTrayAccelerationTooltip(t *testing.T) {
 		want  string
 	}{
 		{State{}, false, "加速未运行"},
-		{State{CDN: true}, false, "加速未就绪"},
-		{State{CDN: true, Ready: true}, false, "加速运行中"},
+		{State{CDN: true}, false, "加速运行中"},
 		{State{Activating: true}, false, "正在处理…"},
 		{State{}, true, "正在处理…"},
-		{State{CDN: true, Ready: true, Batch: true}, false, "加速运行中 · 批量任务运行中"},
+		{State{CDN: true, Activating: true}, false, "正在处理…"},
+		{State{CDN: true, Batch: true}, false, "加速运行中 · 批量任务运行中"},
 	} {
 		tt := &tray{}
 		tt.busy.Store(tc.busy)

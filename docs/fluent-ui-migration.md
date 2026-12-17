@@ -53,7 +53,7 @@ Canvas 绘制文字读取 Fluent 的字体族、字号和字重，不另写固�
 
 ### 首页加速状态与按钮
 
-加速总状态保留 Title2 字阶；仅“加速未运行”使用 colorNeutralForeground4 弱化灰色，运行、未就绪和处理中的状态保留默认正文色。
+加速总状态保留 Title2 字阶；仅“加速未运行”使用 colorNeutralForeground4 弱化灰色，运行和处理中的状态保留默认正文色。
 
 启停沿用原生 `Button appearance="secondary" size="large"`，与网络检测使用相同原生外观；未运行与运行时分别使用 Play20Filled、Stop20Filled 图标。仅在此按钮局部将 `--colorNeutralBackground1Hover` 映射到 `var(--colorBrandBackground2Hover)`，让悬停使用不透明的浅主题色并保持原生图标的对比度；常态、按下、禁用、高对比度和键盘焦点样式由 Fluent 提供。动作名称与提示内容见[内容约定](webui-content.md#内容与交互)。
 

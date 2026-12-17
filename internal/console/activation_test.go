@@ -296,7 +296,7 @@ func TestHostsStatusDistinguishesReadFailureFromMissingMapping(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &status); err != nil {
 			t.Fatal(err)
 		}
-		if !status.Running || status.Hosts.Ready || status.Hosts.Conflict || status.Hosts.ReadFailed != readFailed {
+		if !status.Running || !c.DesktopState().CDN || status.Hosts.Ready || status.Hosts.Conflict || status.Hosts.ReadFailed != readFailed {
 			t.Fatalf("readFailed=%v: %+v", readFailed, status)
 		}
 	}
@@ -329,7 +329,7 @@ func TestActivationRejectsChangedGatewayAddress(t *testing.T) {
 	if readHostsFixture(t, h.path) != edit {
 		t.Fatal("external mapping overwritten")
 	}
-	if err := c.enableAcceleration(h.status, c.changeHostsLocked); err != nil || !c.DesktopState().Ready {
+	if err := c.enableAcceleration(h.status, c.changeHostsLocked); err != nil || !c.DesktopState().CDN || !h.status().Ready {
 		t.Fatal("failed to reuse external mapping", err)
 	}
 	server := c.httpServer
@@ -338,9 +338,12 @@ func TestActivationRejectsChangedGatewayAddress(t *testing.T) {
 	}
 	w := httptest.NewRecorder()
 	c.ServeHTTP(w, httptest.NewRequest("GET", "http://"+c.address+"/api/status", nil))
-	var status struct{ Hosts HostsStatus }
-	if err := json.Unmarshal(w.Body.Bytes(), &status); err != nil || status.Hosts.Ready || !status.Hosts.Conflict || c.DesktopState().Ready {
-		t.Fatal("WebUI/tray did not detect changed address", err, status)
+	var status struct {
+		Running bool
+		Hosts   HostsStatus
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &status); err != nil || !status.Running || !c.DesktopState().CDN || status.Hosts.Ready || !status.Hosts.Conflict {
+		t.Fatal("expected a running gateway with a conflicting address", err, status)
 	}
 	if err := c.enableAcceleration(h.status, c.changeHostsLocked); err == nil || c.httpServer != server {
 		t.Fatal("retry incorrectly reused or stopped the existing gateway", err)

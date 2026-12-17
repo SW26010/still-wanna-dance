@@ -2427,6 +2427,13 @@
       "reason": "离线 WebUI 的游戏连接徽章区分 hosts 读取失败与确认无映射，读取失败时不提示授权。"
     },
     {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1322874,
+      "sha256": "8f15413e6d10a3c4921a1e786cceb31775e085c730945cf7b6eadd392d1432ba",
+      "reason": "离线 WebUI 首页加速标题仅反映网关启停，接入情况由游戏连接徽章展示。"
+    },
+    {
       "path": "docs/images/webui-acceleration.png",
       "kind": "readme-screenshot",
       "bytes": 82820,

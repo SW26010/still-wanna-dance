@@ -39,19 +39,49 @@ test('system resolution changes only the game connection badge while acceleratio
   expect(api.calls.filter(c=>/^(activation|hosts|queue)\//.test(c.path)).map(c=>c.path)).toEqual(['activation/enable']);
 });
 
+test('the heading follows the gateway and an unmapped game connection stays neutral',async({page})=>{
+  const api=await mockAPI(page);
+  await page.clock.install();
+  await page.goto('/');
+  const title=page.locator('#activation').getByRole('heading',{level:2});
+  const connection=page.getByRole('status',{name:'游戏连接',exact:true});
+  const service=page.getByRole('status',{name:'视频服务',exact:true});
+  await expect(title).toHaveText('加速未运行');
+  await expect(service).toHaveText('视频服务：未运行');
+  const neutral=await service.evaluate(el=>getComputedStyle(el).backgroundColor);
+  await expect(connection).toHaveText('游戏连接：未接入');
+  await expect(connection).toHaveCSS('background-color',neutral);
+  api.state.running=true;
+  api.state.activation={phase:'hosts'};
+  await expectWithClock(page,()=>title.textContent()).toBe('正在开启加速');
+  api.state.activation={phase:'waiting'};
+  await expectWithClock(page,()=>title.textContent()).toBe('加速运行中');
+  await expect(connection).toHaveText('游戏连接：未接入');
+  await expect(connection).toHaveCSS('background-color',neutral);
+  await expect(page.getByRole('button',{name:'停止加速',exact:true})).toBeEnabled();
+  api.state.activation={phase:'stopping'};
+  await expectWithClock(page,()=>title.textContent()).toBe('正在停止加速');
+  api.state.running=false;
+  api.state.activation={phase:'stopped'};
+  await expectWithClock(page,()=>title.textContent()).toBe('加速未运行');
+});
+
 test('hosts read failure is distinct from a missing mapping and clears on the next successful read',async({page})=>{
   const api=await mockAPI(page);
   api.state.running=true;
   api.state.hosts={ready:false,readFailed:true,message:'读取 hosts 失败，文件正由其他进程使用。'};
   await page.clock.install();
   await page.goto('/');
+  const title=page.getByRole('heading',{name:'加速运行中',exact:true});
   const connection=page.getByRole('status',{name:'游戏连接',exact:true});
   const tip=page.getByRole('tooltip');
   await expect(connection).toHaveText('游戏连接：需检查');
+  await expect(title).toBeVisible();
   await connection.focus();await page.clock.runFor(500);
   await expect(tip).toHaveText(`hosts：${api.state.hosts.message}`);
   api.state.hosts={ready:false,message:'尚未接入游戏。'};
   await expectWithClock(page,()=>connection.textContent()).toBe('游戏连接：未接入');
+  await expect(title).toBeVisible();
   await expect(tip).toContainText('可能请求 Windows 管理员授权');
   api.state.hosts={ready:true,message:'播放 API 已接入本地。'};
   await expectWithClock(page,()=>connection.textContent()).toBe('游戏连接：已接入');
@@ -79,6 +109,7 @@ test('confirmed resolution issues survive hosts read failures and explicit confl
   api.state.hosts={ready:false,conflict:true,message:'发现已有冲突映射。'};
   api.state.gameResolution={issue:'mismatch'};
   await expectWithClock(page,()=>connection.textContent()).toBe('游戏连接：接入冲突');
+  await expect(page.getByRole('heading',{name:'加速运行中',exact:true})).toBeVisible();
   await connection.hover();await page.clock.runFor(500);
   await expect(tip).toContainText('未解析到本地视频服务');
   await expect(tip).toContainText(api.state.hosts.message);

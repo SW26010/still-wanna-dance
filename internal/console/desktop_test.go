@@ -19,7 +19,7 @@ func TestDesktopSharesWebRuntime(t *testing.T) {
 	if err := c.DesktopCommand(desktop.StartAcceleration); err != nil {
 		t.Fatal(err)
 	}
-	if s := c.DesktopState(); !s.CDN || !s.Ready || s.Activating || s.NeedsExitPreparation || c.activation.Phase != "waiting" || !c.queueDesired {
+	if s := c.DesktopState(); !s.CDN || s.Activating || c.activation.Phase != "waiting" || !c.queueDesired {
 		t.Fatal("tray did not complete acceleration", s, c.activation)
 	}
 	c.beginVideoRequest(time.Now())()
@@ -30,7 +30,7 @@ func TestDesktopSharesWebRuntime(t *testing.T) {
 		Hosts      HostsStatus
 		Activation Activation
 	}
-	if err := json.Unmarshal(w.Body.Bytes(), &status); err != nil || !status.Running || !status.Hosts.Ready || status.Activation.FirstRequest.IsZero() {
+	if err := json.Unmarshal(w.Body.Bytes(), &status); err != nil || !status.Running || !status.Hosts.Ready || !status.Hosts.ExitRestorePrepared || status.Activation.FirstRequest.IsZero() {
 		t.Fatal("web status did not observe tray activation and request", status, err)
 	}
 	server := c.httpServer
@@ -40,7 +40,7 @@ func TestDesktopSharesWebRuntime(t *testing.T) {
 	if err := c.stop(); err != nil {
 		t.Fatal(err)
 	}
-	if s := c.DesktopState(); s.CDN || s.Ready {
+	if c.DesktopState().CDN {
 		t.Fatal("tray state stale after web stop")
 	}
 	if err := c.DesktopCommand(desktop.StartAcceleration); err != nil {
@@ -92,10 +92,10 @@ func TestDesktopRepairsRunningGateway(t *testing.T) {
 		name, initial string
 		restore       bool
 		ready         bool
-		needsRestore  bool
+		wantPrepared  bool
 	}{
-		{"missing hosts", hostsBaseline, true, false, false},
-		{"unprepared exit", owned, true, true, true},
+		{"missing hosts", hostsBaseline, true, false, true},
+		{"unprepared exit", owned, true, true, false},
 		{"persistent hosts", owned, false, true, false},
 		{"user mapping", hostsBaseline + "127.0.0.1 api.udon.dance # user\r\n", true, true, false},
 	} {
@@ -106,15 +106,19 @@ func TestDesktopRepairsRunningGateway(t *testing.T) {
 			if err := c.start(); err != nil {
 				t.Fatal(err)
 			}
-			if s := c.DesktopState(); !s.CDN || s.Ready != tc.ready || s.NeedsExitPreparation != tc.needsRestore {
-				t.Fatal("wrong repair availability", s)
+			before := c.DesktopState()
+			if !before.CDN || c.editor.hosts.status().Ready != tc.ready {
+				t.Fatal("unexpected initial gateway or mapping", before)
 			}
 			server := c.httpServer
 			if err := c.DesktopCommand(desktop.StartAcceleration); err != nil {
 				t.Fatal(err)
 			}
-			if s := c.DesktopState(); !s.Ready || s.NeedsExitPreparation != tc.needsRestore || c.httpServer != server || c.activation.Phase != "waiting" {
-				t.Fatal("repair did not reuse the running gateway", s, c.activation)
+			if hosts := c.editor.hosts.status(); !hosts.Ready || hosts.ExitRestorePrepared != tc.wantPrepared {
+				t.Fatal("unexpected mapping or restore permission", hosts)
+			}
+			if s := c.DesktopState(); s != before || c.httpServer != server || c.activation.Phase != "waiting" {
+				t.Fatal("repair changed the running gateway or tray state", s, c.activation)
 			}
 		})
 	}
@@ -131,11 +135,11 @@ func TestDesktopActivationRollsBackAndRetries(t *testing.T) {
 	if err := c.DesktopCommand(desktop.StartAcceleration); err == nil {
 		t.Fatal("occupied HTTPS port accepted")
 	}
-	if s := c.DesktopState(); s.CDN || s.Ready || s.Activating || c.activation.Phase != "failed" || c.activation.Error == "" || readHostsFixture(t, c.editor.hosts.path) != hostsBaseline {
+	if s := c.DesktopState(); s.CDN || s.Activating || c.activation.Phase != "failed" || c.activation.Error == "" || readHostsFixture(t, c.editor.hosts.path) != hostsBaseline {
 		t.Fatal("failed tray activation was not rolled back", s, c.activation)
 	}
 	c.httpsPort = 0
-	if err := c.DesktopCommand(desktop.StartAcceleration); err != nil || !c.DesktopState().Ready {
+	if err := c.DesktopCommand(desktop.StartAcceleration); err != nil || !c.DesktopState().CDN || !c.editor.hosts.status().Ready {
 		t.Fatal("tray retry failed", err)
 	}
 }
@@ -185,7 +189,7 @@ func TestDesktopReflectsWebActivationAndRejectsDuplicates(t *testing.T) {
 	go func() { state <- c.DesktopState() }()
 	select {
 	case s := <-state:
-		if !s.Activating || s.Ready || !desktop.Menu(s, false)[2].Disabled {
+		if !s.Activating || !s.CDN || !desktop.Menu(s, false)[2].Disabled {
 			t.Fatal("tray did not reflect pending web activation", s)
 		}
 	case <-time.After(time.Second):
@@ -195,7 +199,7 @@ func TestDesktopReflectsWebActivationAndRejectsDuplicates(t *testing.T) {
 		t.Fatal("duplicate activation accepted")
 	}
 	once.Do(func() { close(release) })
-	if err := <-done; err != nil || !c.DesktopState().Ready || c.DesktopState().Activating {
+	if err := <-done; err != nil || !c.DesktopState().CDN || c.DesktopState().Activating || !c.editor.hosts.status().Ready {
 		t.Fatal("tray state did not follow completed web activation", err)
 	}
 }

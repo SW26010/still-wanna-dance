@@ -166,7 +166,7 @@ func TestGameResolutionDoesNotControlActivation(t *testing.T) {
 		Running        bool
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &status); err != nil || status.GameResolution.Issue != "mismatch" || status.GameResolution.Expected.String() != legacyGatewayIP ||
-		!status.Running || !status.Hosts.Ready || !c.DesktopState().Ready || c.httpServer != server || status.Activation.ConnectionError != "" || status.Activation.FirstRequest.IsZero() {
+		!status.Running || !status.Hosts.Ready || !c.DesktopState().CDN || c.httpServer != server || status.Activation.ConnectionError != "" || status.Activation.FirstRequest.IsZero() {
 		t.Fatal(err, status)
 	}
 	if err := c.disableAcceleration(); err != nil || c.gameResolution != nil || c.resolutionCancel != nil {

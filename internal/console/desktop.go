@@ -15,21 +15,16 @@ func (c *Console) OpenWebUIOnLaunch() bool {
 	return !c.terms.valid() || c.settings.AutoOpenWebUI
 }
 
-// DesktopState and DesktopCommand use the home page's readiness and activation flow.
+// DesktopState follows the gateway lifecycle. The WebUI reports game connectivity separately.
 func (c *Console) DesktopState() desktop.State {
 	// Status reads must remain independent of lifecycleMu while UAC is pending.
-	hosts := c.editor.hosts.status()
 	c.mu.Lock()
-	hosts = hosts.forGateway(c.videoListener)
+	defer c.mu.Unlock()
 	s := desktop.State{CDN: c.httpServer != nil, Batch: c.batch.Running, TermsAccepted: c.terms.valid(), Theme: c.settings.Theme}
-	restore := c.settings.RestoreHostsOnStopOrExit
 	switch c.activation.Phase {
 	case "checking", "hosts", "starting", "stopping":
 		s.Activating = true
 	}
-	c.mu.Unlock()
-	s.Ready = s.CDN && hosts.Ready
-	s.NeedsExitPreparation = restore && hosts.Managed && !hosts.ExitRestorePrepared
 	return s
 }
 

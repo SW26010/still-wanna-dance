@@ -105,14 +105,12 @@ func TestMenuMatchesRuntime(t *testing.T) {
 		disabled bool
 	}{
 		{"consent required", State{}, false, "开始加速（需先同意条款）", true},
-		{"consent takes precedence", State{CDN: true, Ready: true}, true, "开始加速（需先同意条款）", true},
+		{"consent takes precedence", State{CDN: true}, true, "开始加速（需先同意条款）", true},
 		{"stopped", State{TermsAccepted: true}, false, "开始加速", false},
-		{"gateway without hosts", State{TermsAccepted: true, CDN: true}, false, "停止加速", false},
-		{"ready", State{TermsAccepted: true, CDN: true, Ready: true}, false, "停止加速", false},
-		{"exit preparation needed", State{TermsAccepted: true, CDN: true, Ready: true, NeedsExitPreparation: true}, false, "停止加速", false},
+		{"running", State{TermsAccepted: true, CDN: true}, false, "停止加速", false},
 		{"tray pending", State{TermsAccepted: true}, true, "开始加速", true},
 		{"web or automatic activation", State{TermsAccepted: true, Activating: true}, false, "开始加速", true},
-		{"rechecking ready gateway", State{TermsAccepted: true, CDN: true, Ready: true, Activating: true}, false, "停止加速", true},
+		{"running during activation", State{TermsAccepted: true, CDN: true, Activating: true}, false, "停止加速", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			items := Menu(tc.state, tc.busy)

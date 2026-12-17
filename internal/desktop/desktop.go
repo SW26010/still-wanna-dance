@@ -167,12 +167,11 @@ const (
 )
 
 type State struct {
-	Theme                string
-	CDN, Batch           bool
-	Ready, Activating    bool
-	TermsAccepted        bool
-	Unavailable          bool
-	NeedsExitPreparation bool
+	Theme         string
+	CDN, Batch    bool
+	Activating    bool
+	TermsAccepted bool
+	Unavailable   bool
 }
 type Item struct {
 	ID       int

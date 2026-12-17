@@ -211,10 +211,8 @@ func (t *tray) tooltip(s State) string {
 	switch {
 	case t.busy.Load() || s.Activating:
 		text = "Still Wanna Dance · 正在处理…"
-	case s.Ready:
-		text = "Still Wanna Dance · 加速运行中"
 	case s.CDN:
-		text = "Still Wanna Dance · 加速未就绪"
+		text = "Still Wanna Dance · 加速运行中"
 	}
 	if s.Batch {
 		text += " · 批量任务运行中"

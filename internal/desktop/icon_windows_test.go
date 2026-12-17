@@ -85,7 +85,7 @@ func themeTestTray(t *testing.T) *tray {
 func TestTrayRefreshReadsStateOnce(t *testing.T) {
 	tray := themeTestTray(t)
 	var calls int
-	state := State{Theme: "light", CDN: true, Ready: true}
+	state := State{Theme: "light", CDN: true}
 	tray.options.State = func() State {
 		calls++
 		return state

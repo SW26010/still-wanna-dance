@@ -7,7 +7,7 @@ import { BlockTimeline } from './block-timeline';
 import { UpstreamStatus } from './diagnostics';
 import { requestOutcome } from './requests';
 import { TablePagination, paginationSummary } from './data-table';
-import { active, accelerationLabel, date, dated, type BatchFailurePage, type RequestRecord, type Status } from './types';
+import { active, date, dated, type BatchFailurePage, type RequestRecord, type Status } from './types';
 
 const activationPermissionHint='可能请求 Windows 管理员授权（UAC）。';
 const resolutionReasons={
@@ -58,12 +58,13 @@ export function Home({visible}: {visible:boolean}) {
   const queueError=q.running?q.logError:queueFailed?s.actionErrors?.queue:'';
   const queueReason=queueError||(q.running?(q.file?`正在监控日志：${q.file}。${q.songs?.length?`当前房间队列 ${q.songs.length} 首。`:'等待新的房间队列同步。'}`:'尚未发现 VRChat 日志，等待游戏生成日志。'):q.desired?'房间队列已启用，监控尚未就绪。':'');
   const queuePhase=uncertain?'待确认':queueError?'需检查':q.running?'监控中':q.desired?'未就绪':'已关闭';
-  const stopping=a.phase==='stopping';
+  const processing=active(s);
+  const accelerationTitle=a.phase==='stopping'?'正在停止加速':processing?'正在开启加速':s.running?'加速运行中':'加速未运行';
   const accelerationAction=s.running?'停止加速':'开始加速';
   return <div className="page-stack">
     <div className="home-cards"><UpstreamStatus visible={visible}/><Card id="activation" size="small" className="acceleration-card" tabIndex={-1}>
-      <div className="toolbar spread acceleration-heading"><div className="acceleration-title"><Title2 as="h2" className={!s.running&&!active(s)?'acceleration-idle':undefined} aria-live="polite" aria-atomic="true">{stopping?'正在停止加速':active(s)?'正在开启加速':accelerationLabel(s)}</Title2>
-        {s.running&&s.hosts.ready&&!connectionError&&!serviceError&&!active(s)&&!uncertain&&<span className="secondary acceleration-hints">
+      <div className="toolbar spread acceleration-heading"><div className="acceleration-title"><Title2 as="h2" className={!s.running&&!processing?'acceleration-idle':undefined} aria-live="polite" aria-atomic="true">{accelerationTitle}</Title2>
+        {s.running&&s.hosts.ready&&!connectionError&&!serviceError&&!processing&&!uncertain&&<span className="secondary acceleration-hints">
           <GameHint/>
           <span>可关闭浏览器，减少资源占用</span>
         </span>}</div>

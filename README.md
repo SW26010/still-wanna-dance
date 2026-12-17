@@ -106,6 +106,14 @@ Still Wanna Dance（SWD）是面向 VRChat WannaDance 的视频加速与管理�
 
 \* 建议先开启 SWD 的加速，再开启小黑盒的加速。开启小黑盒加速后，SWD 可能会暂时失效约 2 分钟，请耐心等待其自动恢复。
 
+| [AK 加速器](docs/research/ak-vrchat-modes-20261217.md) | 能否与 SWD 共用 |
+| --- | :---: |
+| 自动模式 | ✅ |
+| 模式四 | ✅ |
+| 模式五 | ✅ |
+
+<sub>选择「加载异常专用」区服时，以上三种模式也都能与 SWD 正常共用。</sub>
+
 ## 常见问题
 
 **游戏里选哪个 CDN？** 在 WannaDance 房间里选 **Auto、CF 或 HKG**，SWD 就能为游戏的 HTTP 播放提前下载并复用视频。SHA 暂不支持。HTTPS 播放走加密透传，由原站提供视频。具体兼容情况见[支持范围](docs/scope.md)。

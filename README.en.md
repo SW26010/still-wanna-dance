@@ -103,6 +103,14 @@ You can use either Heybox entry, “VRChat” or “VRChat-模型加载慢时使
 
 \* We recommend starting acceleration in SWD first, then in Heybox. SWD may stop working for about 2 minutes after you start acceleration in Heybox. Please wait for it to recover automatically.
 
+| [AK Accelerator](docs/research/ak-vrchat-modes-20261217.md) | Works with SWD |
+| --- | :---: |
+| Auto Mode | ✅ |
+| Mode 4 | ✅ |
+| Mode 5 | ✅ |
+
+<sub>All three modes also work with SWD when you select “加载异常专用” (for loading issues).</sub>
+
 ## Common questions
 
 **Which CDN should I select in the game?** Choose **Auto, CF, or HKG** in WannaDance to use preloading and local video reuse for in-game HTTP playback. SHA is unsupported. HTTPS video streams pass through as encrypted connections to the origin. See [supported scope](docs/scope.md) for compatibility details.

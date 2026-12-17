@@ -65,9 +65,12 @@ func TestPathDialogConfiguration(t *testing.T) {
 			if err := dialog.call(dialog.vtbl.GetOptions, uintptr(unsafe.Pointer(&options))); err != nil {
 				t.Fatal(err)
 			}
-			common := uint32(fosForceFilesystem | fosPathMustExist | fosNoChangeDir | fosDontAddToRecent | fosNoTestFileCreate)
+			common := uint32(fosForceFilesystem | fosPathMustExist | fosNoChangeDir | fosDontAddToRecent)
 			if options&common != common || (options&fosPickFolders != 0) != (mode == "folder") || (mode == "database" && options&(fosFileMustExist|fosOverwritePrompt) != 0) || (mode == "open" && options&fosFileMustExist == 0) {
 				t.Fatalf("wrong selection options: 0x%x", options)
+			}
+			if testsCreation := options&fosNoTestFileCreate == 0; testsCreation != (mode == "save-zip") {
+				t.Fatalf("unexpected file creation check for %s: 0x%x", mode, options)
 			}
 			want := dir
 			if mode == "save-zip" {

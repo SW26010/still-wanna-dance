@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// PathDialog selects a filesystem path without opening or creating the file.
+// PathDialog selects a filesystem path. Only save-zip lets the Shell test file creation.
 type PathDialog struct {
 	Mode    string `json:"mode"` // open, database (existing or new), folder, or save-zip
 	Title   string `json:"title"`
@@ -19,8 +19,8 @@ type pathDialogResult struct {
 	Path string `json:"path"`
 }
 
-// RunPathDialog serves one internal helper request. It never initializes the
-// application, reads configuration, or creates the selected file/directory.
+// RunPathDialog serves one internal helper request without initializing the
+// application or reading configuration. The caller handles the actual save.
 func RunPathDialog(input io.Reader, output io.Writer) error {
 	var dialog PathDialog
 	decoder := json.NewDecoder(io.LimitReader(input, 32*1024))

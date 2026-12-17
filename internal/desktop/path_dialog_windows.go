@@ -124,7 +124,7 @@ func newFileDialog(request PathDialog) (_ *fileDialog, err error) {
 		// Selecting a database never creates, probes or overwrites the file.
 		options &^= fosFileMustExist | fosOverwritePrompt
 	case "save-zip":
-		options &^= fosFileMustExist
+		options &^= fosFileMustExist | fosNoTestFileCreate
 		options |= fosOverwritePrompt | fosStrictFileTypes
 	}
 	if err = dialog.call(dialog.vtbl.SetOptions, uintptr(options)); err != nil {

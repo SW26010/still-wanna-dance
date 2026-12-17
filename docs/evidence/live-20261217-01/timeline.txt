@@ -1,0 +1,74 @@
+LIVE-20261217-01
+基准为首次尝试解析 4827 的游戏日志秒，所有时间共用同一台机器的相对秒。
+游戏日志按原行序精确到秒。SWD 时刻截取至毫秒。不同来源同秒的行不推断毫秒先后。
+
+游戏事件节选
+0    VideoPlay 4827 (random), attempting to resolve 4827
+7    OnUSharpVideoStop, VideoPlay 5220, attempting to resolve 5220
+9    resolved 5220 -> 5220, loaded 1.786255 s, delay 8.213745 s
+17   DelayedVideoReady, OnVideoStart started 5220 (owner, target 0)
+20   resolved 4827 -> 4827, loaded 12.68622 s, reloading=False
+20   OnVideoStart started 5220 (owner, target 0)
+38   ReloadVideo Button Clicked, attempting to resolve 5220, OnUSharpVideoReload
+39   resolved 5220 -> 5220
+40   loaded 1.660034 s, reloading=True, OnVideoStart started 5220 (owner, target 17.84)
+239  OnVideoEnd 5220
+469  VideoPlay 141
+479  OnVideoStart started 141
+745  OnVideoEnd 141, VideoPlay 3690
+746  resolved 3690 -> 3690
+755  OnVideoStart started 3690
+982  OnVideoEnd 3690
+983  attempting to resolve 3144
+984  resolved 3144 -> 3144
+993  OnVideoStart started 3144
+1254 OnVideoEnd 3144
+
+SWD 事件节选
+-963.848 cdn_started 127.0.0.1 (80,443)
+-963.839 game_resolution_initial matched 127.0.0.1
+1.526    block_schedule started 03708a2b block=0 blocking=true
+1.528    block_initial_route 03708a2b block=0
+5.155    queue_song_started 5220
+18.066   block_retry 03708a2b block=40 redirect changed resource or host
+19.692   block_schedule sample 03708a2b block=0 readable_block block_time_ms=18165
+20.154   playback_timeline owner 5220 anchor=+17 target_seconds=0
+23.154   playback_timeline owner 5220 anchor=+20 target_seconds=0
+41.154   playback_timeline owner 5220 anchor=+40 target_seconds=19.53
+478.303  cdn_stopped, activation/disable completed
+490.828  activation/restore completed
+498.143  cdn_started 127.83.87.68 (80,443)
+498.156  cdn_stopped, activation/enable failed hosts_enable.stage=replace hosts_enable.error_code=5
+504.412  cdn_started 127.83.87.68 (80,443)
+504.489  queue_started, activation/enable completed
+504.497  game_resolution_initial matched 127.83.87.68 ipv4=1 ipv6=0
+517.433  first_playback_request #18
+746.616  #19 canceled, local TCP endpoint 127.83.87.68:80
+756.490  playback_timeline non-owner 3690 anchor=+755 target_seconds=0.21
+984.243  #21 canceled, local TCP endpoint 127.83.87.68:80
+993.489  playback_timeline non-owner 3144 anchor=+993 target_seconds=0.18
+
+播放 API 请求节选
+开始取自请求历史 requested_at，结束取自 request_finished。MD5 仅显示前八位。
+probe 表示无 Range 的 Mozilla 请求，WMF 表示 NSPlayer 请求。字节数按 SWD 响应记账。
+id start_s end_s client song md5_prefix range status first_body_ms sent_bytes expected_bytes outcome
+8 1.516 19.694 probe 4827 03708a2b - 200 18176.9374 393216 56021396 canceled
+9 8.739 8.740 probe 5220 5f7f6f67 - 200 1.07 393216 32328290 canceled
+10 9.136 20.078 WMF 5220 5f7f6f67 bytes=0- 206 1.0372 8519680 32328290 canceled
+11 20.089 39.655 WMF 4827 03708a2b bytes=0- 206 3.0563 28377088 56021396 canceled
+12 39.288 39.291 probe 5220 5f7f6f67 - 200 1.9124 196608 32328290 canceled
+13 39.719 71.902 WMF 5220 5f7f6f67 bytes=8110080-32328289 206 1.0322 24218210 24218210 completed
+17 471.230 478.303 WMF 141 bd035338 bytes=0- 206 1.5102 11075584 77287259 canceled
+18 517.433 562.302 WMF 141 bd035338 bytes=11108352-77287258 206 2.1695 66178907 66178907 completed
+19 746.613 746.616 probe 3690 e39cbf13 - 200 1.0274 393216 51523640 canceled
+20 747.000 791.740 WMF 3690 e39cbf13 bytes=0- 206 1.0319 51523640 51523640 completed
+21 984.241 984.243 probe 3144 a0166110 - 200 0.8961 393216 63567403 canceled
+22 984.630 1036.203 WMF 3144 a0166110 bytes=0- 206 2.038 63567403 63567403 completed
+
+本场范围
+44 次尝试解析，44 次解析完成。64 条 OnVideoStart 或 Update 的 Started video 记录，包含重复起播回调。
+按日志行序比较前一条解析结果与起播曲号，差异仅见于 +20 秒。旧歌晚于后发新歌完成解析也只见于这一组。
+106 笔歌曲 API 请求均与请求历史匹配，其中 probe 44 笔、WMF 62 笔。另 44 笔 WebUI 预览已排除。
+
+现场反馈
+5220 开头实际播出 4827，手动刷新后恢复。重新接入后的 3690、3144 两首音画和进度正常。

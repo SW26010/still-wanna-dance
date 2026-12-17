@@ -1,0 +1,21 @@
+{
+  "batch": "LIVE-20261217-01",
+  "hashBasis": "git-blob",
+  "sourceRevision": "0d0db063000fccf8c0c41f8a650a50935243daa0",
+  "executableSHA256": "286165b20c4b30ad25ed0ec4d0bea1e428d7a17e0116478194b8738ef51499a2",
+  "build": "SWD.exe, Go 1.27.3, vcs.modified=false. Build identity checked against the startup log. Executable hashed after the session.",
+  "source": "VRChat output, SWD gateway and scheduler logs, read-only request history and player feedback from one session.",
+  "sanitization": "Relative times on a shared clock, selected events and request fields. No user or instance identifiers, private paths, credentials, URLs, hosts contents, public IP addresses or media.",
+  "files": [
+    {
+      "path": "docs/acceptance/live-acceptance-20261217-01.md",
+      "bytes": 4918,
+      "sha256": "7f2b324fed9b3f97d3521ef74f85fbdcef2d6fa9f881497b4ce37af2d077784e"
+    },
+    {
+      "path": "docs/evidence/live-20261217-01/timeline.txt",
+      "bytes": 4278,
+      "sha256": "80b63daf5c99defa3bb525bded0f56c2c8f63835d4e098a405df405eef20c128"
+    }
+  ]
+}

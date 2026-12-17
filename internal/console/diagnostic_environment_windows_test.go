@@ -113,6 +113,22 @@ func TestDiagnosticWindowsFieldErrors(t *testing.T) {
 	}
 }
 
+func TestDiagnosticDNSCacheResults(t *testing.T) {
+	var ids diagnosticInterfaces
+	for _, qtype := range []uint16{windows.DNS_TYPE_A, windows.DNS_TYPE_AAAA} {
+		for _, code := range []syscall.Errno{windows.DNS_ERROR_RCODE_NAME_ERROR, windows.DNS_INFO_NO_RECORDS, windows.DNS_ERROR_RECORD_DOES_NOT_EXIST} {
+			rows, err := ids.cachedDNSRows(qtype, nil, code)
+			if err != nil || rows == nil || len(rows) != 0 {
+				t.Errorf("type %d, cache miss %d: got %#v, %v, want empty array and no error", qtype, code, rows, err)
+			}
+		}
+		rows, err := ids.cachedDNSRows(qtype, nil, windows.DNS_ERROR_RECORD_TIMED_OUT)
+		if rows != nil || err != windows.DNS_ERROR_RECORD_TIMED_OUT {
+			t.Errorf("type %d: lost DNS timeout: %#v, %v", qtype, rows, err)
+		}
+	}
+}
+
 func TestDiagnosticNetworkFieldErrors(t *testing.T) {
 	probes := collectDiagnosticProbes(t.Context(), map[string]diagnosticProbe{
 		"network": func(context.Context) (any, error) {

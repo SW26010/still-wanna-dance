@@ -241,11 +241,16 @@ func (ids *diagnosticInterfaces) cachedDNS(qtype uint16) ([]diagnosticFields, er
 	if first != nil {
 		defer windows.DnsRecordListFree(first, 1)
 	}
+	return ids.cachedDNSRows(qtype, first, err)
+}
+
+func (ids *diagnosticInterfaces) cachedDNSRows(qtype uint16, first *windows.DNSRecord, err error) ([]diagnosticFields, error) {
 	rows := []diagnosticFields{}
-	if err == windows.DNS_ERROR_RCODE_NAME_ERROR || err == windows.DNS_INFO_NO_RECORDS {
+	switch err {
+	case nil:
+	case windows.DNS_ERROR_RCODE_NAME_ERROR, windows.DNS_INFO_NO_RECORDS, windows.DNS_ERROR_RECORD_DOES_NOT_EXIST:
 		return rows, nil
-	}
-	if err != nil {
+	default:
 		return nil, err
 	}
 	for r := first; r != nil; r = r.Next {

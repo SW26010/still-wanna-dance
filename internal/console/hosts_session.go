@@ -89,6 +89,7 @@ type hostsConnection interface {
 // Serialized by Console.lifecycleMu, independently of ordinary status reads.
 type hostsController struct {
 	path             string
+	fileMu           sync.RWMutex // diagnostic file handles vs. helper operations, independent of UAC
 	launch           func(context.Context) (hostsConnection, error)
 	session          hostsConnection
 	ctx              context.Context
@@ -119,6 +120,19 @@ func (h *hostsController) ensureSession(publishAuthorization bool) error {
 	return err
 }
 
+// A diagnostic reader can prevent the helper from replacing hosts on Windows,
+// even when the reader shares DELETE. Cover the entire exchange, including
+// disconnect cleanup, without waiting for authorization under this lock.
+func (h *hostsController) request(req hostsRequest) error {
+	h.fileMu.Lock()
+	defer h.fileMu.Unlock()
+	err := h.session.request(req)
+	if req.Action == "close" {
+		err = errors.Join(err, h.session.close())
+	}
+	return err
+}
+
 func (h *hostsController) change(action string, restore bool) error {
 	if h.closed || action != "rollback" && h.ctx.Err() != nil {
 		return rejectRequest(errors.New("程序正在退出"))
@@ -127,7 +141,7 @@ func (h *hostsController) change(action string, restore bool) error {
 		if !h.rollbackReady {
 			return nil
 		}
-		err := h.session.request(hostsRequest{Action: "rollback"})
+		err := h.request(hostsRequest{Action: "rollback"})
 		if err == nil {
 			h.rollbackReady = false
 			h.prepared.Store(h.previousPrepared)
@@ -155,7 +169,7 @@ func (h *hostsController) change(action string, restore bool) error {
 	}
 	h.previousPrepared = h.prepared.Load()
 	h.rollbackReady = action == "enable"
-	err = h.session.request(hostsRequest{Action: action, RestoreOnExit: restore, TermsVersion: legal.Version})
+	err = h.request(hostsRequest{Action: action, RestoreOnExit: restore, TermsVersion: legal.Version})
 	h.prepared.Store(err == nil && action == "enable" && restore)
 	return hostsError(action, "helper", err)
 }
@@ -183,7 +197,7 @@ func (h *hostsController) prepareRestoreWithNotice(publishAuthorization bool) er
 	if err = h.ensureSession(publishAuthorization); err != nil {
 		return hostsError("prepare", "authorize", err)
 	}
-	err = h.session.request(hostsRequest{Action: "prepare", TermsVersion: legal.Version})
+	err = h.request(hostsRequest{Action: "prepare", TermsVersion: legal.Version})
 	h.prepared.Store(err == nil)
 	return hostsError("prepare", "helper", err)
 }
@@ -196,7 +210,7 @@ func (h *hostsController) close(restore bool) error {
 	h.cancel()
 	if h.session != nil {
 		// Never launch, reconnect, or retry elevation from this path.
-		h.err = hostsError("close", "helper", errors.Join(h.session.request(hostsRequest{Action: "close", RestoreOnExit: restore}), h.session.close()))
+		h.err = hostsError("close", "helper", h.request(hostsRequest{Action: "close", RestoreOnExit: restore}))
 	}
 	return h.err
 }

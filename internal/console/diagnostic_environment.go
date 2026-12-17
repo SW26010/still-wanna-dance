@@ -38,7 +38,7 @@ type diagnosticEnvironment struct {
 
 // Private inputs to local queries. Never serialize addresses supplied by the user.
 type diagnosticTargets struct {
-	hostsPath           string
+	hosts               *hostsController
 	webUI, http, https  netip.AddrPort
 	httpPort, httpsPort int
 	proxy               netip.Addr
@@ -49,7 +49,7 @@ type diagnosticTargets struct {
 // Caller holds c.mu only to copy the live state. No system probes or port binds.
 func (c *Console) diagnosticEnvironmentLocked() (*diagnosticEnvironment, diagnosticTargets) {
 	s, a, q := c.settings, c.activation, c.queue.snapshot()
-	targets := diagnosticTargets{hostsPath: c.editor.hosts.path, httpPort: c.videoPort, httpsPort: c.httpsPort, routes: c.downloadRoutes, service: c.service}
+	targets := diagnosticTargets{hosts: c.editor.hosts, httpPort: c.videoPort, httpsPort: c.httpsPort, routes: c.downloadRoutes, service: c.service}
 	targets.webUI, _ = netip.ParseAddrPort(c.address)
 	if c.videoListener != nil {
 		targets.http = c.videoListener.Addr().(*net.TCPAddr).AddrPort()
@@ -136,6 +136,7 @@ type diagnosticObservation struct {
 }
 
 var errDiagnosticTruncated = errors.New("diagnostic limit reached")
+var errDiagnosticHostsBusy = errors.New("hosts operation in progress")
 
 func diagnosticErrorCode(err error) *syscall.Errno {
 	var code syscall.Errno
@@ -162,6 +163,9 @@ func collectDiagnosticProbes(ctx context.Context, probes map[string]diagnosticPr
 				}
 				if errors.Is(err, errDiagnosticTruncated) {
 					value.Status = "truncated"
+				}
+				if errors.Is(err, errDiagnosticHostsBusy) {
+					value.Status = "busy"
 				}
 				value.Code = diagnosticErrorCode(err)
 			}
@@ -195,26 +199,38 @@ func (e *diagnosticEnvironment) issues() []string {
 	return issues
 }
 
-func diagnosticHosts(t diagnosticTargets, open func(string) (*os.File, error)) (any, error) {
-	f, err := open(t.hostsPath)
-	if err != nil {
-		return nil, err
+const diagnosticHostsLimit = 4 << 20
+
+// The two probes can read together. Yield to a pending helper operation and
+// release the file and lock before parsing, even if the export timed out.
+func (h *hostsController) readDiagnosticHosts(open func(string) (*os.File, error)) (os.FileInfo, []byte, error) {
+	if !h.fileMu.TryRLock() {
+		return nil, nil, errDiagnosticHostsBusy
 	}
+	defer h.fileMu.RUnlock()
+	f, err := open(h.path)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer f.Close()
 	info, err := f.Stat()
 	if err != nil {
-		f.Close()
+		return nil, nil, err
+	}
+	data, err := io.ReadAll(io.LimitReader(f, diagnosticHostsLimit+1))
+	return info, data, err
+}
+
+func diagnosticHosts(t diagnosticTargets, open func(string) (*os.File, error)) (any, error) {
+	info, data, err := t.hosts.readDiagnosticHosts(open)
+	if info == nil {
 		return nil, err
 	}
-	const limit = 4 << 20
-	data, err := io.ReadAll(io.LimitReader(f, limit+1))
-	// Ordinary Windows reads deny DELETE. Release the handle before parsing
-	// so a concurrent restore can replace the file.
-	f.Close()
-	result := diagnosticFields{"size": info.Size(), "modifiedAt": info.ModTime(), "standardPath": strings.EqualFold(t.hostsPath, hostsPath()), "bytesRead": len(data)}
+	result := diagnosticFields{"size": info.Size(), "modifiedAt": info.ModTime(), "standardPath": strings.EqualFold(t.hosts.path, hostsPath()), "bytesRead": len(data)}
 	if err != nil {
 		return result, err
 	}
-	if len(data) > limit {
+	if len(data) > diagnosticHostsLimit {
 		return result, errDiagnosticTruncated
 	}
 	if int64(len(data)) < info.Size() {

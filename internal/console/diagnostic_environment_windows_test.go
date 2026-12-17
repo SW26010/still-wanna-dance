@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/windows"
 
@@ -17,8 +18,9 @@ import (
 )
 
 func TestDiagnosticHostsSharing(t *testing.T) {
-	targets := diagnosticTargets{hostsPath: hostsFixture(t, "127.0.0.1 api.udon.dance\n")}
-	path, err := windows.UTF16PtrFromString(targets.hostsPath)
+	hosts, _ := fixtureHostsController(t, "127.0.0.1 api.udon.dance\n")
+	targets := diagnosticTargets{hosts: hosts}
+	path, err := windows.UTF16PtrFromString(hosts.path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,6 +36,50 @@ func TestDiagnosticHostsSharing(t *testing.T) {
 	wide, err := diagnosticHosts(targets, openSharedHostsReadOnly)
 	if err != nil || wide.(diagnosticFields)["entries"] != 1 {
 		t.Fatal("wide share read", wide, err)
+	}
+}
+
+func TestDiagnosticHostsYieldToRestore(t *testing.T) {
+	for name, open := range map[string]func(string) (*os.File, error){"ordinary": os.Open, "wide": openSharedHostsReadOnly} {
+		t.Run(name, func(t *testing.T) {
+			h, _ := fixtureHostsController(t, hostsBaseline)
+			if err := h.change("enable", true); err != nil {
+				t.Fatal(err)
+			}
+			targets := diagnosticTargets{hosts: h}
+			restored := make(chan error, 1)
+			value, err := diagnosticHosts(targets, func(path string) (*os.File, error) {
+				f, err := open(path)
+				if err != nil {
+					return nil, err
+				}
+				// Hold a real file handle until restoration has requested exclusive
+				// access. Further exports should skip both reads without waiting.
+				go func() { restored <- h.change("disable", true) }()
+				ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+				defer cancel()
+				for {
+					probes := collectDiagnosticProbes(ctx, map[string]diagnosticProbe{
+						"hosts": func(context.Context) (any, error) { return diagnosticHosts(targets, os.Open) },
+						"wide":  platformDiagnosticProbes(diagnosticRange{}, targets)["hostsWideShare"],
+					})
+					if probes["hosts"].Status == "busy" && probes["wide"].Status == "busy" {
+						return f, nil
+					}
+					if ctx.Err() != nil {
+						t.Errorf("diagnostic reads did not yield: %+v", probes)
+						return f, nil
+					}
+					time.Sleep(time.Millisecond)
+				}
+			})
+			if err != nil || value.(diagnosticFields)["ready"] != true {
+				t.Fatal("initial observation lost", value, err)
+			}
+			if err := <-restored; err != nil || readHostsFixture(t, h.path) != hostsBaseline {
+				t.Fatal("diagnostic handle interfered with restore", err)
+			}
+		})
 	}
 }
 

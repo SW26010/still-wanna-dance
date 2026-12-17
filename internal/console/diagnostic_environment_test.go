@@ -110,7 +110,8 @@ func TestDiagnosticHostsFacts(t *testing.T) {
 		{"127.83.87.68 api.udon.dance # SWD managed", 1, true, false, false},
 		{"127.0.0.1 api.udon.dance\n192.0.2.1 api.udon.dance", 2, false, true, false},
 	} {
-		input := diagnosticTargets{hostsPath: hostsFixture(t, tc.data), http: netip.MustParseAddrPort("127.0.0.1:80")}
+		hosts, _ := fixtureHostsController(t, tc.data)
+		input := diagnosticTargets{hosts: hosts, http: netip.MustParseAddrPort("127.0.0.1:80")}
 		value, err := diagnosticHosts(input, os.Open)
 		if err != nil {
 			t.Fatal(err)
@@ -120,7 +121,7 @@ func TestDiagnosticHostsFacts(t *testing.T) {
 			t.Fatal(tc, row)
 		}
 		data, _ := json.Marshal(row)
-		if strings.Contains(string(data), "secret") || strings.Contains(string(data), "192.0.2.1") || readHostsFixture(t, input.hostsPath) != tc.data {
+		if strings.Contains(string(data), "secret") || strings.Contains(string(data), "192.0.2.1") || readHostsFixture(t, hosts.path) != tc.data {
 			t.Fatal("hosts leaked or modified")
 		}
 	}

@@ -66,7 +66,7 @@ export function HelpContent({heading='h1'}:{heading?:'h1'|null}) {
       </ul>
     </Panel>
     <Panel id="help-paths" title="反馈问题">
-      <p>遇到问题时，可下载诊断包用于反馈，包含版本信息、所选时间段的请求历史及 SWD、VRChat 日志。日志级别可在<Link href={sectionHref('preferences')}>常规设置</Link>调整。</p>
+      <p>诊断包包含所选时段的请求历史、SWD 和 VRChat 日志及相关系统事件，还会记录导出时的系统、网络、相关进程和游戏接入状态，以及已有的网络检测结果。日志级别可在<Link href={sectionHref('preferences')}>常规设置</Link>调整。</p>
       <DiagnosticExport/>
     </Panel>
   </article>;

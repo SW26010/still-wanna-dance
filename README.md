@@ -126,7 +126,7 @@ Still Wanna Dance（SWD）是面向 VRChat WannaDance 的视频加速与管理�
 ## 帮助与参与
 
 - [使用指南](docs/console.md) · [队列预加载](docs/queue-prefetch.md) · [升级与备份](docs/packaging.md#覆盖升级与备份)
-- [提交问题或建议](https://github.com/SW26010/still-wanna-dance/issues)：请附程序版本、Windows 版本、操作步骤和预期／实际结果。可在「关于 → 使用帮助 → 反馈问题」点击「下载诊断包」，收集所选时间段的请求历史及 SWD／VRChat 日志；诊断包不会自动脱敏，分享前请检查私人路径、玩家与房间信息、链接及凭据等内容。
+- [提交问题或建议](https://github.com/SW26010/still-wanna-dance/issues)时请附操作步骤和预期／实际结果。在「关于 → 使用帮助 → 反馈问题」点击「下载诊断包」，可收集所选时段的请求历史、SWD／VRChat 日志及相关系统事件。包内还包含版本信息、导出时的系统、网络、相关进程和游戏接入摘要，以及已有的网络检测结果。[收集范围](docs/logging.md#收集诊断信息)中包含未脱敏的原始资料，分享前请检查私人路径、玩家与房间信息、链接及凭据。
 - [完整文档](docs/README.md)
 
 <a id="从源码构建"></a>

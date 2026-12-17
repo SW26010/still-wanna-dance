@@ -137,7 +137,7 @@ func TestDiagnosticExportBrowser(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		foundNote, foundVRC, foundSWD := false, false, false
+		foundNote, foundVRC, foundSWD, foundEnvironment := false, false, false, false
 		for _, f := range z.File {
 			r, err := f.Open()
 			if err != nil {
@@ -154,6 +154,13 @@ func TestDiagnosticExportBrowser(t *testing.T) {
 					t.Fatal(string(data))
 				}
 			}
+			if f.Name == "environment.json" {
+				var env diagnosticEnvironment
+				if err := json.Unmarshal(data, &env); err != nil {
+					t.Fatal(err)
+				}
+				foundEnvironment = !env.CollectedAt.IsZero() && env.Probes["hosts"].Status == "ok" && env.Gateway["running"] == false
+			}
 			if strings.HasPrefix(f.Name, "vrc/") {
 				foundVRC = strings.Contains(string(data), "stack fixture")
 			}
@@ -162,8 +169,8 @@ func TestDiagnosticExportBrowser(t *testing.T) {
 			}
 		}
 		z.Close()
-		if foundNote != (name == "note.zip") || !foundVRC || !foundSWD {
-			t.Fatal(name, foundNote, foundVRC, foundSWD)
+		if foundNote != (name == "note.zip") || !foundVRC || !foundSWD || !foundEnvironment {
+			t.Fatal(name, foundNote, foundVRC, foundSWD, foundEnvironment)
 		}
 	}
 }
@@ -184,7 +191,7 @@ func TestDiagnosticArchiveBoundariesAndPartialSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(sources[0].Issues) == 0 || sources[1].Records != 1 || sources[2].Records != 1 {
+	if len(sources[0].Issues) == 0 || sources[1].Records != 1 || sources[2].Records != 1 || sources[1].FirstAt != start.UnixMilli() || sources[2].LastAt != start.UnixMilli() {
 		t.Fatal(sources)
 	}
 	z, err := zip.NewReader(bytes.NewReader(b.Bytes()), int64(b.Len()))

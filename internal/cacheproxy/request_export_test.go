@@ -206,9 +206,9 @@ func TestExportRequestHistoryAllMethodsAndBoundaries(t *testing.T) {
 		t.Fatal(err)
 	}
 	var b bytes.Buffer
-	n, err := ExportRequestHistory(t.Context(), cfg.Store.path, 1000, 2000, &b)
-	if err != nil || n != 602 {
-		t.Fatal(n, err)
+	summary, err := cfg.Store.History().ExportWithBounds(t.Context(), 1000, 2000, &b)
+	if err != nil || summary != (RequestExport{Records: 602, FirstAt: 1000, LastAt: 1500}) {
+		t.Fatal(summary, err)
 	}
 	var first map[string]any
 	if err := json.NewDecoder(&b).Decode(&first); err != nil {

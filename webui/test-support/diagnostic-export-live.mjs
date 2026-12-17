@@ -9,6 +9,10 @@ try {
  const page=await browser.newPage({viewport:{width:1280,height:900}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(baseURL+'/#/help');
+ // The persistent first-use suggestion overlaps the form on narrow screens.
+ const suggestion=page.getByRole('listitem',{name:'建议先测试下载速度',exact:true});
+ await suggestion.getByRole('button',{name:'关闭通知'}).click();
+ await expect(suggestion).toBeHidden();
  const dialog=page.getByRole('region',{name:'收集诊断信息'});
  await expect(dialog).toBeVisible();await expect(page.getByRole('dialog')).toHaveCount(0);
  const hours=dialog.getByRole('spinbutton',{name:'最近小时数'});
@@ -24,9 +28,20 @@ try {
  await hours.fill('24');await hours.blur();
  for(const name of ['blank','note']) {
   if(name==='note')await dialog.getByLabel('问题说明（可选）').fill('播放中断，随后恢复');
-  const downloaded=page.waitForEvent('download');await dialog.getByRole('button',{name:'下载诊断包',exact:true}).click();
-  const download=await downloaded;expect(await download.failure()).toBeNull();await download.saveAs(join(output,name+'.zip'));
-  await expect(dialog.getByText('诊断包已生成，已交给浏览器下载。',{exact:true})).toBeVisible();
+  const button=dialog.getByRole('button',{name:'下载诊断包',exact:true});
+  await button.scrollIntoViewIfNeeded();
+  const [partial,download]=await Promise.all([
+   page.waitForRequest('**/api/diagnostics/export').then(async request=>{
+    const response=await request.response();
+    if(!response)throw new Error(request.failure()?.errorText??'Missing diagnostic export response');
+    expect(response.status()).toBe(200);
+    return response.headerValue('X-SWD-Diagnostics-Partial');
+   }),page.waitForEvent('download'),
+   button.click(),
+  ]);
+  expect(['true','false']).toContain(partial);
+  await expect(dialog.getByText(partial==='true'?'诊断包已生成，部分资料未收集，请查看包内说明和 manifest.json。':'诊断包已生成，已交给浏览器下载。',{exact:true})).toBeVisible();
+  expect(await download.failure()).toBeNull();await download.saveAs(join(output,name+'.zip'));
  }
  await to.fill(await from.inputValue());await dialog.getByRole('button',{name:'下载诊断包',exact:true}).click();
  await expect(dialog.getByText(/请选择有效的起止时间/)).toBeVisible();

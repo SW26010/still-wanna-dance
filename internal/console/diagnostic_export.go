@@ -26,12 +26,16 @@ type diagnosticRange struct {
 type diagnosticSnapshots struct {
 	calibration    []byte
 	gameResolution *gameResolution
+	environment    *diagnosticEnvironment
 }
 type diagnosticSource struct {
-	Name    string   `json:"name"`
-	Records int64    `json:"records"`
-	Files   int      `json:"files"`
-	Issues  []string `json:"issues,omitempty"`
+	Name      string   `json:"name"`
+	Records   int64    `json:"records"`
+	Files     int      `json:"files"`
+	FirstAt   int64    `json:"firstAt,omitempty"`
+	LastAt    int64    `json:"lastAt,omitempty"`
+	Truncated bool     `json:"truncated,omitempty"`
+	Issues    []string `json:"issues,omitempty"`
 }
 
 func (c *Console) serveDiagnosticExport(w http.ResponseWriter, r *http.Request) {
@@ -48,8 +52,13 @@ func (c *Console) serveDiagnosticExport(w http.ResponseWriter, r *http.Request) 
 	diagnostics := c.networkDiagnostics
 	resolution := c.gameResolution
 	store := c.store
+	environment, targets := c.diagnosticEnvironmentLocked()
 	c.mu.Unlock()
-	snapshots := diagnosticSnapshots{calibration: diagnosticCalibration(diagnostics), gameResolution: resolution}
+	snapshots := diagnosticSnapshots{calibration: diagnosticCalibration(diagnostics), gameResolution: resolution, environment: environment}
+	if c.fileLogStatus != nil {
+		environment.Policy["logWriteError"] = c.fileLogStatus() != ""
+	}
+	environment.collect(ctx, input, targets, diagnostics)
 	var requests *cacheproxy.RequestHistory
 	if store != nil {
 		requests = store.History()
@@ -122,7 +131,8 @@ func writeDiagnosticArchive(ctx context.Context, w io.Writer, input diagnosticRa
 	if err != nil {
 		return nil, err
 	}
-	source.Records, err = history.Export(ctx, input.From, input.To, entry)
+	bounds, err := history.ExportWithBounds(ctx, input.From, input.To, entry)
+	source.Records, source.FirstAt, source.LastAt = bounds.Records, bounds.FirstAt, bounds.LastAt
 	if err != nil {
 		source.Issues = append(source.Issues, err.Error())
 	}
@@ -149,6 +159,19 @@ func writeDiagnosticArchive(ctx context.Context, w io.Writer, input diagnosticRa
 		}
 		sources = append(sources, diagnosticSource{Name: "network-calibration", Records: 1, Files: 1})
 	}
+	if env := snapshots.environment; env != nil {
+		source := diagnosticSource{Name: "environment", Issues: env.issues()}
+		data, err := json.MarshalIndent(env, "", "  ")
+		if err != nil {
+			source.Issues = append(source.Issues, "环境摘要生成失败")
+		} else {
+			if err := write("environment.json", data); err != nil {
+				return nil, err
+			}
+			source.Records, source.Files = 1, 1
+		}
+		sources = append(sources, source)
+	}
 	manifest := struct {
 		Build          buildinfo.Info     `json:"build"`
 		Range          diagnosticRange    `json:"range"`
@@ -165,6 +188,10 @@ func writeDiagnosticArchive(ctx context.Context, w io.Writer, input diagnosticRa
 		return nil, err
 	}
 	explanation := fmt.Sprintf("时间范围：[ %s, %s )，包含开始、不包含结束。\n数据库按请求到达时间筛选，保留读取快照时的字段，null 完成时间表示尚无结束记录；时间戳为 Unix 毫秒。\nSWD 按记录内的时区解析；VRC 无时区时间按本机时区 %s 解释，无法还原历史时区变更。\n各来源分别读取，不构成跨来源的原子快照；文件只读取打开时的大小，不等待后续日志。\n无匹配记录不证明期间没有活动，日志级别、保留清理和读取失败都可能影响结果；详见 manifest.json。\n资料未自动脱敏，可能包含本机路径、玩家、房间和链接信息，分享前请检查。\n", time.UnixMilli(input.From).Format(time.RFC3339), time.UnixMilli(input.To).Format(time.RFC3339), time.Local)
+	explanation += "manifest.json 各来源的 firstAt、lastAt 为本次实际导出记录的最早、最晚时间（Unix 毫秒）。二者之间可能有缺口；truncated 表示读取中途截断。\n"
+	if snapshots.environment != nil {
+		explanation += "environment.json 记录导出时的系统、网络、游戏接入、日志与保留策略，以及本次运行已有的请求和连通性观测。只有系统事件按所选时段筛选。请按各自的时间解读，不能据此还原故障当时的环境。\n检查项标有采集时间和状态；不可用、超时或部分读取不表示没有问题。网络接口编号仅在此文件内有效，当前选路不代表实际连接路径，相关进程存在不表示正在加速。\n"
+	}
 	if snapshots.gameResolution != nil {
 		explanation += "manifest.json 中的 gameResolution 为导出时最近一次系统解析快照，不受所选时间范围限制。result 是单次结果，issue 是复查确认后仍未恢复的异常。\n"
 	}
@@ -240,7 +267,8 @@ func collectDiagnosticLogs(ctx context.Context, z *zip.Writer, kind, dir string,
 			result.Issues = append(result.Issues, err.Error())
 			continue
 		}
-		scanner := bufio.NewScanner(io.LimitReader(f, info.Size()))
+		reader := &io.LimitedReader{R: f, N: info.Size()}
+		scanner := bufio.NewScanner(reader)
 		scanner.Buffer(make([]byte, 64*1024), 4<<20)
 		selected, known := false, false
 		var output io.Writer
@@ -276,12 +304,20 @@ func collectDiagnosticLogs(ctx context.Context, z *zip.Writer, kind, dir string,
 			}
 			if ok {
 				result.Records++
+				if result.FirstAt == 0 || stamp.UnixMilli() < result.FirstAt {
+					result.FirstAt = stamp.UnixMilli()
+				}
+				result.LastAt = max(result.LastAt, stamp.UnixMilli())
 			}
 		}
 		readErr := scanner.Err()
 		f.Close()
 		if readErr != nil {
+			result.Truncated = true
 			result.Issues = append(result.Issues, name+": "+readErr.Error())
+		} else if reader.N > 0 {
+			result.Truncated = true
+			result.Issues = append(result.Issues, name+": 读取期间文件缩短")
 		}
 		if unparsed > 0 {
 			result.Issues = append(result.Issues, fmt.Sprintf("%s: %d 行无法确定时间，已跳过", name, unparsed))

@@ -57,7 +57,13 @@ func hasManagedHosts(data string) bool { return inspectHosts(data).Managed }
 // Only the playback API is mapped. Keep recognizing edited managed entries
 // even in a conflict so restoration can report unsafe changes.
 func inspectHosts(data string) HostsStatus {
+	s, _ := inspectHostMappings(data)
+	return s
+}
+
+func inspectHostMappings(data string) (HostsStatus, int) {
 	var s HostsStatus
+	entries := 0
 	for _, line := range strings.Split(data, "\n") {
 		body, _, _ := strings.Cut(line, "#")
 		fields := strings.Fields(body)
@@ -68,6 +74,7 @@ func inspectHosts(data string) HostsStatus {
 			if !strings.EqualFold(strings.TrimSuffix(host, "."), catalogmeta.UdonHost) {
 				continue
 			}
+			entries++
 			s.Managed = s.Managed || strings.Contains(line, marker)
 			ip := fields[0]
 			if (ip != gatewayIP && ip != legacyGatewayIP) || (s.mappedIP != "" && s.mappedIP != ip) {
@@ -86,7 +93,7 @@ func inspectHosts(data string) HostsStatus {
 	default:
 		s.Message = "尚未接入游戏，请在加速页点击「开始加速」。"
 	}
-	return s
+	return s, entries
 }
 
 func (h *hostsController) status() HostsStatus {

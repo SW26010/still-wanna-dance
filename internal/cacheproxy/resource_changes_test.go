@@ -85,7 +85,8 @@ func demandPublicationLog(count *atomic.Int32) *slog.Logger {
 func TestDownloadLeaseRenewalIgnoresOrdinaryReplans(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := testSessionServer(t, blocksched.Config{SoftLimit: 1})
-		w, _ := futureGET(t, s, "content", 4)
+		// Span multiple renewal batches and a final individual update.
+		w, _ := futureGET(t, s, "content", 257)
 		start := time.Now()
 		plan, _, _ := w.plan(start)
 		var publications atomic.Int32
@@ -119,6 +120,106 @@ func TestDownloadLeaseRenewalIgnoresOrdinaryReplans(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestSessionRenewalKeepsIndependentChangesAndRecoversLostHandles(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := testSessionServer(t, blocksched.Config{SoftLimit: 1})
+		w, _ := futureGET(t, s, "content", 5)
+		start := time.Now()
+		plan, changed, active := w.plan(start)
+		if _, _, err := w.reconcile(plan, start, changed, active); err != nil {
+			t.Fatal(err)
+		}
+
+		time.Sleep(sourceRenewInterval)
+		now := time.Now()
+		plan, changed, active = w.plan(now)
+		// One task survives the loss of its ordinary handle, another has
+		// already retired by the time the renewal reaches the scheduler.
+		shared := w.jobs[1].task
+		hold := shared.Add(blocksched.Need{ReadyBy: start.Add(2 * time.Hour), LeaseUntil: start.Add(time.Hour)})
+		w.jobs[1].merged.Close()
+		w.jobs[2].task.Close()
+		// A new rolling clock has the same displayed need-by at publication.
+		use := plan[3]
+		offset := use.need.ReadyBy.Sub(now)
+		use.need.ReadyBy = time.Time{}
+		use.need.Rolling = blocksched.RollingDeadline{Base: now, Offset: offset}
+		plan[3] = use
+		delete(plan, 4)
+		if _, _, err := w.reconcile(plan, now, changed, active); err != nil {
+			t.Fatal(err)
+		}
+		hold.Close()
+		if w.capacity == nil || w.jobs[2].merged != nil {
+			t.Fatal("retired task reported a successful renewal")
+		}
+		if err := w.jobs[4].task.Err(); err != context.Canceled || time.Now() != now {
+			t.Fatal("withdrawal delayed by renewal", err)
+		}
+		time.Sleep(time.Second)
+		if got := s.scheduler.TaskNeedBy(w.reads.Key(3)); got != time.Now().Add(offset) {
+			t.Fatal("changed clock treated as a lease extension", got)
+		}
+		// Waiting on one task's Err can advance the clock past the other's exit.
+		tasks := []*blocksched.Task{w.jobs[0].task, shared}
+		deadline := start.Add(40 * time.Second)
+		time.Sleep(time.Until(deadline) - time.Nanosecond)
+		synctest.Wait()
+		for block, task := range tasks {
+			select {
+			case <-task.Done():
+				t.Fatalf("block %d ended before lease expiry: %v", block, task.Err())
+			default:
+			}
+		}
+		time.Sleep(time.Nanosecond)
+		synctest.Wait()
+		for block, task := range tasks {
+			select {
+			case <-task.Done():
+				if err := task.Err(); err != context.Canceled {
+					t.Fatalf("block %d ended with %v at lease expiry", block, err)
+				}
+			default:
+				t.Fatalf("block %d still active at lease expiry", block)
+			}
+		}
+	})
+}
+
+// Measure one confirmation of a stable rolling queue outside the window,
+// including projection and scheduler calls but excluding initial registration.
+func BenchmarkSessionLeaseRenewal(b *testing.B) {
+	for _, blocks := range []int64{64, 1024} {
+		b.Run(fmt.Sprint(blocks), func(b *testing.B) {
+			s := testSessionServer(b, blocksched.Config{SoftLimit: 16, GrowInterval: 250 * time.Millisecond})
+			v := video{key: "queued", size: blocks * s.cfg.BlockSize}
+			now := time.Now()
+			s.queueStart = now
+			s.prefetchSources = map[string]*queueSource{"1": {
+				startAt: now.Add(time.Hour), timing: estimateMediaTiming(v.size, 0),
+				use: useSpan{v.key, 0, blocks},
+			}}
+			w := testResourceSession(b, s, v)
+			confirm := func() {
+				if err := w.reapCompleted(); err != nil {
+					b.Fatal(err)
+				}
+				plan, changed, active := w.plan(now)
+				if _, retry, err := w.reconcile(plan, now, changed, active); err != nil || retry || len(w.jobs) != int(blocks) {
+					b.Fatal("unexpected session state", err, retry, len(w.jobs))
+				}
+			}
+			confirm()
+			b.ReportAllocs()
+			for b.Loop() {
+				now = now.Add(sourceRenewInterval)
+				confirm()
+			}
+		})
+	}
 }
 
 func TestResourceSnapshotRejectsOnlyRelevantChanges(t *testing.T) {

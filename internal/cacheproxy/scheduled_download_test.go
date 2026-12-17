@@ -23,7 +23,7 @@ func testSession(t *testing.T) (*downloadSession, *Server) {
 	return testResourceSession(t, s, video{key: "content", size: 20 * rangeBlockSize}), s
 }
 
-func testSessionServer(t *testing.T, cfg blocksched.Config) *Server {
+func testSessionServer(t testing.TB, cfg blocksched.Config) *Server {
 	t.Helper()
 	s := &Server{Store: &Store{}, cfg: Config{DownloadTimeout: time.Hour, BlockSize: DefaultBlockSize, LocalProtectionGrace: DefaultLocalProtectionGrace}, capacityChanged: make(chan struct{}), scheduler: blocksched.New(cfg)}
 	s.client, s.requests = &http.Client{}, new(requestActivity)
@@ -42,7 +42,7 @@ func testSessionServer(t *testing.T, cfg blocksched.Config) *Server {
 	return s
 }
 
-func testResourceSession(t *testing.T, s *Server, v video) *downloadSession {
+func testResourceSession(t testing.TB, s *Server, v video) *downloadSession {
 	t.Helper()
 	if v.host == "" {
 		v.host = "play.udon.dance"

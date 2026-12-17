@@ -3,7 +3,7 @@ package cacheproxy
 import (
 	"context"
 	"errors"
-	"sort"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -170,40 +170,38 @@ func (w *downloadSession) reconcile(plan map[int64]blockUse, now time.Time, chan
 	w.capacity = nil
 	order := make([]int64, 0, len(plan))
 	for block := range plan {
-		order = append(order, block)
+		if j := w.jobs[block]; j == nil || j.task == nil {
+			order = append(order, block)
+		}
 	}
-	w.reads.OrderRegistration(order)
+	if len(order) > 1 {
+		w.reads.OrderRegistration(order)
+	}
 	for _, block := range order {
 		j := w.jobs[block]
 		if j == nil {
 			j = &scheduledBlock{}
 		}
-		if j.task == nil {
-			j.nextExpiry = plan[block].nextExpiry
-			if err := w.submit(block, j, plan[block].need); err != nil {
-				if errors.Is(err, blocksched.ErrCapacity) {
-					w.capacity = capacity
-					continue
-				}
-				return until, false, err
+		j.nextExpiry = plan[block].nextExpiry
+		if err := w.submit(block, j, plan[block].need); err != nil {
+			if errors.Is(err, blocksched.ErrCapacity) {
+				w.capacity = capacity
+				continue
 			}
+			return until, false, err
 		}
 	}
 	order = order[:0]
-	for block := range w.jobs {
-		order = append(order, block)
-	}
-	sort.Slice(order, func(i, j int) bool { return order[i] < order[j] })
-	updates := make(map[int64]blocksched.Need, len(order))
-	for _, block := range order {
-		j := w.jobs[block]
+	for block, j := range w.jobs {
 		if j.retiring {
 			continue
 		}
-		j.nextExpiry = plan[block].nextExpiry
-		n := plan[block].need
-		until = maxTime(until, n.LeaseUntil)
-		updates[block] = n
+		use := plan[block]
+		j.nextExpiry = use.nextExpiry
+		until = maxTime(until, use.need.LeaseUntil)
+		if j.merged == nil || j.published != use.need || !use.need.LeaseUntil.After(now) {
+			order = append(order, block)
+		}
 	}
 
 	// Stop accepting readers before canceling the last tasks or waiting for
@@ -212,12 +210,20 @@ func (w *downloadSession) reconcile(plan map[int64]blockUse, now time.Time, chan
 	if !active && len(plan) == 0 && !until.After(now) && !w.s.preemptFlight(w.f, changed) {
 		return until, true, nil
 	}
-	for _, block := range order {
-		n, ok := updates[block]
-		if !ok {
+	slices.Sort(order)
+	for len(order) > 0 {
+		if renewed := w.renewPrefix(order, plan, now); len(renewed) > 0 {
+			for i, ok := range renewed {
+				block := order[i]
+				w.finishUpdate(block, plan[block].need, ok, capacity)
+			}
+			order = order[len(renewed):]
 			continue
 		}
+		block := order[0]
+		order = order[1:]
 		j := w.jobs[block]
+		n := plan[block].need
 		if !n.LeaseUntil.After(now) {
 			if j.merged != nil {
 				j.merged.Close()
@@ -234,27 +240,55 @@ func (w *downloadSession) reconcile(plan map[int64]blockUse, now time.Time, chan
 		if j.task == nil {
 			continue // Registration above is waiting for scheduler capacity.
 		}
-		if j.merged != nil && j.published == n {
-			continue
-		}
-		if j.merged == nil || !j.merged.Update(n) {
-			j.merged = j.task.Add(n)
-			if !j.merged.Accepted() {
-				// A retired task will report Done after cleanup. A task kept
-				// alive by local reads can instead be waiting for ordinary
-				// demand capacity; failed registration must not cancel it.
-				j.merged = nil
-				w.capacity = capacity
-				continue
-			}
-		}
-		j.published = n
-		w.logDemand(block, j)
+		updated := j.merged != nil && j.merged.Update(n)
+		w.finishUpdate(block, n, updated, capacity)
 	}
 	if previous != nil && !next.Equal(*previous) {
 		w.admissionCheck.Store(&next)
 	}
 	return until, false, nil
+}
+
+// Only combine consecutive extensions to the session horizon. A withdrawal
+// or clock change retains its position in the publication order.
+func (w *downloadSession) renewPrefix(order []int64, plan map[int64]blockUse, now time.Time) []bool {
+	if len(order) < 2 || !w.leaseUntil.After(now) {
+		return nil
+	}
+	// Give pending reads a turn between large batches.
+	const maxBatch = 128
+	order = order[:min(len(order), maxBatch)]
+	var demands []*blocksched.Demand
+	for _, block := range order {
+		j, n := w.jobs[block], plan[block].need
+		if j.merged == nil || n.LeaseUntil != w.leaseUntil || !n.IsRenewalOf(j.published) {
+			break
+		}
+		if demands == nil {
+			demands = make([]*blocksched.Demand, 0, len(order))
+		}
+		demands = append(demands, j.merged)
+	}
+	if len(demands) < 2 {
+		return nil
+	}
+	return w.s.scheduler.Renew(demands, w.leaseUntil)
+}
+
+func (w *downloadSession) finishUpdate(block int64, n blocksched.Need, updated bool, capacity <-chan struct{}) {
+	j := w.jobs[block]
+	if !updated {
+		j.merged = j.task.Add(n)
+		if !j.merged.Accepted() {
+			// A retired task reports Done after cleanup. A task held by a
+			// reader can wait for ordinary demand capacity without cancellation.
+			j.merged = nil
+			w.capacity = capacity
+			return
+		}
+	}
+	j.published = n
+	w.logDemand(block, j)
 }
 
 func maxTime(a, b time.Time) time.Time {

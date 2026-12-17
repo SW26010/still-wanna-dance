@@ -404,10 +404,8 @@ func TestBlockRetryLogsBodyFailureWithoutQuery(t *testing.T) {
 	t.Fatal("missing retry evidence")
 }
 
-type brokenWriter struct{ header http.Header }
+type brokenWriter struct{ *httptest.ResponseRecorder }
 
-func (w brokenWriter) Header() http.Header       { return w.header }
-func (w brokenWriter) WriteHeader(int)           {}
 func (w brokenWriter) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
 
 func TestLogsClientWriteFailureAfter200(t *testing.T) {
@@ -415,7 +413,7 @@ func TestLogsClientWriteFailureAfter200(t *testing.T) {
 	if _, err := s.Prefetch(context.Background(), videoURL(payload)); err != nil {
 		t.Fatal(err)
 	}
-	s.ServeHTTP(brokenWriter{make(http.Header)}, httptest.NewRequest("GET", videoURL(payload), nil))
+	s.ServeHTTP(brokenWriter{httptest.NewRecorder()}, httptest.NewRequest("GET", videoURL(payload), nil))
 	s.Close()
 	for _, r := range logs.records(t) {
 		if r["event_name"] == "request_finished" {

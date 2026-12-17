@@ -57,8 +57,10 @@ func TestSongRetryKeepsSelectedResource(t *testing.T) {
 					}
 				} else {
 					w := requestContext(ctx, s, http.MethodGet, "http://api.udon.dance/Api/Songs/play?id=42", nil)
-					if changed && w.Code < 400 || !changed && (w.Code != http.StatusOK || w.Body.String() != body) {
-						t.Fatalf("changed=%v, status=%d body=%q", changed, w.Code, w.Body.String())
+					if changed {
+						assertFullGETAbortedBeforeBody(t, w)
+					} else {
+						assertResponse(t, w, http.StatusOK, body)
 					}
 				}
 				if changed && freshRequests.Load() != 0 || !changed && freshRequests.Load() == 0 {
@@ -198,8 +200,9 @@ func testGETAddressRetryDeadline(t *testing.T, publishDuringLookup bool) {
 		}
 		return
 	}
-	if r := receiveDemandEvent(t, response); r.Code != http.StatusGatewayTimeout || !errors.Is(context.Cause(old.ctx), errSourceExpired) || freshRequests.Load() != 0 {
-		t.Fatalf("replacement revived expired GET: status=%d cause=%v requests=%d", r.Code, context.Cause(old.ctx), freshRequests.Load())
+	assertFullGETAbortedBeforeBody(t, receiveDemandEvent(t, response))
+	if !errors.Is(context.Cause(old.ctx), errSourceExpired) || freshRequests.Load() != 0 {
+		t.Fatalf("replacement revived expired GET: cause=%v requests=%d", context.Cause(old.ctx), freshRequests.Load())
 	}
 	if handoffs := snapshotUseHandoffs(s); len(handoffs) != 1 || handoffs[0].span != old.useSpan() {
 		t.Fatal("source deadline did not hand off the waiting GET's remaining range", handoffs)

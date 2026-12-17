@@ -155,9 +155,7 @@ func TestImportDuringUpstreamReadPreservesGETDeadline(t *testing.T) {
 	}
 	s.notifyResourceChangedLocked(v.key)
 	s.mu.Unlock()
-	if w := receiveDemandEvent(t, done); w.Code != http.StatusGatewayTimeout || w.aborted {
-		t.Fatalf("GET awaiting the missing block: status=%d aborted=%v", w.Code, w.aborted)
-	}
+	assertFullGETAbortedBeforeBody(t, receiveDemandEvent(t, done))
 	receiveDemandEvent(t, closed)
 	assertResponse(t, requestContext(ctx, s, http.MethodGet, videoURL(payload), nil), http.StatusOK, payload)
 	if calls := upstream.Load(); calls != 1 {

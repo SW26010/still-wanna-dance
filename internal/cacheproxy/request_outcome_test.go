@@ -59,13 +59,15 @@ func TestRequestTerminalFailureHistory(t *testing.T) {
 					})}
 				}
 				w := &outcomeWriter{ResponseRecorder: httptest.NewRecorder(), afterWrite: signal}
+				req := httptest.NewRequest("GET", videoURL(body), nil).WithContext(ctx)
 				if !afterBody {
-					w.afterWrite = cancel // Service reason must survive a later disconnect.
+					req.Header.Set("Range", "bytes=0-") // Hold headers until a block is readable.
+					w.afterWrite = cancel               // Service reason must survive a later disconnect.
 				}
 				var crash any
 				func() {
 					defer func() { crash = recover() }()
-					s.ServeHTTP(w, httptest.NewRequest("GET", videoURL(body), nil).WithContext(ctx))
+					s.ServeHTTP(w, req)
 				}()
 				if afterBody && (crash != http.ErrAbortHandler || w.Body.Len() == 0) || !afterBody && crash != nil {
 					t.Fatalf("crash=%v bytes=%d", crash, w.Body.Len())

@@ -33,41 +33,57 @@ func formalCatalog(t *testing.T, s *Server, v video) {
 	}
 }
 
-func TestPlayerOwnerHeadersBeforeMissingBody(t *testing.T) {
-	release := make(chan struct{})
-	unblock := sync.OnceFunc(func() { close(release) })
-	s, _ := setup(t, func(w http.ResponseWriter, r *http.Request) {
-		select {
-		case <-release:
-			serveFixtureContent(w, r, payload)
-		case <-r.Context().Done():
-		}
-	})
-	s.playerRole = vrclog.Owner
-	local := httptest.NewServer(s)
-	defer local.Close()
-	defer unblock()
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	r, err := http.NewRequestWithContext(ctx, "GET", local.URL+strings.TrimPrefix(videoURL(payload), "http://play.udon.dance"), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	r.Host = "play.udon.dance"
-	r.Header.Set("User-Agent", "NSPlayer/12")
-	r.Header.Set("Range", "bytes=4-")
-	response, err := local.Client().Do(r)
-	if err != nil {
-		t.Fatal("owner headers before first block", err)
-	}
-	defer response.Body.Close()
-	if response.StatusCode != 206 || response.Header.Get("Content-Range") != "bytes 4-35/36" {
-		t.Fatal(response.StatusCode, response.Header)
-	}
-	unblock()
-	body, err := io.ReadAll(response.Body)
-	if err != nil || string(body) != payload[4:] {
-		t.Fatal(string(body), err)
+func TestVideoHeadersBeforeMissingBody(t *testing.T) {
+	for _, tc := range []struct {
+		name, agent, span  string
+		role               vrclog.PlayerRole
+		status             int
+		contentRange, want string
+	}{
+		{"plain GET", "test-client", "", vrclog.Follower, 200, "", payload},
+		{"player GET", "NSPlayer/12", "", vrclog.Follower, 200, "", payload},
+		{"owner range", "NSPlayer/12", "bytes=4-", vrclog.Owner, 206, "bytes 4-35/36", payload[4:]},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			release := make(chan struct{})
+			unblock := sync.OnceFunc(func() { close(release) })
+			s, _ := setup(t, func(w http.ResponseWriter, r *http.Request) {
+				select {
+				case <-release:
+					serveFixtureContent(w, r, payload)
+				case <-r.Context().Done():
+				}
+			})
+			s.playerRole = tc.role
+			local := httptest.NewServer(s)
+			defer local.Close()
+			defer unblock()
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			r, err := http.NewRequestWithContext(ctx, "GET", local.URL+strings.TrimPrefix(videoURL(payload), "http://play.udon.dance"), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.Host = "play.udon.dance"
+			r.Header.Set("User-Agent", tc.agent)
+			if tc.span != "" {
+				r.Header.Set("Range", tc.span)
+			}
+			response, err := local.Client().Do(r)
+			if err != nil {
+				t.Fatal("headers before first block", err)
+			}
+			defer response.Body.Close()
+			if response.StatusCode != tc.status || response.Header.Get("Content-Range") != tc.contentRange ||
+				response.ContentLength != int64(len(tc.want)) || response.Header.Get("Content-Type") != "video/mp4" {
+				t.Fatal(response.StatusCode, response.Header)
+			}
+			unblock()
+			body, err := io.ReadAll(response.Body)
+			if err != nil || string(body) != tc.want {
+				t.Fatal(string(body), err)
+			}
+		})
 	}
 }
 

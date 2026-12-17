@@ -55,8 +55,11 @@ func TestPersistedURLRedirectTrustIsTaskScoped(t *testing.T) {
 				if w.Code != 200 || w.Body.String() != payload || bodies.Load() != 1 {
 					t.Fatalf("status=%d bodies=%d", w.Code, bodies.Load())
 				}
-			} else if w.Code < 400 || ctx.Err() == nil || bodies.Load() != 0 {
-				t.Fatalf("untrusted redirect accepted: status=%d bodies=%d", w.Code, bodies.Load())
+			} else {
+				assertFullGETAbortedBeforeBody(t, w)
+				if ctx.Err() == nil || bodies.Load() != 0 {
+					t.Fatalf("untrusted redirect accepted: err=%v bodies=%d", ctx.Err(), bodies.Load())
+				}
 			}
 			if w := request(s, "GET", target, nil); w.Code != 400 {
 				t.Fatalf("inbound permissions widened: %d", w.Code)

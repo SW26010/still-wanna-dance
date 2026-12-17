@@ -271,8 +271,9 @@ func TestPreviewRejectsNewVersionWithoutInvalidatingObservation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
 	defer cancel()
 	w := previewResponseContext(ctx, s, target, nil)
-	if w.Code < 400 || ctx.Err() == nil || downloads.Load() != 0 {
-		t.Fatal(w.Code, w.Body.String(), downloads.Load())
+	assertFullGETAbortedBeforeBody(t, w)
+	if ctx.Err() == nil || downloads.Load() != 0 {
+		t.Fatal(ctx.Err(), downloads.Load())
 	}
 	urls, err := s.Store.SongURLs(context.Background(), 1, "")
 	if err != nil || len(urls) != 1 || urls[0].MD5 == target.Resource {
@@ -440,16 +441,13 @@ func TestPreviewAndGameShareFlightWithIndependentIdentityAndCancellation(t *test
 			target := seedPreview(t, s, payload)
 			previewCtx, cancelPreview := context.WithCancel(t.Context())
 			defer cancelPreview()
-			gameDone, previewDone := make(chan *httptest.ResponseRecorder, 1), make(chan *httptest.ResponseRecorder, 1)
+			gameDone, previewDone := make(chan *responseRecorder, 1), make(chan *responseRecorder, 1)
 			run := func(preview bool) {
 				go func() {
-					w := httptest.NewRecorder()
 					if preview {
-						s.ServePreview(w, httptest.NewRequest("GET", "http://127.0.0.1/media/preview", nil).WithContext(previewCtx), target)
-						previewDone <- w
+						previewDone <- previewResponseContext(previewCtx, s, target, nil)
 					} else {
-						s.ServeHTTP(w, httptest.NewRequest("GET", "http://api.udon.dance/Api/Songs/play?id=1", nil))
-						gameDone <- w
+						gameDone <- request(s, http.MethodGet, "http://api.udon.dance/Api/Songs/play?id=1", nil)
 					}
 				}()
 			}
@@ -493,9 +491,7 @@ func TestPreviewAndGameShareFlightWithIndependentIdentityAndCancellation(t *test
 			close(gate)
 			select {
 			case w := <-gameDone:
-				if w.Code != 200 || w.Body.String() != payload {
-					t.Fatal(w.Code, w.Body.String())
-				}
+				assertResponse(t, w, http.StatusOK, payload)
 			case <-time.After(5 * time.Second):
 				t.Fatal("game was canceled with preview")
 			}

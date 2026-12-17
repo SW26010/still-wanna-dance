@@ -101,11 +101,30 @@ func assertResponse(t *testing.T, w *responseRecorder, status int, body string) 
 	}
 }
 
+func assertFullGETAbortedBeforeBody(t *testing.T, w *responseRecorder) {
+	t.Helper()
+	if !w.Flushed || !w.aborted || w.Code != http.StatusOK || w.Body.Len() != 0 {
+		t.Fatalf("expected flushed 200 interrupted before first byte, got status=%d flushed=%v aborted=%v bytes=%d", w.Code, w.Flushed, w.aborted, w.Body.Len())
+	}
+}
+
 func assertNoPartial(t *testing.T, dir string) {
 	t.Helper()
 	files, err := filepath.Glob(filepath.Join(dir, "*.part"))
 	if err != nil || len(files) != 0 {
 		t.Fatalf("partials %v, err %v", files, err)
+	}
+}
+
+func TestCachedVideoFlushesFullGETHeaders(t *testing.T) {
+	s, cfg := setup(t, nil)
+	writeTestFile(t, cfg.videoFile(videoKey(payload)), payload)
+	rec := httptest.NewRecorder()
+	firstFlush := -1
+	w := &playerHeaderWriter{ResponseRecorder: rec, flushed: sync.OnceFunc(func() { firstFlush = rec.Body.Len() })}
+	s.ServeHTTP(w, httptest.NewRequest(http.MethodGet, videoURL(payload), nil))
+	if firstFlush != 0 || rec.Code != http.StatusOK || rec.Body.String() != payload || rec.Header().Get("X-SWD-Cache") != "HIT" {
+		t.Fatalf("first flush at %d bytes, status=%d headers=%v body=%q", firstFlush, rec.Code, rec.Header(), rec.Body)
 	}
 }
 
@@ -277,9 +296,8 @@ func TestSharedDownloadSurvivesClientCancellation(t *testing.T) {
 		}
 	})
 	ctx, cancel := context.WithCancel(context.Background())
-	r := httptest.NewRequest("GET", videoURL(payload), nil).WithContext(ctx)
 	firstDone := make(chan struct{})
-	go func() { s.ServeHTTP(httptest.NewRecorder(), r); close(firstDone) }()
+	go func() { requestContext(ctx, s, "GET", videoURL(payload), nil); close(firstDone) }()
 	<-started
 	cancel()
 	select {
@@ -345,9 +363,9 @@ func TestOwnershipCapacityTimeoutAndShutdown(t *testing.T) {
 	if w.Code != 503 {
 		t.Fatal(w.Code)
 	}
-	w = <-done
-	if ctx.Err() == nil || w.Code < 400 {
-		t.Fatal(w.Code)
+	assertFullGETAbortedBeforeBody(t, <-done)
+	if ctx.Err() == nil {
+		t.Fatal("request ended before client timeout")
 	}
 	s.wg.Wait()
 	s.mu.Lock()

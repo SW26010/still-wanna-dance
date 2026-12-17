@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"strings"
 	"sync"
@@ -55,7 +54,7 @@ func TestPreviewGrowthDoesNotWaitForResponseHeaders(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		s.ServePreview(httptest.NewRecorder(), httptest.NewRequest("GET", "http://127.0.0.1/media/preview", nil).WithContext(ctx), target)
+		previewResponseContext(ctx, s, target, nil)
 	}()
 	defer func() { cancel(); <-done }()
 	for range 16 {

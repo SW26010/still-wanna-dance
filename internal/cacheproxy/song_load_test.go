@@ -54,8 +54,8 @@ func TestSongLoadingShortCachedRangeRecoversBeforeBody(t *testing.T) {
 			failed := make(chan struct{}, 1)
 			headers := make(chan struct{})
 			flushed := sync.OnceFunc(func() { close(headers) })
-			if !tc.owner {
-				flushed() // Ordinary responses can hold headers until the body is ready.
+			if tc.requestedRange != "" && !tc.owner {
+				flushed() // Ordinary Range responses wait for readable data.
 			}
 			var queries, freshDownloads atomic.Int32
 			s, _ := setup(t, func(w http.ResponseWriter, r *http.Request) {
@@ -459,17 +459,14 @@ func TestCachedCandidatesOnlyUseCFEntry(t *testing.T) {
 					t.Fatal(err)
 				}
 			case "playback":
-				w := httptest.NewRecorder()
-				s.ServeHTTP(w, httptest.NewRequest("GET", "http://api.udon.dance/Api/Songs/play?id=42&node=nya", nil).WithContext(ctx))
-				if w.Code < 400 || ctx.Err() == nil {
-					t.Fatal(w.Code, w.Body.String())
-				}
+				w := requestContext(ctx, s, http.MethodGet, "http://api.udon.dance/Api/Songs/play?id=42&node=nya", nil)
+				assertFullGETAbortedBeforeBody(t, w)
 			case "preview":
 				target := PreviewTarget{Resource: fmt.Sprintf("%x", md5.Sum([]byte(payload))), Size: int64(len(payload)), AdmissionSongID: "42"}
-				w := previewResponseContext(ctx, s, target, nil)
-				if w.Code < 400 || ctx.Err() == nil {
-					t.Fatal(w.Code, w.Body.String())
-				}
+				assertFullGETAbortedBeforeBody(t, previewResponseContext(ctx, s, target, nil))
+			}
+			if ctx.Err() == nil {
+				t.Fatal("request ended before client timeout")
 			}
 			if forbidden.Load() != 0 {
 				t.Fatal("used a cached URL from another entry")

@@ -7,7 +7,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -114,11 +113,9 @@ func TestExpiredGETKeepsValidBlockExecution(t *testing.T) {
 			v, _ := s.parseResolved(r)
 			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 			defer cancel()
-			response := httptest.NewRecorder()
-			getResult := make(chan any, 1)
+			getResult := make(chan *responseRecorder, 1)
 			go func() {
-				defer func() { getResult <- recover() }()
-				s.ServeHTTP(response, httptest.NewRequest("GET", videoURL(body), nil).WithContext(ctx))
+				getResult <- requestContext(ctx, s, http.MethodGet, videoURL(body), nil)
 			}()
 			receiveDemandEvent(t, prefix)
 			// Pre-age only the source input, after both real HTTP bodies start.
@@ -138,8 +135,9 @@ func TestExpiredGETKeepsValidBlockExecution(t *testing.T) {
 			if old == nil {
 				t.Fatal("HTTP request did not register its GET source")
 			}
-			if crash := receiveDemandEvent(t, getResult); crash != nil || response.Code != http.StatusGatewayTimeout || !errors.Is(context.Cause(old.ctx), errSourceExpired) || ctx.Err() != nil {
-				t.Fatal("GET lost its service expiry response", crash, response.Code, context.Cause(old.ctx))
+			assertFullGETAbortedBeforeBody(t, receiveDemandEvent(t, getResult))
+			if !errors.Is(context.Cause(old.ctx), errSourceExpired) || ctx.Err() != nil {
+				t.Fatal("GET lost its service expiry cause", context.Cause(old.ctx), ctx.Err())
 			}
 			f := old.flight
 			s.mu.Lock()

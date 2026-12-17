@@ -396,7 +396,8 @@ func (s *Server) serveVideo(w http.ResponseWriter, r *http.Request, preview *pre
 			}
 		}
 	}
-	log := requestLog.With("host", r.Host, "path", r.URL.Path, "range", r.Header.Get("Range"), "user_agent", r.UserAgent())
+	rangeHeader := r.Header.Get("Range")
+	log := requestLog.With("host", r.Host, "path", r.URL.Path, "range", rangeHeader, "user_agent", r.UserAgent())
 	response := &responseWriter{ResponseWriter: w, started: start}
 	clientContext := r.Context()
 	w = response
@@ -447,11 +448,11 @@ func (s *Server) serveVideo(w http.ResponseWriter, r *http.Request, preview *pre
 		http.Redirect(w, r, u.String(), http.StatusTemporaryRedirect)
 		return
 	}
-	event := usageEvent{at: start.UnixMilli(), method: r.Method, rangeHeader: r.Header.Get("Range")}
+	event := usageEvent{at: start.UnixMilli(), method: r.Method, rangeHeader: rangeHeader}
 	if r.Method == http.MethodGet {
 		var finish func()
 		origin, _ := r.Context().Value(playbackOriginKey{}).(playbackOrigin)
-		response.current, finish = s.beginGET(id, start, r.Header.Get("Range"), origin)
+		response.current, finish = s.beginGET(id, start, rangeHeader, origin)
 		defer finish()
 	}
 	defer func() {
@@ -514,33 +515,32 @@ func (s *Server) serveVideo(w http.ResponseWriter, r *http.Request, preview *pre
 		return
 	}
 	// Avoid unbounded multipart response amplification. Single ranges use net/http semantics.
-	if strings.Contains(r.Header.Get("Range"), ",") {
+	if strings.Contains(rangeHeader, ",") {
 		w.Header().Set("Content-Range", fmt.Sprintf("bytes */%d", v.size))
 		http.Error(w, "multiple ranges are not supported", 416)
 		return
 	}
-	if r.Method == http.MethodGet {
-		ctx, timingErr := s.playbackContext(r, v, start)
-		if timingErr != nil {
-			response.recordFailure(clientContext, timingErr)
-			http.Error(w, "playback metadata unavailable", cacheErrorStatus(timingErr))
+	ctx, err := s.playbackContext(r, v, start)
+	if err != nil {
+		response.recordFailure(clientContext, err)
+		http.Error(w, "playback metadata unavailable", cacheErrorStatus(err))
+		return
+	}
+	r = r.WithContext(ctx)
+	if preview != nil {
+		if clock, _ := ctx.Value(playbackClockKey{}).(*playbackClock); clock == nil {
+			w.Header().Set("Content-Range", fmt.Sprintf("bytes */%d", v.size))
+			http.Error(w, "invalid range", http.StatusRequestedRangeNotSatisfiable)
 			return
 		}
-		r = r.WithContext(ctx)
-		if preview != nil {
-			if clock, _ := ctx.Value(playbackClockKey{}).(*playbackClock); clock == nil {
-				w.Header().Set("Content-Range", fmt.Sprintf("bytes */%d", v.size))
-				http.Error(w, "invalid range", http.StatusRequestedRangeNotSatisfiable)
-				return
-			}
-		}
 	}
-	if s.admitPlayerGET(response, r, v, preview, log) {
+	fullGET := rangeHeader == ""
+	if !fullGET && s.admitPlayerGET(response, r, v, preview, log) {
 		return
 	}
 	s.pinVideo(v)
 	defer func() { s.releaseVideo(v) }()
-	ctx := context.WithValue(r.Context(), httpGETKey{}, true)
+	ctx = context.WithValue(ctx, httpGETKey{}, true)
 	get, releaseDemand, err := s.addDemand(ctx, v, true)
 	if err != nil {
 		response.recordFailure(clientContext, err)
@@ -550,9 +550,7 @@ func (s *Server) serveVideo(w http.ResponseWriter, r *http.Request, preview *pre
 	defer releaseDemand()
 	r = r.WithContext(context.WithValue(ctx, sourceDemandKey{}, get))
 	response.consumption = &getConsumption{s: s, demand: get, size: v.size}
-	if r.Method == http.MethodGet {
-		s.Store.recordGET(v.songID, v.key)
-	}
+	s.Store.recordGET(v.songID, v.key)
 	var f *flight
 	var stream *spoolReader
 	if v.localOnly {
@@ -565,13 +563,10 @@ func (s *Server) serveVideo(w http.ResponseWriter, r *http.Request, preview *pre
 		}
 	}
 	if !v.localOnly {
-		f, stream, err = s.obtainDemand(r.Context(), v, false, r.Method == http.MethodGet)
+		f, stream, err = s.obtain(r.Context(), v)
 	}
 	if err != nil {
 		response.recordFailure(clientContext, err)
-		if response.status != 0 {
-			panic(http.ErrAbortHandler)
-		}
 		if r.Context().Err() != nil {
 			log.Debug("客户端已断开连接", "event_name", "client_disconnected", "elapsed", time.Since(start))
 			return
@@ -588,6 +583,7 @@ func (s *Server) serveVideo(w http.ResponseWriter, r *http.Request, preview *pre
 				response.waitedForBlock = true
 			}
 		}
+		response.earlyVideoHeaders = fullGET || response.earlyVideoHeaders
 		pending := serveStream(response, r, v, stream)
 		if stream.err != nil {
 			response.recordFailure(clientContext, stream.err)
@@ -612,9 +608,6 @@ func (s *Server) serveVideo(w http.ResponseWriter, r *http.Request, preview *pre
 	if err != nil {
 		response.recordFailure(clientContext, err)
 		log.Error("本地视频打开失败", "event_name", "open_failed", "error", applog.SafeError(err))
-		if response.status != 0 {
-			panic(http.ErrAbortHandler)
-		}
 		if errors.Is(err, errInvalidCache) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			http.Error(w, "file changed or validation interrupted; retry request", http.StatusServiceUnavailable)
 			return
@@ -623,16 +616,10 @@ func (s *Server) serveVideo(w http.ResponseWriter, r *http.Request, preview *pre
 		return
 	}
 	response.sources = &responseSourceCounter{reader: file.sources(s.cfg.BlockSize)}
-	if response.status != 0 {
-		if err := response.copyPromisedBody(w, file.reader()); err != nil {
-			response.recordFailure(clientContext, err)
-			panic(http.ErrAbortHandler)
-		}
-	} else {
-		setVideoHeaders(w, v.key)
-		w.Header().Set("X-SWD-Cache", f.source)
-		http.ServeContent(w, r, v.path, file.info.ModTime(), file.reader())
-	}
+	response.earlyVideoHeaders = fullGET
+	setVideoHeaders(w, v.key)
+	w.Header().Set("X-SWD-Cache", f.source)
+	http.ServeContent(w, r, v.path, file.info.ModTime(), file.reader())
 	if r.Context().Err() != nil {
 		log.Debug("客户端已断开连接", "event_name", "client_disconnected", "cache", f.source, "elapsed", time.Since(start))
 		return
@@ -675,6 +662,13 @@ func (w *responseWriter) WriteHeader(status int) {
 		w.current.response.Store(&getResponse{status: status, expected: w.expectedBytes})
 	}
 	w.ResponseWriter.WriteHeader(status)
+	// A resolver can finish from the video headers alone, before the first block is ready.
+	if w.earlyVideoHeaders && w.expectedBytes != nil {
+		if err := http.NewResponseController(w.ResponseWriter).Flush(); err != nil {
+			w.writeErr = err
+			panic(http.ErrAbortHandler)
+		}
+	}
 }
 
 func (w *responseWriter) Write(p []byte) (int, error) {
@@ -724,20 +718,8 @@ func (w *responseWriter) firstBodyMS() any {
 
 func (w *responseWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
-// A pre-body address retry continues the range selected by ServeContent.
-// Re-evaluating request preconditions against a newly published file could
-// select a different status or byte range from the one already on the wire.
-func (w *responseWriter) copyPromisedBody(dst io.Writer, src io.ReadSeeker) error {
-	g := w.consumption
-	if _, err := src.Seek(g.position, io.SeekStart); err != nil {
-		return err
-	}
-	_, err := io.CopyN(dst, src, g.limit-g.position)
-	return err
-}
-
-// ServeContent chooses the range and status. Normally headers stay private until
-// readable bytes; the owner path commits normal video headers immediately.
+// ServeContent selects the status and range. Only full GETs and owner playback
+// ranges commit video headers before the first readable block.
 type streamResponseWriter struct {
 	http.ResponseWriter
 	header            http.Header
@@ -754,9 +736,6 @@ func (w *streamResponseWriter) WriteHeader(status int) {
 	w.status = status
 	if w.earlyVideoHeaders && (status == http.StatusOK || status == http.StatusPartialContent) {
 		w.commit()
-		if err := http.NewResponseController(w.ResponseWriter).Flush(); err != nil {
-			panic(http.ErrAbortHandler)
-		}
 	}
 }
 func (w *streamResponseWriter) commit() {
@@ -781,15 +760,9 @@ func (w *streamResponseWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
-// Closing here releases failed spools before waiting for a replacement URL.
 func serveStream(w *responseWriter, r *http.Request, v video, stream *spoolReader) *streamResponseWriter {
 	defer stream.Close()
-	pending := &streamResponseWriter{ResponseWriter: w, committed: w.status != 0, earlyVideoHeaders: w.earlyVideoHeaders}
-	if pending.committed {
-		stream.err = w.copyPromisedBody(pending, stream)
-		return pending
-	}
-	pending.header = w.Header().Clone()
+	pending := &streamResponseWriter{ResponseWriter: w, header: w.Header().Clone(), earlyVideoHeaders: w.earlyVideoHeaders}
 	setVideoHeaders(pending, v.key)
 	pending.Header().Set("X-SWD-Cache", "MISS")
 	http.ServeContent(pending, r, v.path, time.Time{}, stream)

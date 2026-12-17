@@ -2413,6 +2413,13 @@
       "reason": "离线 WebUI 的诊断包下载说明列出时段资料、导出时环境和已有检测结果。"
     },
     {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1322934,
+      "sha256": "78c8160c3baefac08696f74f1c19f3d0138cccfbd04bcb74b09b79e720ddda80",
+      "reason": "离线 WebUI 的游戏连接徽章在 hosts 读取失败时保留确认的解析异常，并同时说明读取问题。"
+    },
+    {
       "path": "docs/images/webui-acceleration.png",
       "kind": "readme-screenshot",
       "bytes": 82820,

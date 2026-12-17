@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {mockAPI} from './api';
+import {expectWithClock} from './clock';
 import {navigate} from './navigation';
 
 test('system resolution changes only the game connection badge while acceleration continues',async({page})=>{
@@ -36,6 +37,32 @@ test('system resolution changes only the game connection badge while acceleratio
   await connection.hover();await page.clock.runFor(500);
   await expect(page.getByRole('tooltip')).toContainText(api.state.hosts.message);
   expect(api.calls.filter(c=>/^(activation|hosts|queue)\//.test(c.path)).map(c=>c.path)).toEqual(['activation/enable']);
+});
+
+test('confirmed resolution issues survive hosts read failures and explicit conflicts take precedence',async({page})=>{
+  const api=await mockAPI(page);
+  api.state.running=true;
+  api.state.hosts={ready:false,message:'读取 hosts 失败，文件正由其他进程使用。'};
+  api.state.gameResolution={issue:'mismatch'};
+  await page.clock.install();
+  await page.goto('/');
+  const connection=page.getByRole('status',{name:'游戏连接',exact:true});
+  const tip=page.getByRole('tooltip');
+  await expect(connection).toHaveText('游戏连接：接入失败');
+  await connection.focus();await page.clock.runFor(500);
+  await expect(tip).toContainText('未解析到本地视频服务');
+  await expect(tip).toContainText(api.state.hosts.message);
+  await expect(tip).not.toContainText('UAC');
+  await page.keyboard.press('Escape');await connection.blur();
+  api.state.gameResolution={issue:'unavailable'};
+  await expectWithClock(page,()=>connection.textContent()).toBe('游戏连接：需检查');
+  api.state.hosts={ready:false,conflict:true,message:'发现已有冲突映射。'};
+  api.state.gameResolution={issue:'mismatch'};
+  await expectWithClock(page,()=>connection.textContent()).toBe('游戏连接：接入冲突');
+  await connection.hover();await page.clock.runFor(500);
+  await expect(tip).toContainText('未解析到本地视频服务');
+  await expect(tip).toContainText(api.state.hosts.message);
+  await expect(page.getByRole('button',{name:'停止加速',exact:true})).toBeEnabled();
 });
 
 test('failed acceleration reports rollback failure and the resulting real state',async({page})=>{

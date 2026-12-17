@@ -30,6 +30,7 @@
 | 网易 UU 加速器 Windows 版 | [6.26.0.98 的 VRChat 进程模式与路由模式](research/uu-vrchat-modes-20261217.md)对照 Wintun 与网易 TAP 的选路、hosts、端口、网关启动顺序和退出后的状态 |
 | 小黑盒加速器 Windows 版 | [1.1.108.187 的 VRChat 四种模式与模型加载入口](research/heybox-vrchat-modes-20261217.md)对照文件域名选路、IPv6、hosts、网关启动顺序和退出后仍运行的驱动 |
 | 迅游加速器 Windows 版 | [9.2.1.28 的 VRChat 自动、进程与路由模式](research/xunyou-vrchat-modes-20261217.md)对照同节点自动与手动选择、Wintun 选路、IPv6、网关启动顺序和退出状态 |
+| AK 加速器 Windows 版 | [2.0.3.76 的 VRChat 自动、模式四与模式五](research/ak-vrchat-modes-20261217.md)对照日服和加载异常专用区服的本地转发、Wintun 选路、hosts、网关启停与驱动残留 |
 | [验证机制](live-acceptance-process.md)、[VRC 台账](live-acceptance-backlog.md)、[非 VRC 跟进](validation-followups.md) | 当前验证分工和真正剩余的场景；不在其他文档重复维护待验清单 |
 | [validation/](validation/) | 开发、浏览器、受控服务与性能验证记录；保留每轮失败、修复和环境限制，阅读现状时回到对应设计 |
 | 诊断导出与事务清理 | [事务与导出验证](validation/diagnostic-storage-transactions-20261115.md)记录长读触发提交失败、物理连接遗留事务的复现和修复，以及在线快照隔离与 30 万条真实 ZIP 并发验证 |

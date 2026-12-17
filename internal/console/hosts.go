@@ -106,7 +106,9 @@ func inspectHostMappings(data string) (HostsStatus, int) {
 
 func (h *hostsController) status() HostsStatus {
 	var s HostsStatus
+	h.fileMu.RLock()
 	b, err := os.ReadFile(h.path)
+	h.fileMu.RUnlock()
 	if err != nil {
 		s.readErr = err
 		s.Message = err.Error()

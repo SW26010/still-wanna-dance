@@ -5,10 +5,92 @@ import (
 	"errors"
 	"io"
 	"os"
+	"sync"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"golang.org/x/sys/windows"
 )
+
+func TestHostsStatusDuringSessionChanges(t *testing.T) {
+	h, _ := fixtureHostsController(t, hostsBaseline)
+	stop := make(chan struct{})
+	var readers sync.WaitGroup
+	for range 4 {
+		readers.Go(func() {
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+				}
+				if status := h.status(); status.readErr != nil {
+					t.Error(status.readErr)
+					return
+				}
+			}
+		})
+	}
+	defer readers.Wait()
+	defer close(stop)
+	for range 4 {
+		for _, action := range []string{"enable", "disable"} {
+			if err := h.change(action, true); err != nil {
+				t.Fatal(action, err)
+			}
+		}
+	}
+	if readHostsFixture(t, h.path) != hostsBaseline {
+		t.Fatal("hosts not restored")
+	}
+}
+
+func TestHostsCommitAfterTransientReader(t *testing.T) {
+	for _, edit := range []bool{false, true} {
+		t.Run(map[bool]string{false: "released", true: "edited"}[edit], func(t *testing.T) {
+			path := hostsFixture(t, hostsBaseline)
+			const edited = hostsBaseline + "# concurrent edit\r\n"
+			synctest.Test(t, func(t *testing.T) {
+				contents := hostsReadFunc(func(p []byte) (int, error) {
+					// A reader opens after preflight, denying deletion only at commit.
+					reader, err := os.Open(path)
+					if err != nil {
+						t.Fatal(err)
+					}
+					t.Cleanup(func() { reader.Close() })
+					time.AfterFunc(time.Millisecond, func() {
+						if err := reader.Close(); err != nil {
+							t.Error(err)
+						}
+						if edit {
+							if err := os.WriteFile(path, []byte(edited), 0600); err != nil {
+								t.Error(err)
+							}
+						}
+					})
+					return copy(p, "replacement"), io.EOF
+				})
+				err := replaceHostsFile(path, []byte(hostsBaseline), contents)
+				if edit {
+					if detail, ok := errors.AsType[*hostsFailure](err); !ok || detail.stage != "concurrent_change" {
+						t.Errorf("expected concurrent edit, got %v", err)
+					}
+				} else if err != nil {
+					t.Error(err)
+				}
+			})
+			want := "replacement"
+			if edit {
+				want = edited
+			}
+			if got := readHostsFixture(t, path); got != want {
+				t.Fatalf("hosts = %q, want %q", got, want)
+			}
+			assertNoHostsStages(t, path)
+		})
+	}
+}
 
 func TestHostsSessionReplacementFailureKeepsOriginal(t *testing.T) {
 	h, _ := fixtureHostsController(t, hostsBaseline)

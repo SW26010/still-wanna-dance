@@ -4,6 +4,8 @@ package console
 
 import "os"
 
+func retryableHostsReplace(error) bool { return false }
+
 func openHostsFile(path string) (*os.File, error) {
 	return os.OpenFile(path, os.O_RDWR, 0)
 }

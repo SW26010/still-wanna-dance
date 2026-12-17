@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 
 	"still-wanna-dance/internal/workfiles"
 )
@@ -33,16 +34,22 @@ func replaceHostsFile(path string, before []byte, contents io.Reader) error {
 	if err := saveHostsBackup(path, before); err != nil {
 		return hostsError("", "backup", err)
 	}
-	// An unrelated editor may have changed hosts while the replacement was
-	// being prepared. Do not replace that content with our earlier snapshot.
-	current, err := os.ReadFile(path)
-	if err != nil {
-		return hostsError("", "recheck", err)
+	// A Windows reader can briefly deny replacement after preflight. Retry only
+	// the rename, rechecking for concurrent edits after every wait.
+	for attempt := 0; ; attempt++ {
+		current, err := os.ReadFile(path)
+		if err != nil {
+			return hostsError("", "recheck", err)
+		}
+		if !bytes.Equal(current, before) {
+			return hostsError("", "concurrent_change", errors.New("hosts 在操作期间被修改，原文件未替换，请重试"))
+		}
+		err = commitHostsFile(stage.Name(), path)
+		if err == nil || attempt >= 3 || !retryableHostsReplace(err) {
+			return hostsError("", "replace", err)
+		}
+		time.Sleep(25 * time.Millisecond << attempt)
 	}
-	if !bytes.Equal(current, before) {
-		return hostsError("", "concurrent_change", errors.New("hosts 在操作期间被修改，原文件未替换，请重试"))
-	}
-	return hostsError("", "replace", commitHostsFile(stage.Name(), path))
 }
 
 // Preparing recovery uses the same access and staging checks without changing

@@ -89,7 +89,7 @@ type hostsConnection interface {
 // Serialized by Console.lifecycleMu, independently of ordinary status reads.
 type hostsController struct {
 	path             string
-	fileMu           sync.RWMutex // diagnostic file handles vs. helper operations, independent of UAC
+	fileMu           sync.RWMutex // status and diagnostic reads vs. helper operations, independent of UAC
 	launch           func(context.Context) (hostsConnection, error)
 	session          hostsConnection
 	ctx              context.Context
@@ -120,7 +120,7 @@ func (h *hostsController) ensureSession(publishAuthorization bool) error {
 	return err
 }
 
-// A diagnostic reader can prevent the helper from replacing hosts on Windows,
+// A concurrent reader can prevent the helper from replacing hosts on Windows,
 // even when the reader shares DELETE. Cover the entire exchange, including
 // disconnect cleanup, without waiting for authorization under this lock.
 func (h *hostsController) request(req hostsRequest) error {

@@ -47,6 +47,34 @@ func TestClosedWindowNeedsSourceUpdateAndKeepsRunningLifecycle(t *testing.T) {
 	})
 }
 
+func TestLeaseExtensionDoesNotRequeueClosedWindow(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		queued := 0
+		s := New(Config{Observe: func(e Event) {
+			if e.Kind == "queued" {
+				queued++
+			}
+		}})
+		defer s.Close()
+		n := need(time.Minute, 10*time.Second)
+		n.WindowClosed = true
+		task, d, err := s.Schedule("closed", 1, nil, n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n.LeaseUntil = n.LeaseUntil.Add(10 * time.Second)
+		if !d.Update(n) {
+			t.Fatal("live lease rejected")
+		}
+		if err := task.Err(); err != context.Canceled || time.Now() != n.LeaseUntil {
+			t.Fatal("task did not expire at the extended deadline", err, time.Now())
+		}
+		if queued != 1 {
+			t.Fatalf("queued %d times for one closed window", queued)
+		}
+	})
+}
+
 func TestClosedWindowAllowsIndependentUntimedUseAndReads(t *testing.T) {
 	for _, read := range []bool{false, true} {
 		synctest.Test(t, func(t *testing.T) {

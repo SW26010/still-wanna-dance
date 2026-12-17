@@ -33,6 +33,16 @@ type Need struct {
 	WindowClosed bool
 }
 
+// IsRenewalOf compares the published clocks, including both rolling fields.
+// Their evaluated deadlines can coincide now and diverge later.
+func (n Need) IsRenewalOf(previous Need) bool {
+	if !n.LeaseUntil.After(previous.LeaseUntil) {
+		return false
+	}
+	previous.LeaseUntil = n.LeaseUntil
+	return n == previous
+}
+
 // priority is scheduler-owned. Callers can publish ordinary usage only;
 // actual local read waits supply Blocking independently of those leases.
 type priority struct {
@@ -243,13 +253,44 @@ func (d *Demand) Update(n Need) bool {
 	ok := false
 	d.task.s.call(func(s *state) {
 		if v := s.lookup(d); v != nil && n.LeaseUntil.After(time.Now()) {
-			v.need = n
-			heap.Fix(&s.expiry, v.index)
-			s.refresh(v.job)
+			s.update(v, n)
 			ok = true
 		}
 	})
 	return ok
+}
+
+func (s *state) update(v *lease, n Need) {
+	renewal := n.IsRenewalOf(v.need)
+	v.need = n
+	heap.Fix(&s.expiry, v.index)
+	// A reader's context can be canceled before its cleanup command arrives.
+	if !renewal || len(s.reads[v.job.task.key]) != 0 {
+		s.refresh(v.job)
+	}
+}
+
+// Renew extends live demands to a common horizon. Each result corresponds to
+// one handle; a rejected handle leaves the other renewals unaffected.
+func (s *Scheduler) Renew(demands []*Demand, until time.Time) []bool {
+	renewed := make([]bool, len(demands))
+	s.call(func(st *state) {
+		for i, d := range demands {
+			if d == nil || d.task == nil || d.task.s != s {
+				continue
+			}
+			// Check expiry at each handle, even if it was live at batch start.
+			v := st.lookup(d)
+			if v == nil || !until.After(v.need.LeaseUntil) {
+				continue
+			}
+			n := v.need
+			n.LeaseUntil = until
+			st.update(v, n)
+			renewed[i] = true
+		}
+	})
+	return renewed
 }
 
 // Close withdraws this contribution. A late Update cannot recreate it.

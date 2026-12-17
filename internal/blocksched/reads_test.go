@@ -83,6 +83,40 @@ func TestBlockingPromotionTracksOnlyLiveReadsAfterAdmission(t *testing.T) {
 	}
 }
 
+func TestRenewalRechecksCanceledReadBeforeCleanup(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := New(Config{})
+		defer s.Close()
+		started := make(chan *Progress, 1)
+		task, d, err := s.Schedule("block", 1, func(ctx context.Context, p *Progress) Result {
+			started <- p
+			<-ctx.Done()
+			return Result{Err: ctx.Err()}
+		}, need(0, time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := <-started
+		reads := s.NewReadRequests(func(int64) string { return "block" }, nil)
+		defer reads.Close()
+		ctx, cancel := context.WithCancel(t.Context())
+		end := reads.Wait(ctx, 0)
+		since, _ := p.BlockingPromotion()
+		cancel()
+		until := time.Now().Add(2 * time.Minute)
+		if since.IsZero() || !s.Renew([]*Demand{d}, until)[0] {
+			t.Fatal("missing promotion or rejected lease")
+		}
+		if since, _ := p.BlockingPromotion(); !since.IsZero() {
+			t.Fatal("canceled reader kept its promotion until cleanup")
+		}
+		end()
+		if err := task.Err(); err != context.Canceled || time.Now() != until {
+			t.Fatal("read cleanup disturbed the renewed lease", err, time.Now())
+		}
+	})
+}
+
 func TestCanceledReadBeforeAdmissionDoesNotStartClosedTask(t *testing.T) {
 	for _, taskFirst := range []bool{false, true} {
 		name := "read-before-task"

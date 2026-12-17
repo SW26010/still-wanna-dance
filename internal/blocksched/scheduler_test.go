@@ -54,6 +54,41 @@ func TestIndependentLeasesAndLateUpdates(t *testing.T) {
 	})
 }
 
+func TestRenewOnlyExtendsLiveDemands(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := New(Config{})
+		defer s.Close()
+		start := time.Now()
+		original := need(time.Hour, time.Second)
+		task, expired, err := s.Schedule("shared", 1, nil, original)
+		if err != nil {
+			t.Fatal(err)
+		}
+		closed := task.Add(need(2*time.Hour, time.Minute))
+		closed.Close()
+		live := task.Add(need(3*time.Hour, 2*time.Second))
+		other, longer, err := s.Schedule("other", 1, nil, need(time.Hour, 5*time.Second))
+		if err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Second)
+		until := start.Add(4 * time.Second)
+		got := s.Renew([]*Demand{expired, live, closed, longer}, until)
+		if len(got) != 4 || got[0] || !got[1] || got[2] || got[3] {
+			t.Fatalf("renewed %v, want only the live shorter lease", got)
+		}
+		if at := s.TaskNeedBy("shared"); at != start.Add(3*time.Hour) {
+			t.Fatal("expired or withdrawn priority restored", at)
+		}
+		if err := task.Err(); err != context.Canceled || time.Now() != until {
+			t.Fatal("live demand did not expire independently", err, time.Now())
+		}
+		if err := other.Err(); err != context.Canceled || time.Now() != start.Add(5*time.Second) {
+			t.Fatal("longer lease was shortened", err, time.Now())
+		}
+	})
+}
+
 func TestSharedExecutionEqualDeadlinesAndReleaseAfterCleanup(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := New(Config{SoftLimit: 1})

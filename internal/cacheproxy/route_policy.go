@@ -19,6 +19,7 @@ const (
 	minRouteExploration = 0.01
 	maxRouteExploration = 0.20
 	routeDiversity      = 2. // Asymptotic preference for an idle path over a busy one.
+	routeRecheckWeight  = 2. // At one effective observation, a recheck can at most double delivery weight.
 	routeTemperature    = 4. // Base temperature ranges from 1/T to T.
 )
 
@@ -26,6 +27,7 @@ type routePolicyCandidate struct {
 	outcomes, recent  routeOutcomes // Predictive distribution and recent raw observations.
 	observations      float64       // Effective number of this IP's own observations.
 	active            int
+	lastBlock         float64 // Seconds for the last valid full block, or zero.
 	loss, probability float64
 
 	service, failureTime, retryWeight float64
@@ -157,6 +159,11 @@ func distributeRouteTraffic(routes []routePolicyCandidate, slack, minService, be
 	// little time left, account for each doubling beyond a two-route pool.
 	extraBits := (1 - room) * (math.Log2(float64(max(2, len(routes)))) - 1)
 	exploration = minRouteExploration + (maxRouteExploration-minRouteExploration)*room*(1-bestOnTime)
+	// Leave time for one estimated attempt before encouraging rechecks.
+	recheck := 0.
+	if slack > minService {
+		recheck = routeRecheckWeight * (1 - minService/slack)
+	}
 	var deliverySum, explorationSum float64
 	for i := range routes {
 		c := &routes[i]
@@ -167,6 +174,12 @@ func distributeRouteTraffic(routes []routePolicyCandidate, slack, minService, be
 		gap := c.loss - bestLoss
 		scale := 1 + extraBits*min(1, gap/minTemperature)
 		c.delivery = diversity * math.Exp(-gap/temperature*scale)
+		// An in-flight request already provides a chance to learn. Scale the
+		// idle route's delivery weight so a poor fit stays unlikely.
+		if recheck > 0 && c.active == 0 && c.lastBlock > 0 && c.lastBlock < minService && c.observations > 0 {
+			lead := 1 - c.lastBlock/minService
+			c.delivery *= 1 + recheck*lead/(1+c.observations)
+		}
 		c.exploration = diversity / (math.Sqrt(1+c.observations) * c.service)
 		deliverySum += c.delivery
 		explorationSum += c.exploration

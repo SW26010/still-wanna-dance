@@ -115,6 +115,9 @@ func (e *routeEntry) policyCandidate(env routeOutcomes, now time.Time) routePoli
 	var own routeOutcomes
 	if e != nil {
 		c.active = e.inFlight
+		if !e.Failed && e.measured(now) {
+			c.lastBlock = e.BlockDuration.Seconds()
+		}
 		if p := e.policy; p != nil {
 			age := now.Sub(p.at)
 			c.recent = p.recent

@@ -99,8 +99,7 @@ func (c *Console) serveDiagnosticExport(w http.ResponseWriter, r *http.Request) 
 		requests = cacheproxy.NewRequestHistory(database)
 		defer requests.Close()
 	}
-	sources, err := writeDiagnosticArchive(ctx, file, input, requests, logDir, vrcDir, snapshots)
-	if err != nil {
+	if err := writeDiagnosticArchive(ctx, file, input, requests, logDir, vrcDir, snapshots); err != nil {
 		preserveResponseFault(w, err)
 		http.Error(w, "诊断包生成失败，请重试或缩短时间范围", 500)
 		return
@@ -119,11 +118,7 @@ func (c *Console) serveDiagnosticExport(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "诊断包未保存，请检查可用空间和文件占用情况，或更换保存位置。", http.StatusInternalServerError)
 		return
 	}
-	partial := false
-	for _, s := range sources {
-		partial = partial || len(s.Issues) > 0
-	}
-	writeJSON(w, map[string]any{"path": path, "partial": partial})
+	writeJSON(w, map[string]string{"path": path})
 }
 
 // Only borrow an existing snapshot. Never initialize diagnostics, start a run,
@@ -147,7 +142,7 @@ func diagnosticCalibration(n *networkDiagnostics) []byte {
 	return data
 }
 
-func writeDiagnosticArchive(ctx context.Context, w io.Writer, input diagnosticRange, history *cacheproxy.RequestHistory, logDir, vrcDir string, snapshots diagnosticSnapshots) ([]diagnosticSource, error) {
+func writeDiagnosticArchive(ctx context.Context, w io.Writer, input diagnosticRange, history *cacheproxy.RequestHistory, logDir, vrcDir string, snapshots diagnosticSnapshots) error {
 	z := zip.NewWriter(w)
 	write := func(name string, data []byte) error {
 		entry, err := z.Create(name)
@@ -160,7 +155,7 @@ func writeDiagnosticArchive(ctx context.Context, w io.Writer, input diagnosticRa
 	source := diagnosticSource{Name: "requests"}
 	entry, err := z.Create("requests.jsonl")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	bounds, err := history.ExportWithBounds(ctx, input.From, input.To, entry)
 	source.Records, source.FirstAt, source.LastAt = bounds.Records, bounds.FirstAt, bounds.LastAt
@@ -172,21 +167,21 @@ func writeDiagnosticArchive(ctx context.Context, w io.Writer, input diagnosticRa
 	for _, kind := range []struct{ name, dir string }{{"swd", logDir}, {"vrc", vrcDir}} {
 		result, err := collectDiagnosticLogs(ctx, z, kind.name, kind.dir, input)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		sources = append(sources, result)
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return err
 	}
 	if strings.TrimSpace(input.Note) != "" {
 		if err := write("用户说明.txt", []byte(input.Note)); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if len(snapshots.calibration) > 0 {
 		if err := write("network-calibration.json", snapshots.calibration); err != nil {
-			return nil, err
+			return err
 		}
 		sources = append(sources, diagnosticSource{Name: "network-calibration", Records: 1, Files: 1})
 	}
@@ -197,7 +192,7 @@ func writeDiagnosticArchive(ctx context.Context, w io.Writer, input diagnosticRa
 			source.Issues = append(source.Issues, "环境摘要生成失败")
 		} else {
 			if err := write("environment.json", data); err != nil {
-				return nil, err
+				return err
 			}
 			source.Records, source.Files = 1, 1
 		}
@@ -213,10 +208,10 @@ func writeDiagnosticArchive(ctx context.Context, w io.Writer, input diagnosticRa
 	}{buildinfo.Current(), diagnosticRange{From: input.From, To: input.To}, time.Now(), time.Local.String(), sources, snapshots.gameResolution}
 	data, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if err = write("manifest.json", data); err != nil {
-		return nil, err
+		return err
 	}
 	explanation := fmt.Sprintf("时间范围：[ %s, %s )，包含开始、不包含结束。\n数据库按请求到达时间筛选，保留读取快照时的字段，null 完成时间表示尚无结束记录；时间戳为 Unix 毫秒。\nSWD 按记录内的时区解析；VRC 无时区时间按本机时区 %s 解释，无法还原历史时区变更。\n各来源分别读取，不构成跨来源的原子快照；文件只读取打开时的大小，不等待后续日志。\n无匹配记录不证明期间没有活动，日志级别、保留清理和读取失败都可能影响结果；详见 manifest.json。\n资料未自动脱敏，可能包含本机路径、玩家、房间和链接信息，分享前请检查。\n", time.UnixMilli(input.From).Format(time.RFC3339), time.UnixMilli(input.To).Format(time.RFC3339), time.Local)
 	explanation += "manifest.json 各来源的 firstAt、lastAt 为本次实际导出记录的最早、最晚时间（Unix 毫秒）。二者之间可能有缺口；truncated 表示读取中途截断。\n"
@@ -227,9 +222,9 @@ func writeDiagnosticArchive(ctx context.Context, w io.Writer, input diagnosticRa
 		explanation += "manifest.json 中的 gameResolution 为导出时最近一次系统解析快照，不受所选时间范围限制。result 是单次结果，issue 是复查确认后仍未恢复的异常。\n"
 	}
 	if err = write("说明.txt", []byte(explanation)); err != nil {
-		return nil, err
+		return err
 	}
-	return sources, z.Close()
+	return z.Close()
 }
 
 func diagnosticTimestamp(line string, vrc bool) (time.Time, bool) {

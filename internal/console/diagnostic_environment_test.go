@@ -55,11 +55,8 @@ func TestDiagnosticEnvironmentArchive(t *testing.T) {
 	request.Header.Set("X-SWD-Token", c.token)
 	response := httptest.NewRecorder()
 	c.ServeHTTP(response, request)
-	var result struct {
-		Path    string
-		Partial bool
-	}
-	if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &result) != nil || !result.Partial || result.Path != path {
+	var result map[string]string
+	if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &result) != nil || len(result) != 1 || result["path"] != path {
 		t.Fatal(response.Code, response.Body.String())
 	}
 	z, err := zip.OpenReader(path)

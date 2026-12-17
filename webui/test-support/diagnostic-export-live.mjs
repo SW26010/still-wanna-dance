@@ -37,11 +37,9 @@ try {
   const [response]=await Promise.all([page.waitForResponse('**/api/diagnostics/export'),button.click()]);
   expect(response.status()).toBe(200);
   expect(await response.headerValue('content-disposition')).toBeNull();
-  const {path,partial}=await response.json();
-  expect(path).toBe(join(output,name+'.zip'));
-  expect(typeof partial).toBe('boolean');
-  if(name==='note')expect(partial).toBe(true);
-  await expect(dialog.getByRole('status')).toHaveText(`诊断包已保存到 ${path}。${partial?'部分资料未收集，请查看包内说明和 manifest.json。':''}`);
+  const path=join(output,name+'.zip');
+  expect(await response.json()).toEqual({path});
+  await expect(dialog.getByRole('status')).toHaveText(`诊断包已保存到 ${path}。`);
  }
  await page.setViewportSize({width:320,height:640});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

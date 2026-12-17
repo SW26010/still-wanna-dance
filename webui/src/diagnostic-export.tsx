@@ -4,7 +4,7 @@ import {request} from './api';
 import {NumberInput} from './number-input';
 
 const localTime=(at:number)=>{const d=new Date(at);return new Date(at-d.getTimezoneOffset()*60000).toISOString().slice(0,19);};
-type ExportResult = {canceled:true} | {canceled?:false; path:string; partial:boolean};
+type ExportResult = {canceled:true} | {canceled?:false; path:string};
 
 export function DiagnosticExport() {
   const [from,setFrom]=useState(()=>localTime(Date.now()-86400000)),[to,setTo]=useState(()=>localTime(Date.now())),[note,setNote]=useState('');
@@ -39,7 +39,7 @@ export function DiagnosticExport() {
     try {
       const result=await request<ExportResult>('diagnostics/export',{from:start,to:end,note},abort.signal);
       if(result.canceled)setMessage('已取消导出。');
-      else setMessage(`诊断包已保存到 ${result.path}。${result.partial?'部分资料未收集，请查看包内说明和 manifest.json。':''}`);
+      else setMessage(`诊断包已保存到 ${result.path}。`);
     } catch(e) {if(!abort.signal.aborted){setError(true);setMessage(e instanceof Error?e.message:'诊断包导出失败，请重试。');}}
     finally {setBusy(false);controller.current=null;}
   }

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -20,6 +21,24 @@ import (
 	"still-wanna-dance/internal/desktop"
 	"still-wanna-dance/internal/upstreamcheck"
 )
+
+type testDiagnosticManifest struct {
+	Sources        []diagnosticSource
+	GameResolution *gameResolution
+}
+
+func readDiagnosticManifest(t *testing.T, z *zip.Reader) testDiagnosticManifest {
+	t.Helper()
+	data, err := fs.ReadFile(z, "manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest testDiagnosticManifest
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	return manifest
+}
 
 func TestDiagnosticOptionalCalibration(t *testing.T) {
 	if diagnosticCalibration(nil) != nil {
@@ -68,20 +87,21 @@ func TestDiagnosticOptionalCalibration(t *testing.T) {
 	dir := t.TempDir()
 	for _, attachment := range [][]byte{nil, data} {
 		var buffer bytes.Buffer
-		sources, err := writeDiagnosticArchive(t.Context(), &buffer, diagnosticRange{From: 1, To: 2}, missingHistoryReader(t, filepath.Join(dir, "missing.sqlite")), dir, dir, diagnosticSnapshots{calibration: attachment})
+		err := writeDiagnosticArchive(t.Context(), &buffer, diagnosticRange{From: 1, To: 2}, missingHistoryReader(t, filepath.Join(dir, "missing.sqlite")), dir, dir, diagnosticSnapshots{calibration: attachment})
 		if err != nil {
 			t.Fatal(err)
 		}
+		z, err := zip.NewReader(bytes.NewReader(buffer.Bytes()), int64(buffer.Len()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sources := readDiagnosticManifest(t, z).Sources
 		want := len(attachment) > 0
 		if want && len(sources) != 4 {
 			t.Fatal(sources)
 		}
 		if !want && len(sources) != 3 {
 			t.Fatal("missing measurement added a source", sources)
-		}
-		z, err := zip.NewReader(bytes.NewReader(buffer.Bytes()), int64(buffer.Len()))
-		if err != nil {
-			t.Fatal(err)
 		}
 		found := false
 		for _, f := range z.File {
@@ -141,7 +161,7 @@ func TestDiagnosticExportBrowser(t *testing.T) {
 		case 2:
 			return filepath.Join(evidence, "blank.zip"), nil
 		case 3:
-			// Keep the valid record and force a partial export for the warning.
+			// Exercise a successful save with a skipped line recorded in the manifest.
 			if err := os.WriteFile(logFile, []byte(logLine+"missing timestamp\n"), 0600); err != nil {
 				return "", err
 			}
@@ -166,6 +186,17 @@ func TestDiagnosticExportBrowser(t *testing.T) {
 		z, err := zip.OpenReader(filepath.Join(evidence, name))
 		if err != nil {
 			t.Fatal(err)
+		}
+		if name == "note.zip" {
+			var foundIssue bool
+			for _, source := range readDiagnosticManifest(t, &z.Reader).Sources {
+				if source.Name == "swd" {
+					foundIssue = strings.Contains(strings.Join(source.Issues, "\n"), "1 行无法确定时间")
+				}
+			}
+			if !foundIssue {
+				t.Error("missing skipped log line in manifest")
+			}
 		}
 		foundNote, foundVRC, foundSWD, foundEnvironment := false, false, false, false
 		for _, f := range z.File {
@@ -217,16 +248,18 @@ func TestDiagnosticArchiveBoundariesAndPartialSources(t *testing.T) {
 	}
 	var b bytes.Buffer
 	resolution := &gameResolution{CheckedAt: time.Now(), Result: "mismatch", Issue: "mismatch", IPv4: 1}
-	sources, err := writeDiagnosticArchive(t.Context(), &b, diagnosticRange{From: start.UnixMilli(), To: start.Add(time.Minute).UnixMilli(), Note: "用户观察"}, missingHistoryReader(t, filepath.Join(dir, "missing.sqlite")), dir, dir, diagnosticSnapshots{gameResolution: resolution})
+	err := writeDiagnosticArchive(t.Context(), &b, diagnosticRange{From: start.UnixMilli(), To: start.Add(time.Minute).UnixMilli(), Note: "用户观察"}, missingHistoryReader(t, filepath.Join(dir, "missing.sqlite")), dir, dir, diagnosticSnapshots{gameResolution: resolution})
 	if err != nil {
 		t.Fatal(err)
-	}
-	if len(sources[0].Issues) == 0 || sources[1].Records != 1 || sources[2].Records != 1 || sources[1].FirstAt != start.UnixMilli() || sources[2].LastAt != start.UnixMilli() {
-		t.Fatal(sources)
 	}
 	z, err := zip.NewReader(bytes.NewReader(b.Bytes()), int64(b.Len()))
 	if err != nil {
 		t.Fatal(err)
+	}
+	manifest := readDiagnosticManifest(t, z)
+	sources := manifest.Sources
+	if len(sources) != 3 || len(sources[0].Issues) == 0 || sources[1].Records != 1 || sources[2].Records != 1 || sources[1].FirstAt != start.UnixMilli() || sources[2].LastAt != start.UnixMilli() {
+		t.Fatal(sources)
 	}
 	files := map[string]string{}
 	for _, f := range z.File {
@@ -244,13 +277,12 @@ func TestDiagnosticArchiveBoundariesAndPartialSources(t *testing.T) {
 	if files["用户说明.txt"] != "用户观察" || files["vrc/output_log_fixture.txt"] != "2026.11.14 00:00:00 Error - selected\n  stack line\n" {
 		t.Fatal(files)
 	}
-	var manifest struct{ GameResolution *gameResolution }
-	if err := json.Unmarshal([]byte(files["manifest.json"]), &manifest); err != nil || manifest.GameResolution == nil || manifest.GameResolution.Issue != "mismatch" || !manifest.GameResolution.CheckedAt.Equal(resolution.CheckedAt) || !strings.Contains(files["说明.txt"], "gameResolution") {
-		t.Fatal(err, files)
+	if manifest.GameResolution == nil || manifest.GameResolution.Issue != "mismatch" || !manifest.GameResolution.CheckedAt.Equal(resolution.CheckedAt) || !strings.Contains(files["说明.txt"], "gameResolution") {
+		t.Fatal(files)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := writeDiagnosticArchive(ctx, io.Discard, diagnosticRange{From: 1, To: 2}, missingHistoryReader(t, "missing"), dir, dir, diagnosticSnapshots{}); err == nil {
+	if err := writeDiagnosticArchive(ctx, io.Discard, diagnosticRange{From: 1, To: 2}, missingHistoryReader(t, "missing"), dir, dir, diagnosticSnapshots{}); err == nil {
 		t.Fatal("cancellation ignored")
 	}
 }

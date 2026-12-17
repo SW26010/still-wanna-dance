@@ -2441,6 +2441,13 @@
       "reason": "离线 WebUI 通过 Windows 原生另存为窗口导出诊断包，显示保存位置、部分收集或取消结果。"
     },
     {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1322439,
+      "sha256": "81147c7254ac3f19254f252e7c80e8cf175854e89066c07c46066f9d4bb259ac",
+      "reason": "离线 WebUI 在诊断包保存成功后只显示保存位置，采集问题保留在包内。"
+    },
+    {
       "path": "docs/images/webui-acceleration.png",
       "kind": "readme-screenshot",
       "bytes": 82820,

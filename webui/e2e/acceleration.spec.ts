@@ -2,6 +2,42 @@ import {test,expect} from '@playwright/test';
 import {mockAPI} from './api';
 import {navigate} from './navigation';
 
+test('system resolution changes only the game connection badge while acceleration continues',async({page})=>{
+  const api=await mockAPI(page);
+  await page.clock.install();
+  await page.goto('/');
+  await page.getByRole('button',{name:'开始加速',exact:true}).click();
+  const connection=page.getByRole('status',{name:'游戏连接',exact:true});
+  const stop=page.getByRole('button',{name:'停止加速',exact:true});
+  await expect(stop).toBeEnabled();
+  await expect(connection).toHaveText('游戏连接：已接入');
+  api.state.hosts.message='播放 API 已接入本地；资源域名由 API 返回。';
+  for(const [issue,phase,reason] of [
+    ['mismatch','接入失败','未解析到本地视频服务'],
+    ['mixed','需检查','和其他地址'],
+    ['unavailable','需检查','暂时无法确认'],
+  ] as const){
+    api.state.gameResolution={issue};
+    await page.clock.fastForward(5100);
+    await expect(connection).toHaveText('游戏连接：'+phase);
+    await connection.hover();await page.clock.runFor(500);
+    await expect(page.getByRole('tooltip')).toContainText(reason);
+    await expect(page.getByRole('tooltip')).toContainText('正在自动复查');
+    await expect(page.getByRole('tooltip')).not.toContainText('播放 API 已接入本地');
+    await page.keyboard.press('Escape');await page.mouse.move(0,0);
+    await expect(page.getByRole('heading',{name:'加速运行中'})).toBeVisible();
+    await expect(stop).toBeEnabled();
+    await expect(page.getByText('视频服务：运行中',{exact:true})).toBeVisible();
+    await expect(page.getByText('播放队列：监控中',{exact:true})).toBeVisible();
+  }
+  api.state.gameResolution={};
+  await page.clock.fastForward(5100);
+  await expect(connection).toHaveText('游戏连接：已接入');
+  await connection.hover();await page.clock.runFor(500);
+  await expect(page.getByRole('tooltip')).toContainText(api.state.hosts.message);
+  expect(api.calls.filter(c=>/^(activation|hosts|queue)\//.test(c.path)).map(c=>c.path)).toEqual(['activation/enable']);
+});
+
 test('failed acceleration reports rollback failure and the resulting real state',async({page})=>{
   const api=await mockAPI(page);
   await page.route('**/api/activation/enable',async route=>{

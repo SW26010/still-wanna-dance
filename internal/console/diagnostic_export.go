@@ -23,6 +23,10 @@ type diagnosticRange struct {
 	To   int64  `json:"to"`
 	Note string `json:"note"`
 }
+type diagnosticSnapshots struct {
+	calibration    []byte
+	gameResolution *gameResolution
+}
 type diagnosticSource struct {
 	Name    string   `json:"name"`
 	Records int64    `json:"records"`
@@ -42,9 +46,10 @@ func (c *Console) serveDiagnosticExport(w http.ResponseWriter, r *http.Request) 
 	database, vrcDir := c.settings.DatabasePath, c.settings.effectiveVRChatLogDir()
 	logDir := c.files().LogDir
 	diagnostics := c.networkDiagnostics
+	resolution := c.gameResolution
 	store := c.store
 	c.mu.Unlock()
-	calibration := diagnosticCalibration(diagnostics)
+	snapshots := diagnosticSnapshots{calibration: diagnosticCalibration(diagnostics), gameResolution: resolution}
 	var requests *cacheproxy.RequestHistory
 	if store != nil {
 		requests = store.History()
@@ -60,7 +65,7 @@ func (c *Console) serveDiagnosticExport(w http.ResponseWriter, r *http.Request) 
 	}
 	defer os.Remove(file.Name())
 	defer file.Close()
-	sources, err := writeDiagnosticArchive(ctx, file, input, requests, logDir, vrcDir, calibration)
+	sources, err := writeDiagnosticArchive(ctx, file, input, requests, logDir, vrcDir, snapshots)
 	if err != nil {
 		preserveResponseFault(w, err)
 		http.Error(w, "诊断包生成失败，请重试或缩短时间范围", 500)
@@ -102,7 +107,7 @@ func diagnosticCalibration(n *networkDiagnostics) []byte {
 	return data
 }
 
-func writeDiagnosticArchive(ctx context.Context, w io.Writer, input diagnosticRange, history *cacheproxy.RequestHistory, logDir, vrcDir string, calibration []byte) ([]diagnosticSource, error) {
+func writeDiagnosticArchive(ctx context.Context, w io.Writer, input diagnosticRange, history *cacheproxy.RequestHistory, logDir, vrcDir string, snapshots diagnosticSnapshots) ([]diagnosticSource, error) {
 	z := zip.NewWriter(w)
 	write := func(name string, data []byte) error {
 		entry, err := z.Create(name)
@@ -138,19 +143,20 @@ func writeDiagnosticArchive(ctx context.Context, w io.Writer, input diagnosticRa
 			return nil, err
 		}
 	}
-	if len(calibration) > 0 {
-		if err := write("network-calibration.json", calibration); err != nil {
+	if len(snapshots.calibration) > 0 {
+		if err := write("network-calibration.json", snapshots.calibration); err != nil {
 			return nil, err
 		}
 		sources = append(sources, diagnosticSource{Name: "network-calibration", Records: 1, Files: 1})
 	}
 	manifest := struct {
-		Build       buildinfo.Info     `json:"build"`
-		Range       diagnosticRange    `json:"range"`
-		CollectedAt time.Time          `json:"collectedAt"`
-		VRCTimeZone string             `json:"vrcTimeZone"`
-		Sources     []diagnosticSource `json:"sources"`
-	}{buildinfo.Current(), diagnosticRange{From: input.From, To: input.To}, time.Now(), time.Local.String(), sources}
+		Build          buildinfo.Info     `json:"build"`
+		Range          diagnosticRange    `json:"range"`
+		CollectedAt    time.Time          `json:"collectedAt"`
+		VRCTimeZone    string             `json:"vrcTimeZone"`
+		Sources        []diagnosticSource `json:"sources"`
+		GameResolution *gameResolution    `json:"gameResolution,omitempty"`
+	}{buildinfo.Current(), diagnosticRange{From: input.From, To: input.To}, time.Now(), time.Local.String(), sources, snapshots.gameResolution}
 	data, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
 		return nil, err
@@ -159,6 +165,9 @@ func writeDiagnosticArchive(ctx context.Context, w io.Writer, input diagnosticRa
 		return nil, err
 	}
 	explanation := fmt.Sprintf("时间范围：[ %s, %s )，包含开始、不包含结束。\n数据库按请求到达时间筛选，保留读取快照时的字段，null 完成时间表示尚无结束记录；时间戳为 Unix 毫秒。\nSWD 按记录内的时区解析；VRC 无时区时间按本机时区 %s 解释，无法还原历史时区变更。\n各来源分别读取，不构成跨来源的原子快照；文件只读取打开时的大小，不等待后续日志。\n无匹配记录不证明期间没有活动，日志级别、保留清理和读取失败都可能影响结果；详见 manifest.json。\n资料未自动脱敏，可能包含本机路径、玩家、房间和链接信息，分享前请检查。\n", time.UnixMilli(input.From).Format(time.RFC3339), time.UnixMilli(input.To).Format(time.RFC3339), time.Local)
+	if snapshots.gameResolution != nil {
+		explanation += "manifest.json 中的 gameResolution 为导出时最近一次系统解析快照，不受所选时间范围限制。result 是单次结果，issue 是复查确认后仍未恢复的异常。\n"
+	}
 	if err = write("说明.txt", []byte(explanation)); err != nil {
 		return nil, err
 	}

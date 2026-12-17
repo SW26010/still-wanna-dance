@@ -66,7 +66,7 @@ func TestDiagnosticOptionalCalibration(t *testing.T) {
 	dir := t.TempDir()
 	for _, attachment := range [][]byte{nil, data} {
 		var buffer bytes.Buffer
-		sources, err := writeDiagnosticArchive(t.Context(), &buffer, diagnosticRange{From: 1, To: 2}, missingHistoryReader(t, filepath.Join(dir, "missing.sqlite")), dir, dir, attachment)
+		sources, err := writeDiagnosticArchive(t.Context(), &buffer, diagnosticRange{From: 1, To: 2}, missingHistoryReader(t, filepath.Join(dir, "missing.sqlite")), dir, dir, diagnosticSnapshots{calibration: attachment})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -179,7 +179,8 @@ func TestDiagnosticArchiveBoundariesAndPartialSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	var b bytes.Buffer
-	sources, err := writeDiagnosticArchive(t.Context(), &b, diagnosticRange{From: start.UnixMilli(), To: start.Add(time.Minute).UnixMilli(), Note: "用户观察"}, missingHistoryReader(t, filepath.Join(dir, "missing.sqlite")), dir, dir, nil)
+	resolution := &gameResolution{CheckedAt: time.Now(), Result: "mismatch", Issue: "mismatch", IPv4: 1}
+	sources, err := writeDiagnosticArchive(t.Context(), &b, diagnosticRange{From: start.UnixMilli(), To: start.Add(time.Minute).UnixMilli(), Note: "用户观察"}, missingHistoryReader(t, filepath.Join(dir, "missing.sqlite")), dir, dir, diagnosticSnapshots{gameResolution: resolution})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,9 +207,13 @@ func TestDiagnosticArchiveBoundariesAndPartialSources(t *testing.T) {
 	if files["用户说明.txt"] != "用户观察" || files["vrc/output_log_fixture.txt"] != "2026.11.14 00:00:00 Error - selected\n  stack line\n" {
 		t.Fatal(files)
 	}
+	var manifest struct{ GameResolution *gameResolution }
+	if err := json.Unmarshal([]byte(files["manifest.json"]), &manifest); err != nil || manifest.GameResolution == nil || manifest.GameResolution.Issue != "mismatch" || !manifest.GameResolution.CheckedAt.Equal(resolution.CheckedAt) || !strings.Contains(files["说明.txt"], "gameResolution") {
+		t.Fatal(err, files)
+	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := writeDiagnosticArchive(ctx, io.Discard, diagnosticRange{From: 1, To: 2}, missingHistoryReader(t, "missing"), dir, dir, nil); err == nil {
+	if _, err := writeDiagnosticArchive(ctx, io.Discard, diagnosticRange{From: 1, To: 2}, missingHistoryReader(t, "missing"), dir, dir, diagnosticSnapshots{}); err == nil {
 		t.Fatal("cancellation ignored")
 	}
 }

@@ -15,14 +15,9 @@ func restartTestConsole(t *testing.T, c *Console) *Console {
 	if err := c.Close(); err != nil {
 		t.Fatal(err)
 	}
-	next, err := newConsole(c.configPath, c.address, newFixtureDNS(), testWorkDirectory(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	next.editor.hosts, _ = fixtureHostsController(t, readHostsFixture(t, c.editor.hosts.path))
+	next := newGatewayTestConsole(t, c.configPath, c.address, readHostsFixture(t, c.editor.hosts.path))
 	next.videoPort, next.httpsPort = c.videoPort, c.httpsPort
 	next.checksumURL, next.apiBase = c.checksumURL, c.apiBase
-	t.Cleanup(func() { next.Close() })
 	return next
 }
 

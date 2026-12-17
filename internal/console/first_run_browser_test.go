@@ -45,13 +45,7 @@ func testFirstRunBrowser(t *testing.T, evidence, missing string) {
 			t.Fatal(err)
 		}
 	}
-	c, err := newConsole(config, "127.0.0.1:0", newFixtureDNS(), testWorkDirectory(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { c.Close() })
-	c.editor.hosts, _ = fixtureHostsController(t, hostsBaseline)
-	c.videoPort, c.httpsPort, c.checksumURL = 0, 0, ""
+	c := newGatewayTestConsole(t, config, "127.0.0.1:0", hostsBaseline)
 	c.settings.VRChatLogDir = t.TempDir()
 	c.editor.initializeSettings(c.settings)
 	ui := httptest.NewUnstartedServer(c)

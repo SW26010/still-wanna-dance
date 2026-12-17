@@ -35,16 +35,18 @@ try {
   await expect(page.getByRole('textbox',{name:'本地视频目录',exact:true})).toHaveValue(/^\.[\\/]videos$/);
   await expect(page.getByRole('button',{name:'重启并应用',exact:true})).toBeDisabled();
   await page.goto(base+'/#/help');
-  await expect(page.getByText(status.defaultDatabasePath,{exact:true})).toBeVisible();
-  await expect(page.getByText(status.defaultVideoDir,{exact:true})).toBeVisible();
-  const details=page.locator('#help-paths');
-  await expect(details.locator('dt').filter({hasText:'辅助状态'}).locator('+ dd')).toHaveText(/data[\\/]state$/);
-  await expect(details.locator('dt').filter({hasText:'临时工作目录'}).locator('+ dd')).not.toBeEmpty();
-  await expect(page.getByText(/精简备份可排除 data\/state/)).toBeVisible();
+  await expect(page.getByRole('heading',{name:'备份与升级',exact:true})).toBeVisible();
+  await expect(page.getByText(/备份配置文件和数据库所在目录/)).toBeVisible();
+  await expect(page.getByRole('button',{name:'下载诊断包',exact:true})).toBeVisible();
   await page.screenshot({path:join(output,'paths-and-backup.png'),fullPage:true});
   await page.goto(base+'/#/home');
   await page.getByRole('button',{name:'开始加速',exact:true}).click();
   await expect(page.getByText('视频加速已开启。',{exact:true})).toBeVisible();
+  await expect.poll(async()=>{
+    const response=await page.request.get(base+'/api/status');
+    return (await response.json()).gameResolution?.result;
+  }).toBe('matched');
+  await expect(page.getByText('游戏连接：已接入',{exact:true})).toBeVisible();
   await page.setViewportSize({width:390,height:850});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:join(output,'first-acceleration.png'),fullPage:true});

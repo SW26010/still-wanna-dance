@@ -2399,6 +2399,13 @@
       "reason": "离线 WebUI 随块详情的选择状态卸载浮层，避免关闭后留下空白面板。"
     },
     {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1322871,
+      "sha256": "1881035a9a88f41df5d7ebfee3809c92dd1a9d62ac17880fc773c84fb7b2c6d4",
+      "reason": "离线 WebUI 的游戏连接徽章显示播放域名的系统解析复查结果。"
+    },
+    {
       "path": "docs/images/webui-acceleration.png",
       "kind": "readme-screenshot",
       "bytes": 82820,

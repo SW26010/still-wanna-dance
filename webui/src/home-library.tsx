@@ -10,6 +10,11 @@ import { TablePagination, paginationSummary } from './data-table';
 import { active, accelerationLabel, date, dated, type BatchFailurePage, type RequestRecord, type Status } from './types';
 
 const activationPermissionHint='可能请求 Windows 管理员授权（UAC）。';
+const resolutionReasons={
+  mismatch:'播放域名未解析到本地视频服务，游戏可能无法使用加速。正在自动复查。',
+  mixed:'播放域名同时解析到本地视频服务和其他地址，游戏可能绕过加速。正在自动复查。',
+  unavailable:'暂时无法确认播放域名的系统解析结果。正在自动复查。',
+};
 const portState=(available:boolean,owner?:Status['portOwner'])=>available?'可用':owner?`被 ${owner.name}（PID ${owner.pid}）占用`:'不可用或被系统保留';
 
 function GameHint() {
@@ -27,10 +32,14 @@ export function Home({visible}: {visible:boolean}) {
   const unknownReason='当前无法确认程序状态，请等待后台连接恢复。';
   const needsExitPreparation=s.activeSettings.restoreHostsOnStopOrExit && s.hosts.managed && !s.hosts.exitRestorePrepared;
   const connectionError=a.connectionError||(s.hosts.conflict?s.hosts.message:'');
+  const resolutionIssue=s.running&&s.hosts.ready?s.gameResolution?.issue:undefined;
+  const connectionFailed=resolutionIssue==='mismatch'||!!connectionError&&!s.hosts.ready;
+  const needsCheck=!!connectionError||needsExitPreparation||!!resolutionIssue;
   const connectionReason=connectionError||(needsExitPreparation?'尚未取得恢复权限，停止或退出时无法恢复直连。':'');
   const reasonIncludesHosts=!!s.hosts.message&&connectionReason.includes(s.hosts.message);
-  const connectionDescription=[s.hosts.message&&`hosts：${reasonIncludesHosts?connectionReason:s.hosts.message}`,!reasonIncludesHosts?connectionReason:'',!s.hosts.ready&&!connectionReason?activationPermissionHint:''].filter(Boolean).join(' ');
-  const connectionPhase=uncertain?'待确认':s.hosts.conflict?'接入冲突':connectionError?(s.hosts.ready?'需检查':'接入失败'):needsExitPreparation?'需检查':s.hosts.ready?'已接入':a.phase==='hosts'?'接入中':'未接入';
+  const connectionDescription=resolutionIssue?[resolutionReasons[resolutionIssue],connectionReason].filter(Boolean).join(' '):
+    [s.hosts.message&&`hosts：${reasonIncludesHosts?connectionReason:s.hosts.message}`,!reasonIncludesHosts?connectionReason:'',!s.hosts.ready&&!connectionReason?activationPermissionHint:''].filter(Boolean).join(' ');
+  const connectionPhase=uncertain?'待确认':s.hosts.conflict?'接入冲突':connectionFailed?'接入失败':needsCheck?'需检查':s.hosts.ready?'已接入':a.phase==='hosts'?'接入中':'未接入';
   const portError=s.running?'':[!s.portOK&&`HTTP 80 端口${portState(s.portOK,s.portOwner)}`,!s.httpsPortOK&&`HTTPS 443 端口${portState(s.httpsPortOK,s.httpsPortOwner)}`].filter(Boolean).join('；');
   const serviceError=s.cdnError||portError;
   const serviceReason=[s.cdnError,`HTTP 80 端口${s.running?'：正在监听':portState(s.portOK,s.portOwner)}`,`HTTPS 443 端口${s.running?'：正在转发':portState(s.httpsPortOK,s.httpsPortOwner)}`].filter(Boolean).join('；');
@@ -49,7 +58,7 @@ export function Home({visible}: {visible:boolean}) {
         </span>}</div>
         <Tooltip content={accelerationAction} relationship="label"><Button className="acceleration-action" appearance="secondary" size="large" icon={s.running?<Stop20Filled aria-hidden="true"/>:<Play20Filled aria-hidden="true"/>} aria-label={accelerationAction} disabled={app.unavailable} onClick={()=>void app.action(s.running?'activation/disable':'activation/enable')}/></Tooltip></div>
       <div className="toolbar condition-strip">
-        <StatusBadge label="游戏连接" description={uncertain?unknownReason:connectionDescription} action={!uncertain&&s.hosts.ready&&needsExitPreparation?{label:'修复',onClick:()=>void app.action('hosts/prepare'),disabled:app.unavailable}:undefined} color={uncertain?'informative':s.hosts.conflict||connectionError&&!s.hosts.ready?'danger':connectionReason?'warning':s.hosts.ready?'success':a.phase==='hosts'?'brand':'informative'}>{connectionPhase}</StatusBadge>
+        <StatusBadge label="游戏连接" description={uncertain?unknownReason:connectionDescription} action={!uncertain&&s.hosts.ready&&needsExitPreparation?{label:'修复',onClick:()=>void app.action('hosts/prepare'),disabled:app.unavailable}:undefined} color={uncertain?'informative':s.hosts.conflict||connectionFailed?'danger':needsCheck?'warning':s.hosts.ready?'success':a.phase==='hosts'?'brand':'informative'}>{connectionPhase}</StatusBadge>
         <StatusBadge label="视频服务" description={uncertain?unknownReason:serviceReason} color={uncertain?'informative':serviceError?'danger':s.running?'success':a.phase==='starting'?'brand':'informative'}>{uncertain?'待确认':serviceError?'异常':s.running?'运行中':a.phase==='starting'?'启动中':'未运行'}</StatusBadge>
         <StatusBadge label="播放队列" description={uncertain?unknownReason:queueReason} color={uncertain?'informative':queueError?'warning':q.running?'success':q.desired?'warning':'informative'}>{queuePhase}</StatusBadge>
       </div>

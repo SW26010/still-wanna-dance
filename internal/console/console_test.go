@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -54,6 +55,24 @@ func newConsoleWithWorkForTest(t *testing.T, path, address string) (*Console, er
 	return newConsole(path, address, upstreamnet.NewResolver(nil), testWorkDirectory(t))
 }
 
+// Keep the system lookup isolated alongside the hosts file and gateway ports.
+// The upstream DNS fixture does not handle the game's system lookup.
+func newGatewayTestConsole(t *testing.T, config, address, hosts string) *Console {
+	t.Helper()
+	c, err := newConsole(config, address, newFixtureDNS(), testWorkDirectory(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.editor.hosts, _ = fixtureHostsController(t, hosts)
+	t.Cleanup(func() { c.Close() })
+	ip := netip.MustParseAddr(inspectHosts(hosts).listenIP())
+	c.lookupGameHost = func(context.Context, string, string) ([]netip.Addr, error) {
+		return []netip.Addr{ip}, nil
+	}
+	c.videoPort, c.httpsPort, c.checksumURL = 0, 0, ""
+	return c
+}
+
 func testConsole(t *testing.T) *Console { return testConsoleWithSeed(t, false) }
 
 func queueDoneForTest(q *queueTask) <-chan struct{} {
@@ -87,20 +106,13 @@ func testConsoleWithSeed(t *testing.T, seeded bool) *Console {
 	if err := os.WriteFile(filepath.Join(root, "config.json"), []byte(fmt.Sprintf("{\"schemaVersion\":%d,\"databasePath\":\"library/storage.sqlite\",\"videoDir\":\"library/videos\"}", configSchemaVersion)), 0600); err != nil {
 		t.Fatal(err)
 	}
-	c, err := newConsole(filepath.Join(root, "config.json"), "127.0.0.1:18081", newFixtureDNS(), testWorkDirectory(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { c.Close() })
-	c.editor.hosts, _ = fixtureHostsController(t, hostsBaseline)
-	c.checksumURL = ""
+	c := newGatewayTestConsole(t, filepath.Join(root, "config.json"), "127.0.0.1:18081", hostsBaseline)
 	if err := c.acceptTerms(); err != nil {
 		t.Fatal(err)
 	}
 	setTestLibraryPaths(&c.settings, filepath.Join(root, "library"))
 	c.settings.VRChatLogDir = filepath.Join(root, "logs")
 	c.editor.initializeSettings(c.settings)
-	c.videoPort, c.httpsPort = 0, 0
 	return c
 }
 

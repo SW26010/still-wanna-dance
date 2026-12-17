@@ -88,6 +88,9 @@ type Console struct {
 	blockEngineWaiters  map[chan struct{}]bool // lazy, only while a visible timeline awaits engine creation; mu
 	httpServer          *http.Server
 	videoListener       net.Listener
+	lookupGameHost      gameHostLookup
+	resolutionCancel    context.CancelFunc
+	gameResolution      *gameResolution // immutable after publication under mu
 	cdnError            string
 	actionErrors        map[string]string
 	batch               Batch
@@ -157,6 +160,7 @@ func newConsoleWithWorkError(configPath, address string, dns directResolver, wor
 		return nil, err
 	}
 	c := &Console{address: address, identity: identity, configPath: identity.Config, token: token, lifecycle: newApplicationLifecycle()}
+	c.lookupGameHost = net.DefaultResolver.LookupNetIP
 	c.editor = newSettingsEditor(identity, &c.lifecycleMu)
 	c.editor.termsAccepted = func() bool { c.mu.Lock(); defer c.mu.Unlock(); return c.terms.valid() }
 	c.editor.onSaved = func(s Settings, commit func()) {
@@ -376,6 +380,7 @@ func (c *Console) stop() error {
 func (c *Console) stopLocked() {
 	c.stopQueueLocked()
 	c.mu.Lock()
+	c.stopGameResolutionLocked()
 	c.activation.FirstRequest = time.Time{}
 	if !c.activation.Started.IsZero() {
 		c.activation.Phase = "stopped"
@@ -412,6 +417,7 @@ func (c *Console) BeginShutdown() {
 	c.lifecycleMu.Lock()
 	c.mu.Lock()
 	c.closing = true
+	c.stopGameResolutionLocked()
 	c.notifyBlockEngineLocked()
 	if c.updateCancel != nil {
 		c.updateCancel()
@@ -592,6 +598,7 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			ActiveSettings        Settings                     `json:"activeSettings"`
 			RestartRequired       bool                         `json:"restartRequired"`
 			Hosts                 HostsStatus                  `json:"hosts"`
+			GameResolution        *gameResolution              `json:"gameResolution,omitempty"`
 			PortOK                bool                         `json:"portOK"`
 			CDNError              string                       `json:"cdnError"`
 			StorageError          string                       `json:"storageError,omitempty"`
@@ -628,6 +635,7 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}{
 			Running: running, Settings: saved, ActiveSettings: c.settings,
 			Hosts:                hosts.forGateway(c.videoListener),
+			GameResolution:       c.gameResolution,
 			RestartRequired:      saved != c.settings,
 			VideoImportSuggested: c.videoImportSuggestion,
 			ProxyModeMigrated:    c.proxyModeMigrated,

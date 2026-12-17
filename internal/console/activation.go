@@ -24,7 +24,7 @@ func (c *Console) activationPhase(phase string) {
 	c.mu.Unlock()
 }
 
-// Inject only the hosts boundary in tests; service startup uses the real lifecycle.
+// Tests substitute hosts operations while exercising the real service lifecycle.
 func (c *Console) enableAcceleration(inspect func() HostsStatus, change func(string) error) (err error) {
 	if !c.activationMu.TryLock() {
 		return rejectRequest(errors.New("正在处理加速，请等待当前操作完成"))
@@ -109,6 +109,7 @@ func (c *Console) enableAcceleration(inspect func() HostsStatus, change func(str
 		return err
 	}
 	c.activation.Phase, c.activation.ReadyAt = "waiting", time.Now()
+	c.startGameResolutionLocked()
 	c.mu.Unlock()
 	return nil
 }
@@ -146,6 +147,7 @@ func (c *Console) stopAcceleration(restoreDirect bool) (bool, error) {
 	}
 	c.mu.Lock()
 	c.activation.Phase, c.activation.Error = "stopping", ""
+	c.stopGameResolutionLocked()
 	c.activation.ConnectionError = ""
 	c.activation.restorePermissionMissing = false
 	c.mu.Unlock()

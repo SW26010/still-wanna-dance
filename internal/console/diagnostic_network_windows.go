@@ -82,9 +82,7 @@ func (ids *diagnosticInterfaces) id(index uint32) int {
 // Keep the other observations in the row. A failed hardware lookup in
 // particular must not be mistaken for a virtual adapter.
 func (ids *diagnosticInterfaces) fieldError(row diagnosticFields, field string, err error) {
-	row[field] = nil
-	row[field+"ErrorCode"] = diagnosticErrorCode(err)
-	ids.errs = append(ids.errs, err)
+	ids.errs = append(ids.errs, row.fieldError(field, err))
 }
 
 func (ids *diagnosticInterfaces) target(ip netip.Addr) diagnosticFields {

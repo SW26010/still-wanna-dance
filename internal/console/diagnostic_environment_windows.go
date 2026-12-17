@@ -43,13 +43,35 @@ func openSharedHostsReadOnly(path string) (*os.File, error) {
 	return os.NewFile(uintptr(h), path), nil
 }
 
+// Preserve the other fields and expose only a numeric system error, never
+// the text of a file, registry or network error.
+func (row diagnosticFields) fieldError(field string, err error) error {
+	row[field] = nil
+	row[field+"ErrorCode"] = diagnosticErrorCode(err)
+	return err
+}
+
 func diagnosticWindows(context.Context) (any, error) {
 	v := windows.RtlGetVersion()
 	data := diagnosticFields{"major": v.MajorVersion, "minor": v.MinorVersion, "build": v.BuildNumber}
 	var process, machine uint16
-	if err := windows.IsWow64Process2(windows.CurrentProcess(), &process, &machine); err == nil {
-		data["architecture"] = map[uint16]string{pe.IMAGE_FILE_MACHINE_AMD64: "amd64", pe.IMAGE_FILE_MACHINE_I386: "386", pe.IMAGE_FILE_MACHINE_ARM64: "arm64"}[machine]
+	err := windows.IsWow64Process2(windows.CurrentProcess(), &process, &machine)
+	return data, errors.Join(diagnosticArchitecture(data, machine, err), diagnosticMemory(data))
+}
+
+func diagnosticArchitecture(data diagnosticFields, machine uint16, err error) error {
+	if err != nil {
+		return data.fieldError("architecture", err)
 	}
+	arch := map[uint16]string{pe.IMAGE_FILE_MACHINE_AMD64: "amd64", pe.IMAGE_FILE_MACHINE_I386: "386", pe.IMAGE_FILE_MACHINE_ARM64: "arm64"}[machine]
+	if arch == "" {
+		return data.fieldError("architecture", errors.New("unknown Windows architecture"))
+	}
+	data["architecture"] = arch
+	return nil
+}
+
+func diagnosticMemory(data diagnosticFields) error {
 	// PERFORMANCE_INFORMATION reports system commit in pages. The per-process
 	// pagefile counters in PROCESS_MEMORY_COUNTERS_EX cannot substitute for it.
 	var perf struct {
@@ -60,7 +82,7 @@ func diagnosticWindows(context.Context) (any, error) {
 	api := windows.NewLazySystemDLL("psapi.dll")
 	perf.size = uint32(unsafe.Sizeof(perf))
 	if ok, _, err := api.NewProc("GetPerformanceInfo").Call(uintptr(unsafe.Pointer(&perf)), uintptr(perf.size)); ok == 0 {
-		return data, err
+		return err
 	}
 	data["commitBytes"] = uint64(perf.commit) * uint64(perf.pageSize)
 	data["commitLimitBytes"] = uint64(perf.limit) * uint64(perf.pageSize)
@@ -71,10 +93,10 @@ func diagnosticWindows(context.Context) (any, error) {
 	}
 	memory.size = uint32(unsafe.Sizeof(memory))
 	if ok, _, err := api.NewProc("GetProcessMemoryInfo").Call(uintptr(windows.CurrentProcess()), uintptr(unsafe.Pointer(&memory)), uintptr(memory.size)); ok == 0 {
-		return data, err
+		return err
 	}
 	data["privateBytes"] = memory.private
-	return data, nil
+	return nil
 }
 
 func diagnosticDNSClient(context.Context) (any, error) {
@@ -94,19 +116,28 @@ func diagnosticDNSClient(context.Context) (any, error) {
 		return nil, err
 	}
 	result := diagnosticFields{"state": status.CurrentState, "running": status.CurrentState == windows.SERVICE_RUNNING}
+	return result, diagnosticDatabasePath(result, registry.LOCAL_MACHINE)
+}
+
+func diagnosticDatabasePath(result diagnosticFields, root registry.Key) error {
 	// Compare configured directories without opening a redirected path.
-	key, err := registry.OpenKey(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Services\Tcpip\Parameters`, registry.QUERY_VALUE)
-	if err == nil {
-		defer key.Close()
-		dir, kind, err := key.GetStringValue("DataBasePath")
-		if err == nil && kind == registry.EXPAND_SZ {
-			dir, err = registry.ExpandString(dir)
-		}
-		if err == nil && dir != "" {
-			result["standardDatabasePath"] = strings.EqualFold(filepath.Clean(dir), filepath.Dir(hostsPath()))
-		}
+	key, err := registry.OpenKey(root, `SYSTEM\CurrentControlSet\Services\Tcpip\Parameters`, registry.QUERY_VALUE)
+	if err != nil {
+		return result.fieldError("standardDatabasePath", err)
 	}
-	return result, nil
+	defer key.Close()
+	dir, kind, err := key.GetStringValue("DataBasePath")
+	if err == nil && kind == registry.EXPAND_SZ {
+		dir, err = registry.ExpandString(dir)
+	}
+	if err == nil && dir == "" {
+		err = errors.New("empty DNS database path")
+	}
+	if err != nil {
+		return result.fieldError("standardDatabasePath", err)
+	}
+	result["standardDatabasePath"] = strings.EqualFold(filepath.Clean(dir), filepath.Dir(hostsPath()))
+	return nil
 }
 
 var winHTTP = windows.NewLazySystemDLL("winhttp.dll")

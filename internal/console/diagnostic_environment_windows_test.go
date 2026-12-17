@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"os"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -80,6 +81,35 @@ func TestDiagnosticHostsYieldToRestore(t *testing.T) {
 				t.Fatal("diagnostic handle interfered with restore", err)
 			}
 		})
+	}
+}
+
+func TestDiagnosticWindowsFieldErrors(t *testing.T) {
+	// A null process handle can still return the native architecture. Supply
+	// a definite failure and use an invalid registry key without changing it.
+	probes := collectDiagnosticProbes(t.Context(), map[string]diagnosticProbe{
+		"windows": func(context.Context) (any, error) {
+			data := diagnosticFields{"build": 12345}
+			return data, diagnosticArchitecture(data, 0, windows.ERROR_ACCESS_DENIED)
+		},
+		"dnsClient": func(context.Context) (any, error) {
+			data := diagnosticFields{"running": true}
+			return data, diagnosticDatabasePath(data, 0)
+		},
+	})
+	for name, field := range map[string]string{"windows": "architecture", "dnsClient": "standardDatabasePath"} {
+		probe := probes[name]
+		if probe.Status != "partial" || probe.Code == nil || *probe.Code == 0 {
+			t.Fatal(name, probe)
+		}
+		row := probe.Data.(diagnosticFields)
+		code, _ := row[field+"ErrorCode"].(*syscall.Errno)
+		if value, ok := row[field]; !ok || value != nil || code == nil || *code != *probe.Code {
+			t.Fatal(name, row)
+		}
+	}
+	if probes["windows"].Data.(diagnosticFields)["build"] != 12345 || probes["dnsClient"].Data.(diagnosticFields)["running"] != true {
+		t.Fatal("lost other fields", probes)
 	}
 }
 

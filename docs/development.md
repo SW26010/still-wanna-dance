@@ -111,6 +111,8 @@ Go、Node、pnpm、Edge 和 race GCC 与 [`check` 工作流](../.github/workflow
 | 正式包预演 | 按[打包入口](packaging.md)完成必要对应源码收集、全新缓存离线重建和实际 ZIP 启动；打包不再嵌套工具或业务全量测试 |
 | 历史版本升级 | 使用实际前一发行包和隔离持久数据验证覆盖升级；涉及数据库、配置或持久化格式变化时，另完成对应历史格式迁移验证。 |
 
+Windows CI 上的 cacheproxy 普通测试整包耗时曾达到 Go 默认的 10 分钟上限。产品预检为普通 Go 测试设置每包 15 分钟的期限，保留各用例自身的等待期限和完整检查范围。
+
 本机完整 race 默认同时启动全部六组，每组都检查 cacheproxy 和 Console，分别保留 `race-shard-N/checks.log` 和 `result.json`。六组结束后运行一次其余 Go 包的 race，包括有分组失败时。定向复验可用 `-Scope race -RaceShard 0`（0～5），选择第 0 组时也检查其余包。
 
 失败先归因并成组修复，按受影响阶段用 `-Scope tools`、`-Scope repository`、`-Scope product`、`-Scope race` 或 `-Scope delivery -ReleaseTag ...` 补验。`repository` 独立维护产物策略及 Python 检查。`-Representative` 只供日常产品和 race 检查。业务、测试或依赖变化时补齐受影响的检查，纯交付脚本补工具与交付预演，纯文档沿用仍适用的证据。真实 Console 联调按本页受影响行为选择。

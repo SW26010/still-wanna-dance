@@ -112,7 +112,7 @@ try {
                 }
             }
         }
-        Invoke-PreflightCheck 'go-test' { Invoke-Go @('test', '-tags=no_easytier', './...', '-count=1') }
+        Invoke-PreflightCheck 'go-test' { Invoke-Go @('test', '-tags=no_easytier', './...', '-count=1', '-timeout=15m') }
         Invoke-PreflightCheck 'go-vet' { Invoke-Go @('vet', '-tags=no_easytier', './...') }
         Invoke-PreflightCheck 'go-build' { Invoke-Go @('build', '-tags=no_easytier', './...') }
         Invoke-PreflightCheck 'go-format' {

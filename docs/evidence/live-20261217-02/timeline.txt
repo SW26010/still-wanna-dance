@@ -1,0 +1,130 @@
+LIVE-20261217-02
+同一时钟。每轮以旧歌开始解析的日志秒为零点。VRC 精确到秒，SWD 截至毫秒，同秒跨日志先后有约一秒的不确定性。
+仅列测试歌曲相关请求及世界事件，省略准备期的预读请求。每笔 GET 的字节数为服务端写入量。播放器与解析请求按实际客户端特征归类。
+
+A1
+  0      VRC OnUSharpVideoStop
+  0      VRC Attempting to resolve 4827
+  1.464  #10 resolver 4827 GET no-Range
+  1.465  gate mode=old song=4827 probe=true early=false wait_ms=18500 rid=10
+ 11      VRC OnUSharpVideoStop
+ 11      VRC Attempting to resolve 5220
+ 12.820  #11 resolver 5220 GET no-Range
+ 12.821  #11 resolver 5220 200 canceled bytes=262144 headers_ms=1 first_body_ms=1.2164
+ 13      VRC resolved 5220 -> 5220
+ 13      VRC ready after 1.758362s
+ 13.234  #12 NSPlayer 5220 GET bytes=0-
+ 13.234  #12 role=owner early_headers=true
+ 19.967  #10 resolver 4827 200 canceled bytes=393216 headers_ms=18501 first_body_ms=18501.5676
+ 20      VRC resolved 4827 -> 4827
+ 20      VRC ready after 8.843262s
+ 20.346  #12 NSPlayer 5220 206 canceled bytes=5636096 headers_ms=2 first_body_ms=2.0295
+ 20.368  #13 NSPlayer 4827 GET bytes=0-
+ 20.369  #13 role=owner early_headers=true
+ 21      VRC OnVideoStart: Started video 5220
+ 59.909  #13 NSPlayer 4827 206 completed bytes=56021396 headers_ms=1 first_body_ms=1.7686
+
+A2
+  0      VRC OnUSharpVideoStop
+  0      VRC Attempting to resolve 4827
+  1.671  #16 resolver 4827 GET no-Range
+  1.671  gate mode=old song=4827 probe=true early=false wait_ms=24000 rid=16
+ 21.672  #16 resolver 4827 503 canceled bytes=20 headers_ms=20000 first_body_ms=20000.7992
+ 22      VRC resolved 4827 -> 4827
+ 22      VRC OnUSharpVideoStop
+ 22      VRC Attempting to resolve 5220
+ 22.127  #17 NSPlayer 4827 GET no-Range
+ 22.128  #17 role=owner early_headers=true
+ 22.128  gate mode=old song=4827 probe=false early=true wait_ms=3543 rid=17
+ 22.128  #17 NSPlayer 4827 304 completed bytes=0 headers_ms=1 first_body_ms=<nil>
+ 23      VRC resolved 5220 -> 5220
+ 23      VRC ready after 1.66217s
+ 23.084  #18 resolver 5220 GET no-Range
+ 23.086  #18 resolver 5220 200 canceled bytes=262144 headers_ms=1 first_body_ms=1.0249
+ 23.532  #19 NSPlayer 5220 GET bytes=5259264-32328289
+ 23.533  #19 role=owner early_headers=true
+ 32      VRC OnVideoStart: Started video 5220
+ 59.467  #19 NSPlayer 5220 206 completed bytes=27069026 headers_ms=1 first_body_ms=1.5123
+
+A3
+  0      VRC OnUSharpVideoStop
+  0      VRC Attempting to resolve 4827
+  1.569  #24 resolver 4827 GET no-Range
+  1.569  gate mode=old song=4827 probe=true early=false wait_ms=18500 rid=24
+ 12      VRC OnUSharpVideoStop
+ 12      VRC Attempting to resolve 5220
+ 13      VRC resolved 5220 -> 5220
+ 13.272  #25 resolver 5220 GET no-Range
+ 13.274  #25 resolver 5220 200 canceled bytes=393216 headers_ms=1 first_body_ms=1.5624
+ 13.730  #26 NSPlayer 5220 GET no-Range
+ 13.730  #26 role=owner early_headers=true
+ 13.730  #26 NSPlayer 5220 304 completed bytes=0 headers_ms=2 first_body_ms=<nil>
+ 14      VRC ready after 1.75116s
+ 20      VRC resolved 4827 -> 4827
+ 20      VRC ready after 8.503174s
+ 20.071  #24 resolver 4827 200 canceled bytes=393216 headers_ms=18501 first_body_ms=18501.204
+ 20.532  #27 NSPlayer 4827 GET no-Range
+ 20.532  #27 role=owner early_headers=true
+ 20.532  #27 NSPlayer 4827 304 completed bytes=0 headers_ms=1 first_body_ms=<nil>
+ 22      VRC OnVideoStart: Started video 5220
+
+B1
+  0      VRC OnUSharpVideoStop
+  0      VRC Attempting to resolve 4827
+  1      VRC resolved 4827 -> 4827
+  1      VRC ready after 1.927063s
+  1.131  #30 resolver 4827 GET no-Range
+  1.132  gate mode=early song=4827 probe=true early=true wait_ms=18500 rid=30
+  1.134  #30 resolver 4827 200 canceled bytes=0 headers_ms=1 first_body_ms=<nil>
+  1.611  #31 NSPlayer 4827 GET no-Range
+  1.612  #31 role=owner early_headers=true
+  1.612  gate mode=early song=4827 probe=false early=true wait_ms=18020 rid=31
+  1.612  #31 NSPlayer 4827 304 completed bytes=0 headers_ms=2 first_body_ms=<nil>
+ 10      VRC OnVideoStart: Started video 4827
+ 85      VRC OnUSharpVideoStop
+
+B2
+  0      VRC OnUSharpVideoStop
+  0      VRC Attempting to resolve 3690
+  2      VRC resolved 3690 -> 3690
+  2.108  #36 resolver 3690 GET no-Range
+  2.109  gate mode=early song=3690 probe=true early=true wait_ms=18500 rid=36
+  2.110  #36 resolver 3690 200 canceled bytes=0 headers_ms=1 first_body_ms=<nil>
+  2.526  #37 NSPlayer 3690 GET bytes=0-
+  2.526  #37 role=owner early_headers=true
+  2.527  gate mode=early song=3690 probe=false early=true wait_ms=18082 rid=37
+ 15      VRC OnUSharpVideoStop
+ 15      VRC Attempting to resolve 5220
+ 16      VRC resolved 5220 -> 5220
+ 16      VRC ready after 1.640259s
+ 16.005  #38 resolver 5220 GET no-Range
+ 16.007  #38 resolver 5220 200 canceled bytes=262144 headers_ms=1 first_body_ms=1.0549
+ 16.410  #39 NSPlayer 5220 GET no-Range
+ 16.411  #39 role=owner early_headers=true
+ 16.411  #39 NSPlayer 5220 304 completed bytes=0 headers_ms=1 first_body_ms=<nil>
+ 20.653  #37 NSPlayer 3690 206 canceled bytes=7798784 headers_ms=1 first_body_ms=18083.6526
+ 25      VRC OnVideoStart: Started video 5220
+
+B3
+  0      VRC OnUSharpVideoStop
+  0      VRC Attempting to resolve 4827
+  1      VRC resolved 4827 -> 4827
+  1.392  #42 resolver 4827 GET no-Range
+  1.393  gate mode=early song=4827 probe=true early=true wait_ms=18500 rid=42
+  1.394  #42 resolver 4827 200 canceled bytes=0 headers_ms=1 first_body_ms=<nil>
+  1.862  #43 NSPlayer 4827 GET no-Range
+  1.862  #43 role=owner early_headers=true
+  1.862  gate mode=early song=4827 probe=false early=true wait_ms=18030 rid=43
+  1.862  #43 NSPlayer 4827 304 completed bytes=0 headers_ms=2 first_body_ms=<nil>
+  2      VRC ready after 1.739746s
+ 10      VRC OnVideoStart: Started video 4827
+ 12      VRC OnUSharpVideoStop
+ 12      VRC Attempting to resolve 5220
+ 13      VRC resolved 5220 -> 5220
+ 13.502  #44 resolver 5220 GET no-Range
+ 13.505  #44 resolver 5220 200 canceled bytes=393216 headers_ms=1 first_body_ms=1.5508
+ 13.971  #45 NSPlayer 5220 GET no-Range
+ 13.971  #45 role=owner early_headers=true
+ 13.972  #45 NSPlayer 5220 304 completed bytes=0 headers_ms=1 first_body_ms=<nil>
+ 14      VRC ready after 1.802612s
+ 22      VRC OnVideoStart: Started video 5220

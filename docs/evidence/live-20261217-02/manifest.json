@@ -1,0 +1,31 @@
+{
+  "batch": "LIVE-20261217-02",
+  "hashBasis": "git-blob",
+  "sourceRevision": "d1b3f3840a7aa0cc863e1d75205e49fae51c6dbc",
+  "executableSHA256": "60d9fefec9d348a5de91b700ebdf2a323badf13bf26e72d920b4558a7b082ee0",
+  "build": "SWD-live02.exe, Go 1.27.3 on Windows amd64. Built with -tags=no_easytier and a Go overlay on four files. Embedded vcs.modified=false describes the base checkout only. See overlay.patch for the effective changes.",
+  "source": "VRChat game and URL resolver logs, SWD test gateway logs, independent loopback checks and player feedback.",
+  "sanitization": "Selected events and fields on a relative clock. No user or instance names, local paths, session identifiers, credentials, hosts entries, remote media addresses or media files.",
+  "files": [
+    {
+      "path": "docs/acceptance/live-acceptance-20261217-02.md",
+      "bytes": 6907,
+      "sha256": "141cef49cbcd4ca8bc9414bda4f00fd9a93f367bd9c856da698f642cb87ff3cc"
+    },
+    {
+      "path": "docs/evidence/live-20261217-02/timeline.txt",
+      "bytes": 6252,
+      "sha256": "e16c2c93794f2365c5b39a3b071c9a993afd67df10412c438807b115880e4938"
+    },
+    {
+      "path": "docs/evidence/live-20261217-02/resolver.txt",
+      "bytes": 1461,
+      "sha256": "a553855acf4f4b48c05f0489142be69846c76a7a2420bb68be18eba60a27c44b"
+    },
+    {
+      "path": "docs/evidence/live-20261217-02/overlay.patch",
+      "bytes": 3595,
+      "sha256": "5b884344296c94192e2fbebee09291a4a35d5ef39304d08da48eab3f403f7c29"
+    }
+  ]
+}

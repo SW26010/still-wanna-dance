@@ -10,6 +10,8 @@ Fluent UI 迁移已替代旧引导布局；浏览器验证记录见[UI 验证](.
 
 ## 文件索引
 
+2026-12-17 [切歌时提前返回 MP4 响应头的实机对照](../acceptance/live-acceptance-20261217-02.md)记录两次串歌复现、播放器缓存校验和旧歌正文延迟的对照。[时间线](live-20261217-02/timeline.txt)、[解析器](live-20261217-02/resolver.txt)、[构建差异](live-20261217-02/overlay.patch)与[清单](live-20261217-02/manifest.json)
+
 2026-12-17 [切歌后旧歌解析晚到与网关重新接入](../acceptance/live-acceptance-20261217-01.md)核对 4827 与 5220 的解析顺序、实际播放器请求、单次刷新、首次替换 hosts 失败，以及新回环地址上的两首正常播放。[时间线](live-20261217-01/timeline.txt)与[清单](live-20261217-01/manifest.json)
 
 2026-12-12 [非 owner 有声但画面停在歌曲封面](../acceptance/live-acceptance-20261212-01.md)根据日志核对 44 次 AVPro 打开的同步顺序与封面状态，结合部分场次的现场音画反馈，另以 33 次 Unity 提前暂停记录对照。[时间线](live-20261212-01/timeline.txt)与[清单](live-20261212-01/manifest.json)

@@ -1,0 +1,23 @@
+LIVE-20261217-02
+VRChat 2026.4.2p3-1956, URL Resolver downloaded version 2026-12-12-v2
+Tools/yt-dlp.exe 2026.12.12
+SHA1 35c6f9ee4a0c70518cc754866406e08cd84ff6c5
+SHA256 cbb431500446e80ea44fc0facdaab28ffd76d415f4966955a633476d07effefa
+
+Independent runs on loopback. One GET with no Range. --ignore-config --no-cache-dir --get-url.
+HTTP 200, video/mp4, nonzero Content-Length, 207 bytes of headers, 0 bytes of body.
+The server did not close first. Each process returned the original URL and exited with code 0.
+Times are from sending the headers to observing output, excluding process startup.
+PowerShell probe 4827 7.7 ms. Elapsed 1250 ms. SHA-1 matched the standard resolver reference.
+
+Case          Song   Size       Header delay (ms)   Output (ms)   Additional flag
+probe         4827   56021396                   0           6.9
+second        5220   32328290                   0           5.7
+pair1         4827   56021396                   0           6.3
+pair2         5220   32328290                   0           6.1
+best          4827   56021396                   0           4.0   -f best
+allow         4827   56021396                   0           5.2   --explicit-allow-list <loopback>
+delayed       4827   56021396                2000           5.6
+
+pair1 and pair2 use the SWD loopback address. Other cases use the default loopback address.
+The game invocation was logged with hidden arguments. The flags above only describe the standalone checks.

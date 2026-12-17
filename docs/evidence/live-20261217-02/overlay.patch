@@ -1,0 +1,128 @@
+--- a/internal/cacheproxy/database_file.go
++++ b/internal/cacheproxy/database_file.go
+@@ -4,7 +4,7 @@
+ 	"errors"
+ 	"fmt"
+ 	"os"
+-	"path/filepath"
++	"still-wanna-dance/internal/desktop"
+
+ 	"still-wanna-dance/internal/workfiles"
+ )
+@@ -47,7 +47,7 @@
+ }
+
+ func validateDatabasePathSpelling(path string) error {
+-	canonical, err := filepath.EvalSymlinks(path)
++	canonical, err := desktop.CanonicalPath(path)
+ 	if err != nil {
+ 		return err
+ 	}
+--- a/internal/cacheproxy/server.go
++++ b/internal/cacheproxy/server.go
+@@ -588,6 +588,9 @@
+ 				response.waitedForBlock = true
+ 			}
+ 		}
++		if preview == nil {
++			labPrepare(response, r, v, stream)
++		}
+ 		pending := serveStream(response, r, v, stream)
+ 		if stream.err != nil {
+ 			response.recordFailure(clientContext, stream.err)
+@@ -845,3 +848,45 @@
+ 	}
+ 	return "completed"
+ }
++
++// The one-shot gate is armed by a local test file. Only the first matching
++// resolver request can claim it. The player for that song shares its deadline.
++var labGate struct {
++	sync.Mutex
++	token, id, mode string
++	until           time.Time
++}
++
++func labPrepare(w *responseWriter, r *http.Request, v video, stream *spoolReader) {
++	if r.Method != "GET" {
++		return
++	}
++	probe := strings.HasPrefix(r.UserAgent(), "Mozilla/") && r.Header.Get("Range") == ""
++	player := strings.HasPrefix(r.UserAgent(), "NSPlayer/")
++	if !probe && !player {
++		return
++	}
++	data, err := os.ReadFile("gate.txt")
++	if err != nil {
++		return
++	}
++	var token, mode, id string
++	var ms int
++	if n, _ := fmt.Sscan(string(data), &token, &mode, &id, &ms); n != 4 || (mode != "old" && mode != "early") || ms < 1 || ms > 26000 {
++		return
++	}
++	labGate.Lock()
++	defer labGate.Unlock()
++	if labGate.token != token && probe && (id == "next" || id == v.songID) {
++		labGate.token, labGate.mode, labGate.id = token, mode, v.songID
++		labGate.until = time.Now().Add(time.Duration(ms) * time.Millisecond)
++	}
++	if labGate.token != token || labGate.id != v.songID || !time.Now().Before(labGate.until) {
++		return
++	}
++	if probe && mode == "early" {
++		w.earlyVideoHeaders = true
++	}
++	slog.Info("[DEBUG-live02] gate", "token", token, "mode", mode, "song", v.songID, "probe", probe, "early", w.earlyVideoHeaders, "wait_ms", time.Until(labGate.until).Milliseconds(), "rid", w.Header().Get("X-Request-ID"))
++	stream.labUntil = labGate.until
++}
+--- a/internal/cacheproxy/stream.go
++++ b/internal/cacheproxy/stream.go
+@@ -6,6 +6,7 @@
+ 	"fmt"
+ 	"io"
+ 	"sync"
++	"time"
+ )
+
+ // spool is a single download shared by independently seeking HTTP clients.
+@@ -67,6 +68,7 @@
+ }
+
+ type spoolReader struct {
++	labUntil      time.Time
+ 	sources       readSources
+ 	spool         *spool
+ 	local         *blockReader
+@@ -95,6 +97,19 @@
+ }
+
+ func (r *spoolReader) Read(p []byte) (int, error) {
++	if !r.labUntil.IsZero() && r.offset == 0 && len(p) > 0 {
++		until := r.labUntil
++		r.labUntil = time.Time{}
++		t := time.NewTimer(time.Until(until))
++		select {
++		case <-r.ctx.Done():
++			t.Stop()
++			r.err = context.Cause(r.ctx)
++			return 0, r.err
++		case <-t.C:
++		}
++	}
++
+ 	var release func()
+ 	var stopCancel func() bool
+ 	defer func() {
+--- a/internal/console/activation.go
++++ b/internal/console/activation.go
+@@ -192,6 +192,9 @@
+ // Caller owns lifecycleMu. All explicit connection operations share this
+ // preflight and helper, regardless of the configured exit policy.
+ func (c *Console) changeHostsLocked(action string) error {
++	if action != "" {
++		return errors.New("hosts changes disabled for live02")
++	}
+ 	c.mu.Lock()
+ 	closing, restore := c.closing, c.settings.RestoreHostsOnStopOrExit
+ 	c.mu.Unlock()

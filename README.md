@@ -87,7 +87,7 @@ Still Wanna Dance（SWD）是面向 VRChat WannaDance 的视频加速与管理�
 | 模式二 | ✅ |
 | 模式三 | ✅ |
 | 模式四 | ❌ |
-| AI 智能 | ❓ |
+| AI 智能 | ⚠️ 不建议 |
 
 | [迅游加速器](docs/research/xunyou-vrchat-modes-20261217.md) | 能否与 SWD 共用 |
 | --- | :---: |

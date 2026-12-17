@@ -84,7 +84,7 @@ Closing the browser leaves acceleration and queue preloading running. Reopen the
 | Mode 2 | ✅ |
 | Mode 3 | ✅ |
 | Mode 4 | ❌ |
-| AI | ❓ |
+| AI | ⚠️ Not recommended |
 
 | [Xunyou](docs/research/xunyou-vrchat-modes-20261217.md) | Works with SWD |
 | --- | :---: |

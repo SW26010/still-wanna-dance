@@ -92,6 +92,17 @@ Closing the browser leaves acceleration and queue preloading running. Reopen the
 | Process Mode | ✅ |
 | Route Mode | ✅ |
 
+| [Heybox](docs/research/heybox-vrchat-modes-20261217.md) | Works with SWD |
+| --- | :---: |
+| Mode 1 | ✅\* |
+| Mode 2 | ✅\* |
+| Mode 3 | ⚠️ Not recommended |
+| Mode 4 | ✅\* |
+
+You can use either Heybox entry, “VRChat” or “VRChat-模型加载慢时使用” (for slow model loading).
+
+\* We recommend starting acceleration in SWD first, then in Heybox. SWD may stop working for about 2 minutes after you start acceleration in Heybox. Please wait for it to recover automatically.
+
 ## Common questions
 
 **Which CDN should I select in the game?** Choose **Auto, CF, or HKG** in WannaDance to use preloading and local video reuse for in-game HTTP playback. SHA is unsupported. HTTPS video streams pass through as encrypted connections to the origin. See [supported scope](docs/scope.md) for compatibility details.

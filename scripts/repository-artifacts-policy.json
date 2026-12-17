@@ -2434,6 +2434,13 @@
       "reason": "离线 WebUI 首页加速标题仅反映网关启停，接入情况由游戏连接徽章展示。"
     },
     {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1322573,
+      "sha256": "a58279ea037367327c181ea462ca5f93001baf3acfaf1a4fa57e5bb2cf96e830",
+      "reason": "离线 WebUI 通过 Windows 原生另存为窗口导出诊断包，显示保存位置、部分收集或取消结果。"
+    },
+    {
       "path": "docs/images/webui-acceleration.png",
       "kind": "readme-screenshot",
       "bytes": 82820,

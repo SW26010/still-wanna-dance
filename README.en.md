@@ -120,7 +120,7 @@ In a game test with upstream bandwidth capped at 1 Mbps, the player took over th
 ## Help and contribute
 
 - [User guide](docs/console.md) · [Queue preloading](docs/queue-prefetch.md) · [Upgrades and backups](docs/packaging.md#覆盖升级与备份)
-- When [reporting an issue or suggesting a feature](https://github.com/SW26010/still-wanna-dance/issues), include the steps and expected versus actual behavior. Download a diagnostic ZIP under About → Help → Report an issue (`关于 → 使用帮助 → 反馈问题 → 下载诊断包`). It includes request history, SWD/VRChat logs and relevant system events for the selected period, plus version information, a snapshot of the system, network, related processes and game connection at export time, and existing network test results. [Raw data](docs/logging.md#收集诊断信息) can contain private paths, player and room details, links and credentials. Check it before sharing.
+- When [reporting an issue or suggesting a feature](https://github.com/SW26010/still-wanna-dance/issues), include the steps and expected versus actual behavior. Select **Export diagnostics** under About → Help → Report an issue (`关于 → 使用帮助 → 反馈问题 → 导出诊断包`). Click **Save** in the Windows dialog to use the suggested timestamped ZIP name in Downloads. The ZIP includes request history, SWD/VRChat logs and relevant system events for the selected period, plus version information, a snapshot of the system, network, related processes and game connection at export time, and existing network test results. [Raw data](docs/logging.md#收集诊断信息) can contain private paths, player and room details, links and credentials. Check it before sharing.
 - [All documentation](docs/README.md)
 
 <a id="build-from-source"></a>

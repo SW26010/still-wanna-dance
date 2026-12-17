@@ -39,7 +39,6 @@ func (c *settingsEditor) selectPath(ctx context.Context, purpose, initial string
 
 // Recovery only selects configuration paths; it does not activate services.
 func (c *settingsEditor) selectPathAuthorized(ctx context.Context, purpose, initial string, requireTerms bool) (string, error) {
-	admitted := c.admitted(requireTerms)
 	dialog := desktop.PathDialog{}
 	switch purpose {
 	case "database":
@@ -65,6 +64,11 @@ func (c *settingsEditor) selectPathAuthorized(ctx context.Context, purpose, init
 		initial = filepath.Join(filepath.Dir(c.configPath), initial)
 	}
 	dialog.Initial = initial
+	return c.pickPath(ctx, dialog, requireTerms)
+}
+
+func (c *settingsEditor) pickPath(ctx context.Context, dialog desktop.PathDialog, requireTerms bool) (string, error) {
+	admitted := c.admitted(requireTerms)
 	c.mu.Lock()
 	if c.closing || (requireTerms && !admitted) || c.pathPickerCancel != nil {
 		c.mu.Unlock()

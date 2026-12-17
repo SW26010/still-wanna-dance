@@ -10,7 +10,7 @@ import (
 
 // PathDialog selects a filesystem path without opening or creating the file.
 type PathDialog struct {
-	Mode    string `json:"mode"` // open, database (existing or new), or folder
+	Mode    string `json:"mode"` // open, database (existing or new), folder, or save-zip
 	Title   string `json:"title"`
 	Initial string `json:"initial"`
 }
@@ -31,7 +31,9 @@ func RunPathDialog(input io.Reader, output io.Writer) error {
 	if err := decoder.Decode(new(any)); err != io.EOF {
 		return errors.New("无效的路径选择请求")
 	}
-	if dialog.Mode != "open" && dialog.Mode != "database" && dialog.Mode != "folder" {
+	switch dialog.Mode {
+	case "open", "database", "folder", "save-zip":
+	default:
 		return errors.New("无效的路径选择模式")
 	}
 	if len(dialog.Title) > 4096 || len(dialog.Initial) > 4096 || strings.ContainsRune(dialog.Title+dialog.Initial, 0) {

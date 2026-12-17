@@ -11,11 +11,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"still-wanna-dance/internal/cacheproxy"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"still-wanna-dance/internal/cacheproxy"
+	"still-wanna-dance/internal/desktop"
 	"still-wanna-dance/internal/upstreamcheck"
 )
 
@@ -107,6 +109,10 @@ func TestDiagnosticExportBrowser(t *testing.T) {
 	if evidence == "" {
 		t.Skip("set SWD_DIAGNOSTIC_BROWSER_EVIDENCE for real browser export")
 	}
+	evidence, err := filepath.Abs(evidence)
+	if err != nil {
+		t.Fatal(err)
+	}
 	c := testConsole(t)
 	dir := t.TempDir()
 	c.settings.VRChatLogDir = dir
@@ -117,8 +123,32 @@ func TestDiagnosticExportBrowser(t *testing.T) {
 	if err := os.MkdirAll(c.files().LogDir, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(c.files().LogDir, now.Format("20060102")+".log"), []byte(now.Format(time.RFC3339Nano)+" [INFO] browser fixture\n"), 0600); err != nil {
+	logFile := filepath.Join(c.files().LogDir, now.Format("20060102")+".log")
+	logLine := now.Format(time.RFC3339Nano) + " [INFO] browser fixture\n"
+	if err := os.WriteFile(logFile, []byte(logLine), 0600); err != nil {
 		t.Fatal(err)
+	}
+	// Exercise the real HTTP handler and disk writes, replacing only the modal UI.
+	var selections atomic.Int32
+	c.editor.pathPicker = func(_ context.Context, dialog desktop.PathDialog) (string, error) {
+		if dialog.Mode != "save-zip" {
+			t.Errorf("unexpected dialog %v", dialog)
+			return "", nil
+		}
+		switch selections.Add(1) {
+		case 1:
+			return "", nil
+		case 2:
+			return filepath.Join(evidence, "blank.zip"), nil
+		case 3:
+			// Keep the valid record and force a partial export for the warning.
+			if err := os.WriteFile(logFile, []byte(logLine+"missing timestamp\n"), 0600); err != nil {
+				return "", err
+			}
+			return filepath.Join(evidence, "note.zip"), nil
+		}
+		t.Error("unexpected extra picker")
+		return "", nil
 	}
 	server := httptest.NewUnstartedServer(c)
 	c.address = server.Listener.Addr().String()
@@ -241,6 +271,18 @@ func TestDiagnosticTimestampFormats(t *testing.T) {
 func TestDiagnosticExportAdmission(t *testing.T) {
 	c := testConsole(t)
 	diagnostics := c.networkDiagnostics
+	path := filepath.Join(t.TempDir(), "覆盖.ZIP")
+	if err := os.WriteFile(path, []byte("old"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	c.editor.pathPicker = func(_ context.Context, dialog desktop.PathDialog) (string, error) {
+		calls++
+		if _, err := time.Parse("swd-diagnostics-20060102-150405.zip", dialog.Initial); err != nil || dialog.Mode != "save-zip" {
+			t.Fatalf("unexpected dialog %+v: %v", dialog, err)
+		}
+		return path, nil
+	}
 	for _, tc := range []struct {
 		method, token string
 		from, to      int64
@@ -255,16 +297,95 @@ func TestDiagnosticExportAdmission(t *testing.T) {
 			t.Fatal(tc, w.Code, w.Body.String())
 		}
 		if w.Code == 200 {
-			if _, err := zip.NewReader(bytes.NewReader(w.Body.Bytes()), int64(w.Body.Len())); err != nil {
+			var result struct{ Path string }
+			if w.Header().Get("Content-Disposition") != "" || !strings.HasPrefix(w.Header().Get("Content-Type"), "application/json") || json.Unmarshal(w.Body.Bytes(), &result) != nil || result.Path != path {
+				t.Fatal(w.Header(), w.Body.String())
+			}
+			z, err := zip.OpenReader(path)
+			if err != nil {
 				t.Fatal(err)
 			}
+			z.Close()
 		}
+	}
+	if calls != 1 {
+		t.Fatalf("dialog opened %d times", calls)
 	}
 	if c.service != nil || c.httpServer != nil {
 		t.Fatal("export started services")
 	}
 	if c.networkDiagnostics != diagnostics {
 		t.Fatal("export initialized diagnostics")
+	}
+}
+
+func TestDiagnosticExportSaveBoundaries(t *testing.T) {
+	c := testConsole(t)
+	dir := t.TempDir()
+	save := func(body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", "http://"+c.address+"/api/diagnostics/export", strings.NewReader(body))
+		r.Header.Set("X-SWD-Token", c.token)
+		w := httptest.NewRecorder()
+		c.ServeHTTP(w, r)
+		return w
+	}
+	const valid = `{"from":1,"to":2}`
+	c.editor.pathPicker = func(context.Context, desktop.PathDialog) (string, error) {
+		t.Fatal("client supplied destination reached picker")
+		return "", nil
+	}
+	if w := save(`{"from":1,"to":2,"path":"chosen.zip"}`); w.Code != 400 {
+		t.Fatal(w.Code)
+	}
+	var path string
+	c.editor.pathPicker = func(context.Context, desktop.PathDialog) (string, error) { return path, nil }
+	if w := save(valid); w.Code != 200 || strings.TrimSpace(w.Body.String()) != `{"canceled":true}` {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	path = filepath.Join(dir, "not-zip.sqlite")
+	if w := save(valid); w.Code != 400 {
+		t.Fatal(w.Code)
+	}
+	path = filepath.Join(dir, "missing", "out.zip")
+	if w := save(valid); w.Code != 500 {
+		t.Fatal(w.Code)
+	}
+	// Force the final rename to fail after generation. Leave the target intact.
+	path = filepath.Join(dir, "busy.zip")
+	if err := os.Mkdir(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if w := save(valid); w.Code != 500 {
+		t.Fatal(w.Code)
+	}
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 || !entries[0].IsDir() || entries[0].Name() != "busy.zip" {
+		t.Fatal("unexpected export artifacts", entries, err)
+	}
+}
+
+func TestDiagnosticExportCanceledDuringCollection(t *testing.T) {
+	c := testConsole(t)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "existing.zip")
+	if err := os.WriteFile(path, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	c.editor.pathPicker = func(context.Context, desktop.PathDialog) (string, error) { return path, nil }
+	c.fileLogStatus = func() string { cancel(); return "" }
+	r := httptest.NewRequestWithContext(ctx, "POST", "http://"+c.address+"/api/diagnostics/export", strings.NewReader(`{"from":1,"to":2}`))
+	r.Header.Set("X-SWD-Token", c.token)
+	w := httptest.NewRecorder()
+	c.ServeHTTP(w, r)
+	if ctx.Err() == nil || w.Code == 200 {
+		t.Fatal("cancellation missed", w.Code)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "original" {
+		t.Fatal("cancellation replaced the original file", err)
+	}
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 {
+		t.Fatal("left a temporary archive", entries, err)
 	}
 }
 

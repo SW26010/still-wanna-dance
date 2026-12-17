@@ -39,6 +39,7 @@ var (
 
 const (
 	fosOverwritePrompt  = 0x2
+	fosStrictFileTypes  = 0x4
 	fosNoChangeDir      = 0x8
 	fosPickFolders      = 0x20
 	fosForceFilesystem  = 0x40
@@ -95,7 +96,7 @@ func showPathDialog(request PathDialog) (string, error) {
 
 func newFileDialog(request PathDialog) (_ *fileDialog, err error) {
 	class := &fileOpenCLSID
-	if request.Mode == "database" {
+	if request.Mode == "database" || request.Mode == "save-zip" {
 		class = &fileSaveCLSID
 	}
 	var dialog *fileDialog
@@ -122,6 +123,9 @@ func newFileDialog(request PathDialog) (_ *fileDialog, err error) {
 	case "database":
 		// Selecting a database never creates, probes or overwrites the file.
 		options &^= fosFileMustExist | fosOverwritePrompt
+	case "save-zip":
+		options &^= fosFileMustExist
+		options |= fosOverwritePrompt | fosStrictFileTypes
 	}
 	if err = dialog.call(dialog.vtbl.SetOptions, uintptr(options)); err != nil {
 		return nil, err
@@ -138,7 +142,26 @@ func newFileDialog(request PathDialog) (_ *fileDialog, err error) {
 		}
 	}
 	initial := request.Initial
-	if initial != "" && request.Mode != "folder" && !pathDialogDirectory(initial) {
+	if request.Mode == "save-zip" {
+		// COMDLG_FILTERSPEC. Keep the filter and default extension in sync so
+		// the Shell prompts for the actual file that will be replaced.
+		filter := struct{ name, spec *uint16 }{wide("ZIP 压缩文件 (*.zip)"), wide("*.zip")}
+		if err = dialog.call(dialog.vtbl.SetFileTypes, 1, uintptr(unsafe.Pointer(&filter))); err != nil {
+			return nil, err
+		}
+		if err = dialog.setText(dialog.vtbl.SetDefaultExtension, "zip"); err != nil {
+			return nil, err
+		}
+		if err = dialog.setText(dialog.vtbl.SetFileName, filepath.Base(initial)); err != nil {
+			return nil, err
+		}
+		if filepath.IsAbs(initial) {
+			initial = filepath.Dir(initial)
+		} else {
+			// Respect redirected Downloads. If unavailable, keep the Shell's default.
+			initial, _ = windows.KnownFolderPath(windows.FOLDERID_Downloads, windows.KF_FLAG_DEFAULT)
+		}
+	} else if initial != "" && request.Mode != "folder" && !pathDialogDirectory(initial) {
 		if err = dialog.setText(dialog.vtbl.SetFileName, filepath.Base(initial)); err != nil {
 			return nil, err
 		}
@@ -243,9 +266,18 @@ func newPathDialogOwner() (_ uintptr, _ func(), err error) {
 	// Use an overlapped window (as WinForms did), not WS_POPUP: Shell walks
 	// popup owners and would inherit the browser's icon instead of this one.
 	// LAYERED makes the 1px owner transparent; ownership hides its taskbar entry.
-	hwnd, _, cause := user32.NewProc("CreateWindowExW").Call(0x80000,
-		uintptr(unsafe.Pointer(className)), uintptr(unsafe.Pointer(wide("Still Wanna Dance"))), 0,
-		uintptr(x), uintptr(y), 1, 1, foreground, 0, instance, 0)
+	createOwner := func(parent uintptr) (uintptr, error) {
+		hwnd, _, cause := user32.NewProc("CreateWindowExW").Call(0x80000,
+			uintptr(unsafe.Pointer(className)), uintptr(unsafe.Pointer(wide("Still Wanna Dance"))), 0,
+			uintptr(x), uintptr(y), 1, 1, parent, 0, instance, 0)
+		return hwnd, cause
+	}
+	hwnd, cause := createOwner(foreground)
+	// Windows can deny ownership across processes. The local proxy still owns
+	// the dialog, just as it does when there is no foreground window.
+	if hwnd == 0 && foreground != 0 && cause == windows.ERROR_ACCESS_DENIED {
+		hwnd, cause = createOwner(0)
+	}
 	if hwnd == 0 {
 		return 0, nil, fmt.Errorf("创建选择器窗口：%w", cause)
 	}

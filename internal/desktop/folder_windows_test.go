@@ -42,7 +42,7 @@ func TestPathDialogHelperProcess(t *testing.T) {
 // Exercise the actual Shell configuration without displaying any window.
 func TestPathDialogConfiguration(t *testing.T) {
 	dir := t.TempDir()
-	for _, mode := range []string{"folder", "open", "database"} {
+	for _, mode := range []string{"folder", "open", "database", "save-zip"} {
 		t.Run(mode, func(t *testing.T) {
 			runtime.LockOSThread()
 			defer runtime.UnlockOSThread()
@@ -51,7 +51,9 @@ func TestPathDialogConfiguration(t *testing.T) {
 			}
 			defer windows.CoUninitialize()
 			initial := filepath.Join(dir, "moved", "subdirectory")
-			if mode != "folder" {
+			if mode == "save-zip" {
+				initial = "swd-diagnostics-20261217-110203.zip"
+			} else if mode != "folder" {
 				initial = filepath.Join(initial, "已有 资料.sqlite")
 			}
 			dialog, err := newFileDialog(PathDialog{Mode: mode, Title: "选择资料", Initial: initial})
@@ -67,6 +69,16 @@ func TestPathDialogConfiguration(t *testing.T) {
 			if options&common != common || (options&fosPickFolders != 0) != (mode == "folder") || (mode == "database" && options&(fosFileMustExist|fosOverwritePrompt) != 0) || (mode == "open" && options&fosFileMustExist == 0) {
 				t.Fatalf("wrong selection options: 0x%x", options)
 			}
+			want := dir
+			if mode == "save-zip" {
+				if options&(fosStrictFileTypes|fosOverwritePrompt|fosFileMustExist) != fosStrictFileTypes|fosOverwritePrompt {
+					t.Fatalf("wrong ZIP save options: 0x%x", options)
+				}
+				want, err = windows.KnownFolderPath(windows.FOLDERID_Downloads, windows.KF_FLAG_DEFAULT)
+				if err != nil {
+					t.Skip("Downloads unavailable, Shell chooses the starting directory")
+				}
+			}
 			var folder *shellItem
 			if err := dialog.call(dialog.vtbl.GetFolder, uintptr(unsafe.Pointer(&folder))); err != nil {
 				t.Fatal(err)
@@ -78,8 +90,8 @@ func TestPathDialogConfiguration(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer windows.CoTaskMemFree(unsafe.Pointer(path))
-			if got := windows.UTF16PtrToString(path); got != dir {
-				t.Fatalf("initial folder %q, want nearest existing parent %q", got, dir)
+			if got := windows.UTF16PtrToString(path); !strings.EqualFold(got, want) {
+				t.Fatalf("initial folder %q, want %q", got, want)
 			}
 		})
 	}
@@ -143,6 +155,9 @@ func TestPathDialogNative(t *testing.T) {
 	}{
 		{"database", existing, "accept"},
 		{"database", filepath.Join(dir, "新建 资料.sqlite"), "accept"},
+		{"save-zip", filepath.Join(dir, "新建 诊断包"), "accept"},
+		{"save-zip", filepath.Join(dir, "默认名称.zip"), "accept"},
+		{"save-zip", filepath.Join(dir, "取消.zip"), "cancel"},
 		{"open", existing, "accept"},
 		{"folder", dir, "accept"},
 		{"database", existing, "cancel"},
@@ -237,6 +252,9 @@ func TestPathDialogNative(t *testing.T) {
 				want := ""
 				if tc.action == "accept" {
 					want = tc.initial
+					if tc.mode == "save-zip" && filepath.Ext(want) == "" {
+						want += ".zip"
+					}
 				}
 				if result.Path != want {
 					t.Fatalf("selected %q, want %q", result.Path, want)
@@ -258,8 +276,8 @@ func TestPathDialogNative(t *testing.T) {
 	if data, err := os.ReadFile(existing); err != nil || string(data) != "original fixture" {
 		t.Fatal("selection modified existing file", err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "新建 资料.sqlite")); !os.IsNotExist(err) {
-		t.Fatal("selection created a file", err)
+	if files, err := os.ReadDir(dir); err != nil || len(files) != 1 {
+		t.Fatal("selection created files", files, err)
 	}
 }
 

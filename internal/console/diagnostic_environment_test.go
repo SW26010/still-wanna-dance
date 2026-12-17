@@ -17,6 +17,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"still-wanna-dance/internal/desktop"
 	"still-wanna-dance/internal/upstreamcheck"
 )
 
@@ -48,17 +49,24 @@ func TestDiagnosticEnvironmentArchive(t *testing.T) {
 	original := c.editor.hosts.path
 	c.editor.hosts.path = filepath.Join(dir, private)
 	defer func() { c.editor.hosts.path = original }()
+	path := filepath.Join(dir, "环境.zip")
+	c.editor.pathPicker = func(context.Context, desktop.PathDialog) (string, error) { return path, nil }
 	request := httptest.NewRequest("POST", "http://"+c.address+"/api/diagnostics/export", strings.NewReader(`{"from":1,"to":2,"note":"still here"}`))
 	request.Header.Set("X-SWD-Token", c.token)
 	response := httptest.NewRecorder()
 	c.ServeHTTP(response, request)
-	if response.Code != 200 || response.Header().Get("X-SWD-Diagnostics-Partial") != "true" {
-		t.Fatal(response.Code, response.Header())
+	var result struct {
+		Path    string
+		Partial bool
 	}
-	z, err := zip.NewReader(bytes.NewReader(response.Body.Bytes()), int64(response.Body.Len()))
+	if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &result) != nil || !result.Partial || result.Path != path {
+		t.Fatal(response.Code, response.Body.String())
+	}
+	z, err := zip.OpenReader(path)
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer z.Close()
 	read := func(name string) []byte {
 		t.Helper()
 		f, err := z.Open(name)

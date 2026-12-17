@@ -121,6 +121,33 @@ func TestManagementFailuresUseSharedFaultBoundary(t *testing.T) {
 	}
 }
 
+func TestDiagnosticExportCancellationPreservesFault(t *testing.T) {
+	c := testConsole(t)
+	center := faults.New()
+	c.SetFaultCenter(center)
+	dir := t.TempDir()
+	missing := filepath.Join(dir, "missing", "out.zip")
+	check := func(path string, wantStatus int, wantOpen bool) {
+		t.Helper()
+		c.editor.pathPicker = func(context.Context, desktop.PathDialog) (string, error) { return path, nil }
+		r := httptest.NewRequest("POST", "http://"+c.address+"/api/diagnostics/export", strings.NewReader(`{"from":1,"to":2}`))
+		r.Header.Set("X-SWD-Token", c.token)
+		w := httptest.NewRecorder()
+		c.ServeHTTP(w, r)
+		if w.Code != wantStatus {
+			t.Fatalf("export to %q: got %d, want %d: %s", path, w.Code, wantStatus, w.Body.String())
+		}
+		if open, err := center.Take(); open != wantOpen {
+			t.Fatalf("export to %q: open = %t, want %t (cause: %v)", path, open, wantOpen, err)
+		}
+	}
+	check(missing, 500, true)
+	check("", 200, false)
+	check(missing, 500, false)
+	check(filepath.Join(dir, "out.zip"), 200, false)
+	check(missing, 500, true)
+}
+
 func TestManagementRetainsStorageFailureAcrossSources(t *testing.T) {
 	c := testConsole(t)
 	center := faults.New()

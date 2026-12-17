@@ -9,12 +9,14 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"still-wanna-dance/internal/applog"
 	"still-wanna-dance/internal/buildinfo"
 	"still-wanna-dance/internal/cacheproxy"
+	"still-wanna-dance/internal/desktop"
 	"still-wanna-dance/internal/upstreamcheck"
 )
 
@@ -40,12 +42,43 @@ type diagnosticSource struct {
 
 func (c *Console) serveDiagnosticExport(w http.ResponseWriter, r *http.Request) {
 	var input diagnosticRange
-	if err := decodeRequest(json.NewDecoder(r.Body), &input); err != nil || input.From <= 0 || input.To <= input.From || input.To > time.Now().Add(time.Minute).UnixMilli() || len(input.Note) > 6000 {
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decodeRequest(decoder, &input); err != nil || input.From <= 0 || input.To <= input.From || input.To > time.Now().Add(time.Minute).UnixMilli() || len(input.Note) > 6000 {
 		http.Error(w, "请选择有效的起止时间；问题说明最多 2000 字。", http.StatusBadRequest)
 		return
 	}
+	// Only the native dialog may supply a destination or authorize replacement.
+	path, err := c.editor.pickPath(r.Context(), desktop.PathDialog{
+		Mode: "save-zip", Title: "导出诊断包",
+		Initial: time.Now().Format("swd-diagnostics-20060102-150405.zip"),
+	}, true)
+	if err != nil {
+		preserveResponseFault(w, err)
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if path == "" {
+		preserveResponseFault(w, context.Canceled)
+		writeJSON(w, map[string]bool{"canceled": true})
+		return
+	}
+	if !strings.EqualFold(filepath.Ext(path), ".zip") {
+		http.Error(w, "请使用 .zip 扩展名保存诊断包。", http.StatusBadRequest)
+		return
+	}
+
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
 	defer cancel()
+	// Stage beside the destination, including when it is on a different volume.
+	file, err := os.CreateTemp(filepath.Dir(path), ".swd-diagnostics-*.tmp")
+	if err != nil {
+		preserveResponseFault(w, err)
+		http.Error(w, "无法在所选位置创建诊断包，请检查写入权限或更换位置。", http.StatusInternalServerError)
+		return
+	}
+	defer os.Remove(file.Name())
+	defer file.Close()
 	c.mu.Lock()
 	database, vrcDir := c.settings.DatabasePath, c.settings.effectiveVRChatLogDir()
 	logDir := c.files().LogDir
@@ -66,33 +99,31 @@ func (c *Console) serveDiagnosticExport(w http.ResponseWriter, r *http.Request) 
 		requests = cacheproxy.NewRequestHistory(database)
 		defer requests.Close()
 	}
-	file, err := os.CreateTemp("", "swd-diagnostics-*.zip")
-	if err != nil {
-		preserveResponseFault(w, err)
-		http.Error(w, "无法创建诊断包", 500)
-		return
-	}
-	defer os.Remove(file.Name())
-	defer file.Close()
 	sources, err := writeDiagnosticArchive(ctx, file, input, requests, logDir, vrcDir, snapshots)
 	if err != nil {
 		preserveResponseFault(w, err)
 		http.Error(w, "诊断包生成失败，请重试或缩短时间范围", 500)
 		return
 	}
-	info, err := file.Stat()
+	if err = file.Sync(); err == nil {
+		err = file.Close()
+	}
+	if err == nil {
+		err = ctx.Err()
+	}
+	if err == nil {
+		err = os.Rename(file.Name(), path)
+	}
 	if err != nil {
-		http.Error(w, "无法读取诊断包", 500)
+		preserveResponseFault(w, err)
+		http.Error(w, "诊断包未保存，请检查可用空间和文件占用情况，或更换保存位置。", http.StatusInternalServerError)
 		return
 	}
 	partial := false
 	for _, s := range sources {
 		partial = partial || len(s.Issues) > 0
 	}
-	w.Header().Set("X-SWD-Diagnostics-Partial", fmt.Sprint(partial))
-	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", `attachment; filename="swd-diagnostics.zip"`)
-	http.ServeContent(w, r, "swd-diagnostics.zip", info.ModTime(), file)
+	writeJSON(w, map[string]any{"path": path, "partial": partial})
 }
 
 // Only borrow an existing snapshot. Never initialize diagnostics, start a run,

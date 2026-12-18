@@ -130,7 +130,9 @@ Git 标签使用 `v` 前缀和完整的 [SemVer 2.0.0](https://semver.org/lang/z
 ./scripts/test-portable-upgrade.ps1 -PreviousZip artifacts/previous-portable.zip -Zip artifacts/current-portable.zip
 ```
 
-`test-portable-upgrade.ps1` 先验证两个真实 ZIP 的门禁、精确白名单、SHA256 和覆盖启动，再在默认目录、外置媒体、自定义配置三种布局上运行两个实际 EXE。集成测试隔离生成当前格式的配置、同用户 DPAPI 测试凭据/条款回执、通道密钥、任务快照、真实 SQLite 和通过导入入口发布的合成媒体；检查两个进程读取成功、持久文件哈希保持以及日志追加。它不读取个人数据、不接入游戏或修改 hosts。合成回执仅用于集成测试，真实用户的条款确认按实际操作记录，也不替代跨用户环境或真实视频播放验收。
+`test-portable-upgrade.ps1` 先验证两个真实 ZIP 的门禁、精确白名单、SHA256 和覆盖启动，再在默认目录、外置媒体、自定义配置三种布局上运行两个实际 EXE。集成测试隔离生成当前格式的配置、同用户 DPAPI 测试凭据、通道密钥、任务快照、真实 SQLite 和通过导入入口发布的合成媒体，检查两个进程读取成功、持久文件哈希保持以及日志追加。
+
+测试根据旧 EXE 的 `-show-terms` 输出生成旧版合成回执。条款变化时，新版须先返回 HTTP 428 并提示重新确认，所有持久文件保持不变。测试随后只在隔离目录追加新版合成回执，保留原回执，再重启验证数据。条款不变时，回执文件也须始终保持原哈希。测试不读取个人数据、不接入游戏或修改 hosts。合成回执仅供测试，实际用户仍须自行阅读并确认条款。
 
 开发包与正式包均可加 `-PreviousZip` 在输出前执行此检查；正式流程在独立干净检出中执行，证据输出至原仓库的 `artifacts/portable-upgrade/`。有历史发行时使用其实际公开 ZIP；无前一包时只完成单包验证，不能宣称连续版本已验收。格式迁移范围仍按存储契约验证。历史交付结果见 [#26 验证记录](validation/issue-26-validation.md)。
 

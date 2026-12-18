@@ -21,8 +21,29 @@ import (
 
 	"still-wanna-dance/internal/buildinfo"
 	"still-wanna-dance/internal/cacheproxy"
+	"still-wanna-dance/internal/legal"
 	"still-wanna-dance/internal/testlog"
+	"still-wanna-dance/internal/workfiles"
 )
+
+func upgradeTermsReceipt(t *testing.T, text []byte) termsReceipt {
+	t.Helper()
+	version := regexp.MustCompile(`(?m)^版本：(\S+)\r?$`).FindSubmatch(text)
+	if len(version) != 2 {
+		t.Fatal("missing terms version in -show-terms output")
+	}
+	return termsReceipt{string(version[1]), fmt.Sprintf("%x", sha256.Sum256(text)), time.Now().UTC()}
+}
+
+func TestUpgradeTermsReceipt(t *testing.T) {
+	if !upgradeTermsReceipt(t, []byte(legal.Text)).valid() {
+		t.Fatal("terms version or hash does not match the embedded notice")
+	}
+	older := upgradeTermsReceipt(t, []byte("使用条款\r\n版本：2026-10-29.1\r\n"))
+	if older.Version != "2026-10-29.1" || !older.wellFormed() || older.valid() {
+		t.Fatal("older terms should be recognized but require confirmation")
+	}
+}
 
 // Opt-in integration against actual delivered executables. All data and DPAPI
 // receipts are synthetic test fixtures, never copied from a user's installation.
@@ -50,6 +71,11 @@ func TestPortableExecutableUpgrade(t *testing.T) {
 	if identities[0].Version == identities[1].Version {
 		t.Fatal("two distinct delivery versions are required")
 	}
+	notice, err := exec.Command(before, "-show-terms").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	previousTerms := upgradeTermsReceipt(t, notice)
 	for _, layout := range []string{"default", "external", "custom-config"} {
 		t.Run(layout, func(t *testing.T) {
 			root := t.TempDir()
@@ -79,7 +105,9 @@ func TestPortableExecutableUpgrade(t *testing.T) {
 			if err := c.editor.save(s); err != nil {
 				t.Fatal(err)
 			}
-			if err := c.acceptTerms(); err != nil {
+			files := c.files()
+			previousSlot := protectedReceiptSlot(t, protectedTerms{termsPurpose, previousTerms})
+			if err := workfiles.Write(files.Terms, termsEnvelopeBytes(t, previousSlot)); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := testNodeIdentity(c); err != nil {
@@ -89,7 +117,6 @@ func TestPortableExecutableUpgrade(t *testing.T) {
 			if err := c.writeSnapshot("batch-last-success", libraryPaths(s), Batch{Total: 7, Checked: 7, Hits: 7, Finished: finished}); err != nil {
 				t.Fatal(err)
 			}
-			files := c.files()
 			if err := c.Close(); err != nil {
 				t.Fatal(err)
 			}
@@ -141,6 +168,14 @@ func TestPortableExecutableUpgrade(t *testing.T) {
 			for _, file := range preserved {
 				hashes[file] = upgradeFileHash(t, file)
 			}
+			checkPreserved := func() {
+				t.Helper()
+				for _, file := range preserved {
+					if upgradeFileHash(t, file) != hashes[file] {
+						t.Fatalf("upgrade changed %s", filepath.Base(file))
+					}
+				}
+			}
 			previousLog := map[string]bool{}
 			for i, binary := range []string{before, after} {
 				content, err := os.ReadFile(binary)
@@ -150,12 +185,19 @@ func TestPortableExecutableUpgrade(t *testing.T) {
 				if err := os.WriteFile(exe, content, 0700); err != nil {
 					t.Fatal(err)
 				}
-				probePortableUpgrade(t, exe, config, root, testStorageRoot(s), identities[i].Version, key)
-				for _, file := range preserved {
-					if upgradeFileHash(t, file) != hashes[file] {
-						t.Fatalf("upgrade changed %s", filepath.Base(file))
+				// With changed terms, the new EXE must require confirmation and
+				// leave the old receipt untouched before the fixture adds a new one.
+				if i == 1 && !previousTerms.valid() {
+					probePortableUpgrade(t, exe, config, root, testStorageRoot(s), identities[i].Version, key, true)
+					checkPreserved()
+					currentSlot := protectedReceiptSlot(t, protectedTerms{termsPurpose, upgradeTermsReceipt(t, []byte(legal.Text))})
+					if err := workfiles.Write(files.Terms, termsEnvelopeBytes(t, previousSlot, currentSlot)); err != nil {
+						t.Fatal(err)
 					}
+					hashes[files.Terms] = upgradeFileHash(t, files.Terms)
 				}
+				probePortableUpgrade(t, exe, config, root, testStorageRoot(s), identities[i].Version, key, false)
+				checkPreserved()
 				logs, err := testlog.Read(files.LogDir)
 				if err != nil {
 					t.Fatal(err)
@@ -204,7 +246,7 @@ func upgradeFileHash(t *testing.T, path string) [32]byte {
 	return sha256.Sum256(b)
 }
 
-func probePortableUpgrade(t *testing.T, exe, config, cwd, storage, version, key string) {
+func probePortableUpgrade(t *testing.T, exe, config, cwd, storage, version, key string, expectGate bool) {
 	t.Helper()
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -259,7 +301,7 @@ func probePortableUpgrade(t *testing.T, exe, config, cwd, storage, version, key 
 	if body == nil {
 		t.Fatal("portable startup timed out")
 	}
-	get := func(route, token string) []byte {
+	get := func(route, token string, expected int) []byte {
 		t.Helper()
 		req, _ := http.NewRequest("GET", base+route, nil)
 		req.Header.Set("X-SWD-Token", token)
@@ -269,32 +311,43 @@ func probePortableUpgrade(t *testing.T, exe, config, cwd, storage, version, key 
 		}
 		defer response.Body.Close()
 		b, err := io.ReadAll(response.Body)
-		if err != nil || response.StatusCode != 200 {
-			t.Fatalf("%s: status=%d err=%v", route, response.StatusCode, err)
+		if err != nil || response.StatusCode != expected {
+			t.Fatalf("%s %s: status=%d want=%d err=%v", version, route, response.StatusCode, expected, err)
 		}
 		return b
 	}
-	page := get("/about", "")
+	page := get("/about", "", http.StatusOK)
 	match := regexp.MustCompile(`"token":"([^"]+)"`).FindSubmatch(page)
 	if len(match) != 2 || !bytes.Contains(page, []byte(fmt.Sprintf(`"version":%q`, version))) {
 		t.Fatal("wrong portable bootstrap")
 	}
 	token := string(match[1])
-	var status struct {
-		Running               bool
-		ActiveSettings        Settings
-		SOCKS5PasswordSet     bool
-		SOCKS5CredentialError string
-		LastBatch             Batch
-	}
-	if err := json.Unmarshal(get("/api/status", token), &status); err != nil {
-		t.Fatal(err)
-	}
-	if status.Running || status.ActiveSettings.AutoAccelerate || testStorageRoot(status.ActiveSettings) != storage || !status.SOCKS5PasswordSet || status.SOCKS5CredentialError != "" || status.LastBatch.Hits != 7 {
-		t.Fatal("runtime did not retain settings, decrypted credentials or task snapshot")
-	}
-	if !bytes.Contains(get("/api/library?view=resources&filter=saved", token), []byte(key)) {
-		t.Fatal("runtime could not read imported SQLite resource")
+	if expectGate {
+		get("/api/status", token, http.StatusPreconditionRequired)
+		var terms struct {
+			Version                     string
+			Accepted, NeedsConfirmation bool
+		}
+		if err := json.Unmarshal(get("/api/terms/current", token, http.StatusOK), &terms); err != nil || terms.Version != legal.Version || terms.Accepted || !terms.NeedsConfirmation {
+			t.Fatalf("expected a renewed terms prompt, got %+v (%v)", terms, err)
+		}
+	} else {
+		var status struct {
+			Running               bool
+			ActiveSettings        Settings
+			SOCKS5PasswordSet     bool
+			SOCKS5CredentialError string
+			LastBatch             Batch
+		}
+		if err := json.Unmarshal(get("/api/status", token, http.StatusOK), &status); err != nil {
+			t.Fatal(err)
+		}
+		if status.Running || status.ActiveSettings.AutoAccelerate || testStorageRoot(status.ActiveSettings) != storage || !status.SOCKS5PasswordSet || status.SOCKS5CredentialError != "" || status.LastBatch.Hits != 7 {
+			t.Fatal("runtime did not retain settings, decrypted credentials or task snapshot")
+		}
+		if !bytes.Contains(get("/api/library?view=resources&filter=saved", token, http.StatusOK), []byte(key)) {
+			t.Fatal("runtime could not read imported SQLite resource")
+		}
 	}
 	req, _ := http.NewRequest("POST", base+"/api/exit", bytes.NewBufferString("{}"))
 	req.Header.Set("X-SWD-Token", token)

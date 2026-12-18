@@ -129,7 +129,7 @@ In a game test with upstream bandwidth capped at 1 Mbps, the player took over th
 
 - [User guide](docs/console.md) · [Queue preloading](docs/queue-prefetch.md) · [Upgrades and backups](docs/packaging.md#覆盖升级与备份)
 - When [reporting an issue or suggesting a feature](https://github.com/SW26010/still-wanna-dance/issues), include the steps and expected versus actual behavior. Issues are public. Please keep personal information and diagnostic files out of reports.
-- For local troubleshooting, select **Export diagnostics** under About → Help → Report an issue (`关于 → 使用帮助 → 反馈问题 → 导出诊断包`). The default location is a timestamped ZIP in Downloads. The [diagnostic archive](docs/logging.md#收集诊断信息) may contain sensitive information. Store it securely and share it with care.
+- For local troubleshooting, select **Generate diagnostic archive** under About → Help → Report an issue (`关于 → 使用帮助 → 反馈问题 → 生成诊断包`). SWD saves the ZIP in the current instance’s `diagnostics/` folder, shows the full path, and selects the file in File Explorer. The [diagnostic archive](docs/logging.md#收集诊断信息) may contain sensitive information. Store it securely and share it with care.
 - [All documentation](docs/README.md)
 
 <a id="build-from-source"></a>

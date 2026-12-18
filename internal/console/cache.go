@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"still-wanna-dance/internal/cacheproxy"
-	"still-wanna-dance/internal/desktop"
 )
 
 func (c *Console) cacheAPI(w http.ResponseWriter, r *http.Request) {
@@ -64,7 +63,7 @@ func (c *Console) cacheAPI(w http.ResponseWriter, r *http.Request) {
 				err = rejectRequest(errors.New("每次只能定位一个文件"))
 			}
 			if err == nil {
-				err = desktop.OpenCacheLocation(path, len(input.Entries) == 1)
+				err = c.openLocation(path, len(input.Entries) == 1)
 			}
 			result = map[string]bool{"ok": err == nil}
 		default:

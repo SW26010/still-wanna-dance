@@ -2481,6 +2481,13 @@
       "bytes": 1323717,
       "sha256": "59fc98627b7cfc17c48c53e2e7a1b06f3a8020c9ea7b07e711dc17970d9850bc",
       "reason": "离线 WebUI 在条款弹窗无法确认游戏接入状态时置灰恢复按钮，提供悬停和键盘提示并自动复查，发现条款已确认时关闭弹窗。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1323710,
+      "sha256": "92000fdc6e59e1a2ce4aba3344aeeb701addef2e9c533825ed06c8442c80a916",
+      "reason": "离线 WebUI 直接生成诊断包，在操作按钮下方用多行提示显示进度、绝对路径、取消或失败结果。"
     }
   ]
 }

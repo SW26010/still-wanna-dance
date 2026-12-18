@@ -39,7 +39,6 @@ var (
 
 const (
 	fosOverwritePrompt  = 0x2
-	fosStrictFileTypes  = 0x4
 	fosNoChangeDir      = 0x8
 	fosPickFolders      = 0x20
 	fosForceFilesystem  = 0x40
@@ -96,7 +95,7 @@ func showPathDialog(request PathDialog) (string, error) {
 
 func newFileDialog(request PathDialog) (_ *fileDialog, err error) {
 	class := &fileOpenCLSID
-	if request.Mode == "database" || request.Mode == "save-zip" {
+	if request.Mode == "database" {
 		class = &fileSaveCLSID
 	}
 	var dialog *fileDialog
@@ -123,9 +122,6 @@ func newFileDialog(request PathDialog) (_ *fileDialog, err error) {
 	case "database":
 		// Selecting a database never creates, probes or overwrites the file.
 		options &^= fosFileMustExist | fosOverwritePrompt
-	case "save-zip":
-		options &^= fosFileMustExist | fosNoTestFileCreate
-		options |= fosOverwritePrompt | fosStrictFileTypes
 	}
 	if err = dialog.call(dialog.vtbl.SetOptions, uintptr(options)); err != nil {
 		return nil, err
@@ -142,26 +138,7 @@ func newFileDialog(request PathDialog) (_ *fileDialog, err error) {
 		}
 	}
 	initial := request.Initial
-	if request.Mode == "save-zip" {
-		// COMDLG_FILTERSPEC. Keep the filter and default extension in sync so
-		// the Shell prompts for the actual file that will be replaced.
-		filter := struct{ name, spec *uint16 }{wide("ZIP 压缩文件 (*.zip)"), wide("*.zip")}
-		if err = dialog.call(dialog.vtbl.SetFileTypes, 1, uintptr(unsafe.Pointer(&filter))); err != nil {
-			return nil, err
-		}
-		if err = dialog.setText(dialog.vtbl.SetDefaultExtension, "zip"); err != nil {
-			return nil, err
-		}
-		if err = dialog.setText(dialog.vtbl.SetFileName, filepath.Base(initial)); err != nil {
-			return nil, err
-		}
-		if filepath.IsAbs(initial) {
-			initial = filepath.Dir(initial)
-		} else {
-			// Respect redirected Downloads. If unavailable, keep the Shell's default.
-			initial, _ = windows.KnownFolderPath(windows.FOLDERID_Downloads, windows.KF_FLAG_DEFAULT)
-		}
-	} else if initial != "" && request.Mode != "folder" && !pathDialogDirectory(initial) {
+	if initial != "" && request.Mode != "folder" && !pathDialogDirectory(initial) {
 		if err = dialog.setText(dialog.vtbl.SetFileName, filepath.Base(initial)); err != nil {
 			return nil, err
 		}

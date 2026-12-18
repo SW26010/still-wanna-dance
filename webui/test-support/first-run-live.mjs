@@ -37,7 +37,7 @@ try {
   await page.goto(base+'/#/help');
   await expect(page.getByRole('heading',{name:'备份与升级',exact:true})).toBeVisible();
   await expect(page.getByText(/备份配置文件和数据库所在目录/)).toBeVisible();
-  await expect(page.getByRole('button',{name:'导出诊断包',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'生成诊断包',exact:true})).toBeVisible();
   await page.screenshot({path:join(output,'paths-and-backup.png'),fullPage:true});
   await page.goto(base+'/#/home');
   await page.getByRole('button',{name:'开始加速',exact:true}).click();

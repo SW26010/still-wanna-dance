@@ -13,12 +13,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"still-wanna-dance/internal/cacheproxy"
-	"still-wanna-dance/internal/desktop"
 	"still-wanna-dance/internal/upstreamcheck"
 )
 
@@ -145,30 +143,21 @@ func TestDiagnosticExportBrowser(t *testing.T) {
 	}
 	logFile := filepath.Join(c.files().LogDir, now.Format("20060102")+".log")
 	logLine := now.Format(time.RFC3339Nano) + " [INFO] browser fixture\n"
-	if err := os.WriteFile(logFile, []byte(logLine), 0600); err != nil {
+	if err := os.WriteFile(logFile, []byte(logLine+"missing timestamp\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	// Exercise the real HTTP handler and disk writes, replacing only the modal UI.
-	var selections atomic.Int32
-	c.editor.pathPicker = func(_ context.Context, dialog desktop.PathDialog) (string, error) {
-		if dialog.Mode != "save-zip" {
-			t.Errorf("unexpected dialog %v", dialog)
-			return "", nil
+	// Use the instance's actual directory and intercept only the Explorer request.
+	selected := make(chan string, 2)
+	c.openLocation = func(path string, selectFile bool) error {
+		if !selectFile || filepath.Dir(path) != c.files().DiagnosticsDir {
+			t.Errorf("unexpected selection: %q, file=%t", path, selectFile)
 		}
-		switch selections.Add(1) {
-		case 1:
-			return "", nil
-		case 2:
-			return filepath.Join(evidence, "blank.zip"), nil
-		case 3:
-			// Exercise a successful save with a skipped line recorded in the manifest.
-			if err := os.WriteFile(logFile, []byte(logLine+"missing timestamp\n"), 0600); err != nil {
-				return "", err
-			}
-			return filepath.Join(evidence, "note.zip"), nil
+		select {
+		case selected <- path:
+		default:
+			t.Error("unexpected extra selection")
 		}
-		t.Error("unexpected extra picker")
-		return "", nil
+		return nil
 	}
 	server := httptest.NewUnstartedServer(c)
 	c.address = server.Listener.Addr().String()
@@ -182,12 +171,16 @@ func TestDiagnosticExportBrowser(t *testing.T) {
 	} else {
 		t.Log(string(output))
 	}
-	for _, name := range []string{"blank.zip", "note.zip"} {
-		z, err := zip.OpenReader(filepath.Join(evidence, name))
+	if len(selected) != 2 {
+		t.Fatalf("got %d Explorer selections, want 2", len(selected))
+	}
+	for i := range 2 {
+		name := <-selected
+		z, err := zip.OpenReader(name)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if name == "note.zip" {
+		if i == 1 {
 			var foundIssue bool
 			for _, source := range readDiagnosticManifest(t, &z.Reader).Sources {
 				if source.Name == "swd" {
@@ -230,7 +223,7 @@ func TestDiagnosticExportBrowser(t *testing.T) {
 			}
 		}
 		z.Close()
-		if foundNote != (name == "note.zip") || !foundVRC || !foundSWD || !foundEnvironment {
+		if foundNote != (i == 1) || !foundVRC || !foundSWD || !foundEnvironment {
 			t.Fatal(name, foundNote, foundVRC, foundSWD, foundEnvironment)
 		}
 	}
@@ -303,17 +296,18 @@ func TestDiagnosticTimestampFormats(t *testing.T) {
 func TestDiagnosticExportAdmission(t *testing.T) {
 	c := testConsole(t)
 	diagnostics := c.networkDiagnostics
-	path := filepath.Join(t.TempDir(), "覆盖.ZIP")
-	if err := os.WriteFile(path, []byte("old"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	calls := 0
-	c.editor.pathPicker = func(_ context.Context, dialog desktop.PathDialog) (string, error) {
-		calls++
-		if _, err := time.Parse("swd-diagnostics-20060102-150405.zip", dialog.Initial); err != nil || dialog.Mode != "save-zip" {
-			t.Fatalf("unexpected dialog %+v: %v", dialog, err)
+	var selected string
+	c.openLocation = func(path string, selectFile bool) error {
+		if selected != "" || !selectFile || !filepath.IsAbs(path) || filepath.Dir(path) != c.files().DiagnosticsDir {
+			t.Fatalf("unexpected selection: %q, file=%t", path, selectFile)
 		}
-		return path, nil
+		selected = path
+		z, err := zip.OpenReader(path)
+		if err != nil {
+			t.Fatal("Explorer asked to select an unfinished archive", err)
+		}
+		z.Close()
+		return os.ErrPermission // Explorer failure must not undo generation.
 	}
 	for _, tc := range []struct {
 		method, token string
@@ -330,18 +324,13 @@ func TestDiagnosticExportAdmission(t *testing.T) {
 		}
 		if w.Code == 200 {
 			var result struct{ Path string }
-			if w.Header().Get("Content-Disposition") != "" || !strings.HasPrefix(w.Header().Get("Content-Type"), "application/json") || json.Unmarshal(w.Body.Bytes(), &result) != nil || result.Path != path {
+			if w.Header().Get("Content-Disposition") != "" || !strings.HasPrefix(w.Header().Get("Content-Type"), "application/json") || json.Unmarshal(w.Body.Bytes(), &result) != nil || result.Path == "" || result.Path != selected {
 				t.Fatal(w.Header(), w.Body.String())
 			}
-			z, err := zip.OpenReader(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			z.Close()
 		}
 	}
-	if calls != 1 {
-		t.Fatalf("dialog opened %d times", calls)
+	if _, err := os.Stat(selected); err != nil {
+		t.Fatal(err)
 	}
 	if c.service != nil || c.httpServer != nil {
 		t.Fatal("export started services")
@@ -351,9 +340,9 @@ func TestDiagnosticExportAdmission(t *testing.T) {
 	}
 }
 
-func TestDiagnosticExportSaveBoundaries(t *testing.T) {
+func TestDiagnosticExportUsesNewFiles(t *testing.T) {
 	c := testConsole(t)
-	dir := t.TempDir()
+	c.openLocation = func(string, bool) error { return nil }
 	save := func(body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest("POST", "http://"+c.address+"/api/diagnostics/export", strings.NewReader(body))
 		r.Header.Set("X-SWD-Token", c.token)
@@ -361,50 +350,42 @@ func TestDiagnosticExportSaveBoundaries(t *testing.T) {
 		c.ServeHTTP(w, r)
 		return w
 	}
-	const valid = `{"from":1,"to":2}`
-	c.editor.pathPicker = func(context.Context, desktop.PathDialog) (string, error) {
-		t.Fatal("client supplied destination reached picker")
-		return "", nil
-	}
 	if w := save(`{"from":1,"to":2,"path":"chosen.zip"}`); w.Code != 400 {
 		t.Fatal(w.Code)
 	}
-	var path string
-	c.editor.pathPicker = func(context.Context, desktop.PathDialog) (string, error) { return path, nil }
-	if w := save(valid); w.Code != 200 || strings.TrimSpace(w.Body.String()) != `{"canceled":true}` {
-		t.Fatal(w.Code, w.Body.String())
+	dir := c.files().DiagnosticsDir
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatal("invalid request created diagnostics directory", err)
 	}
-	path = filepath.Join(dir, "not-zip.sqlite")
-	if w := save(valid); w.Code != 400 {
-		t.Fatal(w.Code)
+	for range 2 {
+		if w := save(`{"from":1,"to":2}`); w.Code != 200 {
+			t.Fatal(w.Code, w.Body.String())
+		}
 	}
-	path = filepath.Join(dir, "missing", "out.zip")
-	if w := save(valid); w.Code != 500 {
-		t.Fatal(w.Code)
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 2 {
+		t.Fatal("expected two independent archives", entries, err)
 	}
-	// Force the final rename to fail after generation. Leave the target intact.
-	path = filepath.Join(dir, "busy.zip")
-	if err := os.Mkdir(path, 0700); err != nil {
-		t.Fatal(err)
-	}
-	if w := save(valid); w.Code != 500 {
-		t.Fatal(w.Code)
-	}
-	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 || !entries[0].IsDir() || entries[0].Name() != "busy.zip" {
-		t.Fatal("unexpected export artifacts", entries, err)
+	for _, entry := range entries {
+		if ok, _ := filepath.Match("swd-diagnostics-????????-??????-*.zip", entry.Name()); !ok {
+			t.Fatal(entry.Name())
+		}
 	}
 }
 
 func TestDiagnosticExportCanceledDuringCollection(t *testing.T) {
 	c := testConsole(t)
-	dir := t.TempDir()
+	dir := c.files().DiagnosticsDir
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
 	path := filepath.Join(dir, "existing.zip")
 	if err := os.WriteFile(path, []byte("original"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	c.editor.pathPicker = func(context.Context, desktop.PathDialog) (string, error) { return path, nil }
+	c.openLocation = func(string, bool) error { t.Fatal("selected canceled archive"); return nil }
 	c.fileLogStatus = func() string { cancel(); return "" }
 	r := httptest.NewRequestWithContext(ctx, "POST", "http://"+c.address+"/api/diagnostics/export", strings.NewReader(`{"from":1,"to":2}`))
 	r.Header.Set("X-SWD-Token", c.token)

@@ -47,6 +47,8 @@ Thumbs.db
 /.lock
 /videos/
 /logs/
+/diagnostics/
+**/swd-diagnostics-*.zip
 /work/
 /data/*
 !/data/initial-priority/

@@ -8,7 +8,7 @@ import (
 	"runtime"
 )
 
-func OpenCacheLocation(path string, selectFile bool) error {
+func OpenLocation(path string, selectFile bool) error {
 	var cmd *exec.Cmd
 	if runtime.GOOS == "darwin" {
 		args := []string{path}

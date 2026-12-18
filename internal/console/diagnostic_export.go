@@ -7,17 +7,17 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"still-wanna-dance/internal/applog"
 	"still-wanna-dance/internal/buildinfo"
 	"still-wanna-dance/internal/cacheproxy"
-	"still-wanna-dance/internal/desktop"
 	"still-wanna-dance/internal/upstreamcheck"
+	"still-wanna-dance/internal/workfiles"
 )
 
 type diagnosticRange struct {
@@ -48,45 +48,37 @@ func (c *Console) serveDiagnosticExport(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "请选择有效的起止时间；问题说明最多 2000 字。", http.StatusBadRequest)
 		return
 	}
-	// Only the native dialog may supply a destination or authorize replacement.
-	path, err := c.editor.pickPath(r.Context(), desktop.PathDialog{
-		Mode: "save-zip", Title: "导出诊断包",
-		Initial: time.Now().Format("swd-diagnostics-20060102-150405.zip"),
-	}, true)
-	if err != nil {
-		preserveResponseFault(w, err)
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	if path == "" {
-		preserveResponseFault(w, context.Canceled)
-		writeJSON(w, map[string]bool{"canceled": true})
-		return
-	}
-	if !strings.EqualFold(filepath.Ext(path), ".zip") {
-		http.Error(w, "请使用 .zip 扩展名保存诊断包。", http.StatusBadRequest)
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
 	defer cancel()
-	// Stage beside the destination, including when it is on a different volume.
-	file, err := os.CreateTemp(filepath.Dir(path), ".swd-diagnostics-*.tmp")
-	if err != nil {
-		preserveResponseFault(w, err)
-		http.Error(w, "无法在所选位置创建诊断包，请检查写入权限或更换位置。", http.StatusInternalServerError)
+	c.mu.Lock()
+	if c.closing {
+		c.mu.Unlock()
+		http.Error(w, "程序正在退出", http.StatusConflict)
 		return
 	}
-	defer os.Remove(file.Name())
-	defer file.Close()
-	c.mu.Lock()
 	database, vrcDir := c.settings.DatabasePath, c.settings.effectiveVRChatLogDir()
-	logDir := c.files().LogDir
+	files := c.files()
 	diagnostics := c.networkDiagnostics
 	resolution := c.gameResolution
 	store := c.store
 	environment, targets := c.diagnosticEnvironmentLocked()
 	c.mu.Unlock()
+
+	file, err := createDiagnosticArchive(files.DiagnosticsDir)
+	if err != nil {
+		preserveResponseFault(w, err)
+		http.Error(w, "无法创建诊断包，请检查 diagnostics 目录的写入权限和可用空间。", http.StatusInternalServerError)
+		return
+	}
+	saved := false
+	defer func() {
+		if !saved {
+			file.Close()
+			if err := os.Remove(file.Name()); err != nil && !os.IsNotExist(err) {
+				slog.Warn("未能删除未完成的诊断包", "event_name", "diagnostic_cleanup_failed", "error", err)
+			}
+		}
+	}()
 	snapshots := diagnosticSnapshots{calibration: diagnosticCalibration(diagnostics), gameResolution: resolution, environment: environment}
 	if c.fileLogStatus != nil {
 		environment.Policy["logWriteError"] = c.fileLogStatus() != ""
@@ -99,26 +91,35 @@ func (c *Console) serveDiagnosticExport(w http.ResponseWriter, r *http.Request) 
 		requests = cacheproxy.NewRequestHistory(database)
 		defer requests.Close()
 	}
-	if err := writeDiagnosticArchive(ctx, file, input, requests, logDir, vrcDir, snapshots); err != nil {
-		preserveResponseFault(w, err)
-		http.Error(w, "诊断包生成失败，请重试或缩短时间范围", 500)
-		return
+	if err = writeDiagnosticArchive(ctx, file, input, requests, files.LogDir, vrcDir, snapshots); err == nil {
+		err = file.Sync()
 	}
-	if err = file.Sync(); err == nil {
+	if err == nil {
 		err = file.Close()
 	}
 	if err == nil {
 		err = ctx.Err()
 	}
-	if err == nil {
-		err = os.Rename(file.Name(), path)
-	}
 	if err != nil {
 		preserveResponseFault(w, err)
-		http.Error(w, "诊断包未保存，请检查可用空间和文件占用情况，或更换保存位置。", http.StatusInternalServerError)
+		http.Error(w, "诊断包生成失败，请检查可用空间或缩短时间范围后重试。", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, map[string]string{"path": path})
+	saved = true
+	if err := c.openLocation(file.Name(), true); err != nil {
+		slog.Warn("诊断包已生成，但未能在资源管理器中定位", "event_name", "diagnostic_location_failed", "error", err)
+	}
+	writeJSON(w, map[string]string{"path": file.Name()})
+}
+
+func createDiagnosticArchive(dir string) (*os.File, error) {
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return nil, err
+	}
+	if err := workfiles.CheckDir(dir); err != nil {
+		return nil, err
+	}
+	return os.CreateTemp(dir, time.Now().Format("swd-diagnostics-20060102-150405-*.zip"))
 }
 
 // Only borrow an existing snapshot. Never initialize diagnostics, start a run,

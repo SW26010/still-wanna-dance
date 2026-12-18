@@ -17,7 +17,6 @@ import (
 	"testing/synctest"
 	"time"
 
-	"still-wanna-dance/internal/desktop"
 	"still-wanna-dance/internal/upstreamcheck"
 )
 
@@ -49,8 +48,8 @@ func TestDiagnosticEnvironmentArchive(t *testing.T) {
 	original := c.editor.hosts.path
 	c.editor.hosts.path = filepath.Join(dir, private)
 	defer func() { c.editor.hosts.path = original }()
-	path := filepath.Join(dir, "环境.zip")
-	c.editor.pathPicker = func(context.Context, desktop.PathDialog) (string, error) { return path, nil }
+	var path string
+	c.openLocation = func(selected string, _ bool) error { path = selected; return nil }
 	request := httptest.NewRequest("POST", "http://"+c.address+"/api/diagnostics/export", strings.NewReader(`{"from":1,"to":2,"note":"still here"}`))
 	request.Header.Set("X-SWD-Token", c.token)
 	response := httptest.NewRecorder()

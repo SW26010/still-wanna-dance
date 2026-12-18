@@ -64,10 +64,6 @@ func (c *settingsEditor) selectPathAuthorized(ctx context.Context, purpose, init
 		initial = filepath.Join(filepath.Dir(c.configPath), initial)
 	}
 	dialog.Initial = initial
-	return c.pickPath(ctx, dialog, requireTerms)
-}
-
-func (c *settingsEditor) pickPath(ctx context.Context, dialog desktop.PathDialog, requireTerms bool) (string, error) {
 	admitted := c.admitted(requireTerms)
 	c.mu.Lock()
 	if c.closing || (requireTerms && !admitted) || c.pathPickerCancel != nil {

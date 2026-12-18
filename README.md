@@ -135,7 +135,7 @@ Still Wanna Dance（SWD）是面向 VRChat WannaDance 的视频加速与管理�
 
 - [使用指南](docs/console.md) · [队列预加载](docs/queue-prefetch.md) · [升级与备份](docs/packaging.md#覆盖升级与备份)
 - [提交问题或建议](https://github.com/SW26010/still-wanna-dance/issues)时请附操作步骤、预期和实际结果。该页面公开可见，请勿上传诊断包或提交个人信息。
-- 本地排查时，可在「关于 → 使用帮助 → 反馈问题」点击「导出诊断包」。默认保存到「下载」文件夹，文件名包含导出时间。[诊断包](docs/logging.md#收集诊断信息)可能包含敏感信息，请妥善保管，谨慎分享。
+- 本地排查时，可在「关于 → 使用帮助 → 反馈问题」点击「生成诊断包」。SWD 将 ZIP 保存到当前实例的 `diagnostics/` 目录，在页面显示完整路径，并在资源管理器中选中文件。[诊断包](docs/logging.md#收集诊断信息)可能包含敏感信息，请妥善保管，谨慎分享。
 - [完整文档](docs/README.md)
 
 <a id="从源码构建"></a>

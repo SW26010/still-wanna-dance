@@ -1,7 +1,7 @@
 import {launchBrowser} from './browser.mjs';
 import {expect} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
-import {join} from 'node:path';
+import {basename,dirname,isAbsolute,join} from 'node:path';
 const [baseURL,output]=process.argv.slice(2);
 await mkdir(output,{recursive:true});
 const browser=await launchBrowser();
@@ -27,22 +27,40 @@ try {
  expect(new Date(await to.inputValue())-new Date(await from.inputValue())).toBe(7200000);
  await dialog.getByRole('button',{name:'增加最近小时数',exact:true}).click();await expect(hours).toHaveValue('3');
  await hours.fill('24');await hours.blur();
- const button=dialog.getByRole('button',{name:'导出诊断包',exact:true});
- await expect(button).toHaveAttribute('aria-haspopup','dialog');
- await button.click();
- await expect(dialog.getByText('已取消导出。',{exact:true})).toBeVisible();
+ const button=dialog.getByRole('button',{name:'生成诊断包',exact:true});
+ await expect(button).not.toHaveAttribute('aria-haspopup','dialog');
+ const action=dialog.getByRole('button',{name:/^(生成诊断包|正在生成…)$/});
+ const buttonOffset=async()=>(await action.boundingBox()).y-(await dialog.boundingBox()).y;
+ async function checkFeedback() {
+  const form=await dialog.boundingBox(),primary=await action.boundingBox(),status=await dialog.getByRole('status').boundingBox();
+  expect(status.y).toBeGreaterThanOrEqual(primary.y+primary.height);
+  expect(status.x+status.width).toBeLessThanOrEqual(form.x+form.width+1);
+ }
+ await page.setViewportSize({width:1070,height:820});
+ const idleOffset=await buttonOffset();
+ const paths=new Set();
  for(const name of ['blank','note']) {
   if(name==='note')await dialog.getByLabel('问题说明（可选）').fill('播放中断，随后恢复');
   await button.scrollIntoViewIfNeeded();
   const [response]=await Promise.all([page.waitForResponse('**/api/diagnostics/export'),button.click()]);
   expect(response.status()).toBe(200);
   expect(await response.headerValue('content-disposition')).toBeNull();
-  const path=join(output,name+'.zip');
-  expect(await response.json()).toEqual({path});
-  await expect(dialog.getByRole('status')).toHaveText(`诊断包已保存到 ${path}。`);
+  const result=await response.json();
+  expect(result).toEqual({path:expect.any(String)});
+  const {path}=result;
+  expect(isAbsolute(path)).toBe(true);
+  expect(basename(dirname(path))).toBe('diagnostics');
+  expect(basename(path)).toMatch(/^swd-diagnostics-\d{8}-\d{6}-\d+\.zip$/);
+  expect(paths.has(path)).toBe(false);paths.add(path);
+  await expect(dialog.getByRole('status')).toHaveText(`诊断包已生成，保存位置为 ${path}`);
+  await checkFeedback();
+  expect(await buttonOffset()).toBeCloseTo(idleOffset,0);
  }
+ await page.locator('#help-paths').screenshot({path:join(output,'generated-desktop.png')});
  await page.setViewportSize({width:320,height:640});
+ await checkFeedback();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await dialog.screenshot({path:join(output,'generated-narrow.png')});
  await page.setViewportSize({width:1280,height:900});
  await to.fill(await from.inputValue());await button.click();
  await expect(dialog.getByText(/请选择有效的起止时间/)).toBeVisible();
@@ -60,14 +78,20 @@ try {
  let requestIndex=0;
  await page.route('**/api/diagnostics/export',async route=>{const index=requestIndex++;arrivals[index].resolve();await gates[index].promise;await route.fulfill({status:503,body:'fixture failure'}).catch(()=>{});});
  const requested=arrivals[0].promise;
+ const narrowOffset=await buttonOffset();
  await button.click();await requested;
+ await checkFeedback();
+ expect(await buttonOffset()).toBeCloseTo(narrowOffset,0);
  const cancel=dialog.getByRole('button',{name:'取消',exact:true});await cancel.focus();await page.keyboard.press('Enter');
  await expect(button).toBeFocused();
+ await expect(dialog.getByText('已取消等待，诊断包可能已生成。',{exact:true})).toBeVisible();
+ await checkFeedback();
  gates[0].resolve();
  const next=arrivals[1].promise;
  await button.click();await next;
  await cancel.focus();const settings=page.getByRole('link',{name:'常规设置',exact:true});await settings.focus();gates[1].resolve();
  await expect(dialog.getByText('fixture failure',{exact:true})).toBeVisible();await expect(settings).toBeFocused();
+ await checkFeedback();
  await page.unrouteAll({behavior:'wait'});
- expect(errors).toEqual([]);console.log('PASS: Console ZIP saves, picker cancellation, no browser download, 24h default, optional note, validation, 320px layout');
+ expect(errors).toEqual([]);console.log('PASS: Console ZIP generation, absolute paths, cancellation, no browser download, 24h default, optional note, validation, 320px layout');
 } finally {await browser.close();}

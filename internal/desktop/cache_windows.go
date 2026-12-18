@@ -9,8 +9,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// Explorer selects a file without executing it. Paths come from the cache engine.
-func OpenCacheLocation(path string, selectFile bool) error {
+// OpenLocation opens a trusted local directory or selects a file without executing it.
+func OpenLocation(path string, selectFile bool) error {
 	name, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return err

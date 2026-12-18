@@ -8,9 +8,9 @@ import (
 	"strings"
 )
 
-// PathDialog selects a filesystem path. Only save-zip lets the Shell test file creation.
+// PathDialog selects a filesystem path.
 type PathDialog struct {
-	Mode    string `json:"mode"` // open, database (existing or new), folder, or save-zip
+	Mode    string `json:"mode"` // open, database (existing or new), folder
 	Title   string `json:"title"`
 	Initial string `json:"initial"`
 }
@@ -32,7 +32,7 @@ func RunPathDialog(input io.Reader, output io.Writer) error {
 		return errors.New("无效的路径选择请求")
 	}
 	switch dialog.Mode {
-	case "open", "database", "folder", "save-zip":
+	case "open", "database", "folder":
 	default:
 		return errors.New("无效的路径选择模式")
 	}

@@ -22,7 +22,7 @@ func TestOpenCacheLocationRejectsMissingFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer windows.CoUninitialize()
-	if err := OpenCacheLocation(filepath.Join(t.TempDir(), "missing.mp4"), true); err == nil || !strings.Contains(err.Error(), "无法解析本地文件") {
+	if err := OpenLocation(filepath.Join(t.TempDir(), "missing.mp4"), true); err == nil || !strings.Contains(err.Error(), "无法解析本地文件") {
 		t.Fatalf("expected a file parsing error after COM initialization, got %v", err)
 	}
 }
@@ -57,7 +57,7 @@ func TestOpenCacheLocationExplorer(t *testing.T) {
 			if tc.selectFile {
 				target, selected = file, file
 			}
-			if err := OpenCacheLocation(target, tc.selectFile); err != nil {
+			if err := OpenLocation(target, tc.selectFile); err != nil {
 				t.Fatal(err)
 			}
 			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)

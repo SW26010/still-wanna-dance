@@ -35,6 +35,7 @@ var assets embed.FS
 type Console struct {
 	editor                 *settingsEditor
 	faults                 atomic.Pointer[faults.Center]
+	openLocation           func(path string, selectFile bool) error
 	fileLogStatus          func() string // Set before starting the HTTP service.
 	store                  *cacheproxy.Store
 	storageOpenError       error
@@ -160,6 +161,7 @@ func newConsoleWithWorkError(configPath, address string, dns directResolver, wor
 		return nil, err
 	}
 	c := &Console{address: address, identity: identity, configPath: identity.Config, token: token, lifecycle: newApplicationLifecycle()}
+	c.openLocation = desktop.OpenLocation
 	c.lookupGameHost = net.DefaultResolver.LookupNetIP
 	c.editor = newSettingsEditor(identity, &c.lifecycleMu)
 	c.editor.termsAccepted = func() bool { c.mu.Lock(); defer c.mu.Unlock(); return c.terms.valid() }

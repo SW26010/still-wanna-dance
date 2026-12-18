@@ -31,7 +31,7 @@ pnpm --dir webui check
 
 设置字段校验的真实 Console 联调可设置 `SWD_SETTINGS_VALIDATION_BROWSER_EVIDENCE` 为隔离输出目录，再执行 `./scripts/with-test-temp.ps1 node scripts/go-patches.mjs test -tags=no_easytier ./internal/console -run '^TestSettingsValidationBrowser$' -count=1 -v`，验证缺少节点的拒绝不落盘、不产生桌面打开通知，以及合法 SOCKS5 设置保存后保持待重启边界。只使用隔离配置，不启动代理或网关。
 
-Windows 路径选择器的普通检查包含实际 Shell 选项、初始目录回退、诊断包默认下载目录、助手错误协议及 DPI 失败恢复，不显示窗口。设置 `SWD_PATH_PICKER_EVIDENCE=1` 后，通过同一临时目录入口运行 `node scripts/go-patches.mjs test -tags=no_easytier ./internal/desktop -run '^TestPathDialogNative$' -count=1 -v`，自动选择或取消临时资料，检查打开文件、选择数据库、选择目录、ZIP 另存为、SWD 图标、PMv2 和请求取消后的窗口／进程清理；日志记录进程启动到可见窗口的采样耗时，不设 CI 时间阈值。默认运行测试进程内的真实助手实现；可另设 `SWD_PATH_PICKER_EXE` 为当前构建的桌面 EXE 绝对路径，验证实际内部入口及相同原生行为。需要普通 Windows 桌面权限；遇到环境限制时保留失败并在普通用户权限下复验，不修改用户窗口或系统设置。
+Windows 路径选择器的普通检查包含实际 Shell 选项、初始目录回退、助手错误协议及 DPI 失败恢复，不显示窗口。设置 `SWD_PATH_PICKER_EVIDENCE=1` 后，通过同一临时目录入口运行 `node scripts/go-patches.mjs test -tags=no_easytier ./internal/desktop -run '^TestPathDialogNative$' -count=1 -v`，自动选择或取消临时资料，检查打开文件、选择数据库、选择目录、SWD 图标、PMv2 和请求取消后的窗口／进程清理；日志记录进程启动到可见窗口的采样耗时，不设 CI 时间阈值。默认运行测试进程内的真实助手实现；可另设 `SWD_PATH_PICKER_EXE` 为当前构建的桌面 EXE 绝对路径，验证实际内部入口及相同原生行为。需要普通 Windows 桌面权限；遇到环境限制时保留失败并在普通用户权限下复验，不修改用户窗口或系统设置。
 
 启动配置修复的真实进程／浏览器检查可设置 `SWD_RECOVERY_BROWSER_EVIDENCE` 为隔离输出目录，再执行 `./scripts/with-test-temp.ps1 node scripts/go-patches.mjs test -tags=no_easytier ./cmd/still-wanna-dance-console -run '^TestApplicationRecoveryAfterInvalidConfiguration$' -count=1 -v`。覆盖损坏 JSON 只读、预算矛盾与多个无效字段保留原值、保存、重启到新会话、320px 布局与退出。替代进程不接受条款，不启动游戏或修改 hosts；普通 Go 测试不设置此变量时仅验证恢复入口与退出且保持配置不变。
 
@@ -123,7 +123,7 @@ Windows CI 上的 cacheproxy 普通测试整包耗时曾达到 Go 默认的 10 �
 
 ## Console 路由与共享引擎
 
-诊断包真实 Console／Edge 保存检查使用 `SWD_DIAGNOSTIC_BROWSER_EVIDENCE` 和 `TestDiagnosticExportBrowser`，仅替代原生窗口的选择结果。窗口行为由上述路径选择器检查覆盖。复跑命令与隔离范围见[诊断包验证](validation/diagnostic-export-20261114.md)。
+诊断包真实 Console／Edge 生成检查使用 `SWD_DIAGNOSTIC_BROWSER_EVIDENCE` 和 `TestDiagnosticExportBrowser`。测试在隔离实例中生成 ZIP，仅拦截资源管理器定位请求。复跑命令与隔离范围见[诊断包验证](validation/diagnostic-export-20261114.md)。
 
 普通管理请求在 [`management.go`](../internal/console/management.go) 选择处理函数后统一校验会话 Token 和 Origin；新增普通管理读取入口应登记在该路由组，POST 操作继续由 `serveAction` 分发。业务处理函数不再重复鉴权。将需要通知的运行故障写入管理接口响应时，通过 `preserveResponseFault` 显式保留原错误；HTTP 状态和响应正文只表达接口结果，不决定是否通知。输入、忙碌、过期状态及缺少确认等预期拒绝通过 `rejectRequest` 标记，JSON 请求解码共用 `decodeRequest`，字段校验复用该标记；预期拒绝与取消既不上报，也不清除旧故障。保留错误链用于同因去重和混合错误判断，对外文案和脱敏方式仍由处理函数决定。共用操作分发显式指定业务来源；仅对应操作成功或业务明确解除该故障时清除，不按 URL 第一段合并不同操作。条款操作复用同一校验函数，保留同意前可访问的规则；公开读取、媒体签名、SSE 和 WebSocket 仍由各自入口按现有规则处理。回归从 `ServeHTTP` 验证准入及方法错误，不能只测试校验函数。
 

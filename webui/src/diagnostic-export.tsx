@@ -1,10 +1,10 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {Button,Field,Input,Textarea,MessageBar,MessageBarBody} from '@fluentui/react-components';
+import {Button,Field,Input,Textarea} from '@fluentui/react-components';
 import {request} from './api';
 import {NumberInput} from './number-input';
+import {Feedback} from './ui';
 
 const localTime=(at:number)=>{const d=new Date(at);return new Date(at-d.getTimezoneOffset()*60000).toISOString().slice(0,19);};
-type ExportResult = {canceled:true} | {canceled?:false; path:string};
 
 export function DiagnosticExport() {
   const [from,setFrom]=useState(()=>localTime(Date.now()-86400000)),[to,setTo]=useState(()=>localTime(Date.now())),[note,setNote]=useState('');
@@ -35,12 +35,11 @@ export function DiagnosticExport() {
     const end=count===null?new Date(to).getTime():Date.now(),start=count===null?new Date(from).getTime():end-count*3600000;
     if(count!==null){setFrom(localTime(start));setTo(localTime(end));}
     if(!Number.isFinite(start)||!Number.isFinite(end)||start<=0||end<=start||end>Date.now()+60000){setError(true);setMessage('请选择有效的起止时间，结束时间应晚于开始且不晚于现在。');return;}
-    const abort=new AbortController();controller.current=abort;setBusy(true);setError(false);setMessage('正在导出诊断包…');
+    const abort=new AbortController();controller.current=abort;setBusy(true);setError(false);setMessage('正在生成诊断包…');
     try {
-      const result=await request<ExportResult>('diagnostics/export',{from:start,to:end,note},abort.signal);
-      if(result.canceled)setMessage('已取消导出。');
-      else setMessage(`诊断包已保存到 ${result.path}。`);
-    } catch(e) {if(!abort.signal.aborted){setError(true);setMessage(e instanceof Error?e.message:'诊断包导出失败，请重试。');}}
+      const result=await request<{path:string}>('diagnostics/export',{from:start,to:end,note},abort.signal);
+      if(!abort.signal.aborted)setMessage(`诊断包已生成，保存位置为 ${result.path}`);
+    } catch(e) {if(!abort.signal.aborted){setError(true);setMessage(e instanceof Error?e.message:'诊断包生成失败，请重试。');}}
     finally {setBusy(false);controller.current=null;}
   }
   return <section className="form-grid diagnostic-export" aria-label="收集诊断信息">
@@ -53,7 +52,7 @@ export function DiagnosticExport() {
       </div>
       <Field label="问题说明（可选）"><Textarea value={note} maxLength={2000} disabled={busy} placeholder="例如：发生了什么、当时正在做什么" onChange={(_,v)=>setNote(v.value)}/></Field>
       <p className="secondary">诊断包可能包含敏感信息，请妥善保管，谨慎分享。</p>
-      {message&&<MessageBar intent={error?'error':'info'}><MessageBarBody><span role="status">{message}</span></MessageBarBody></MessageBar>}
-      <div className="actions"><Button ref={exportButton} appearance="primary" aria-haspopup="dialog" disabled={busy} onClick={()=>void exportDiagnostics()}>{busy?'正在导出…':'导出诊断包'}</Button>{busy&&<Button onFocus={event=>{focusedCancel.current=event.currentTarget;}} onClick={()=>{controller.current?.abort();setMessage('已取消导出。');}}>取消</Button>}</div>
+      <div className="actions"><Button ref={exportButton} appearance="primary" disabled={busy} onClick={()=>void exportDiagnostics()}>{busy?'正在生成…':'生成诊断包'}</Button>{busy&&<Button onFocus={event=>{focusedCancel.current=event.currentTarget;}} onClick={()=>{controller.current?.abort();setMessage('已取消等待，诊断包可能已生成。');}}>取消</Button>}</div>
+      {message&&<Feedback error={error}><span role="status" className="wrap">{message}</span></Feedback>}
   </section>;
 }

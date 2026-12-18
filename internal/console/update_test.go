@@ -30,6 +30,8 @@ func TestCheckLatestRelease(t *testing.T) {
 		status                                           int
 	}{
 		{"beta to stable", "v1.7.0-beta.1", "prerelease", `[{"tag_name":"v1.7.0"}]`, "available", "", "v1.7.0", 200},
+		{"rc to stable with metadata", "v1.7.0-rc.1", "prerelease", `[{"tag_name":"v1.7.0+build-1"}]`, "available", "", "v1.7.0+build-1", 200},
+		{"metadata has no precedence", "v1.7.0+1", "formal", `[{"tag_name":"v1.7.0+2"}]`, "current", "", "", 200},
 		{"same version", "v1.0.0", "formal", `[{"tag_name":"v1.0.0"}]`, "current", "", "", 200},
 		{"newer local beta", "v1.1.0-beta.1", "formal", `[{"tag_name":"v1.0.0"}]`, "current", "", "", 200},
 		{"numeric comparison", "v1.0.9", "formal", `[{"tag_name":"v1.0.10"}]`, "available", "", "v1.0.10", 200},

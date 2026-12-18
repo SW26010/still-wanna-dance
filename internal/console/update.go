@@ -72,7 +72,7 @@ func checkLatestRelease(ctx context.Context, client *http.Client, build buildinf
 		}
 		for _, candidate := range releases {
 			if candidate.Draft || candidate.Prerelease || !semver.IsValid(candidate.Tag) ||
-				semver.Canonical(candidate.Tag) != candidate.Tag || semver.Prerelease(candidate.Tag) != "" {
+				semver.Canonical(candidate.Tag)+semver.Build(candidate.Tag) != candidate.Tag || semver.Prerelease(candidate.Tag) != "" {
 				continue
 			}
 			if latest == "" || semver.Compare(candidate.Tag, latest) > 0 {

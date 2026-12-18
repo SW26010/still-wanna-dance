@@ -10,10 +10,28 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 )
 
-const Address = "127.0.0.1:0"
+const (
+	WebUIIP = "127.83.87.68" // ASCII for S, W, D.
+	Address = WebUIIP + ":80"
+)
+
+func IsWebUIIP(host string) bool {
+	return host == WebUIIP || host == "127.0.0.1"
+}
+
+// Keep the port in listener and discovery records. Browsers omit HTTP's
+// default port from the URL, Host header and serialized origin.
+func WebUIHost(address string) string {
+	return strings.TrimSuffix(address, ":80")
+}
+
+func WebUIURL(address string) string {
+	return "http://" + WebUIHost(address)
+}
 
 // One ordinary desktop owner per Windows session, across all configurations.
 const MutexName = `Local\SWD.Desktop.v1`
@@ -79,7 +97,7 @@ func acquireOrActivate(ctx context.Context, path string, pathErr error, identity
 	var address string
 	var open func() error
 	if openBrowser {
-		open = func() error { return browser("http://" + address) }
+		open = func() error { return browser(WebUIURL(address)) }
 	}
 	lease, err := elect(ctx, acquireLease, func(ctx context.Context) (bool, error) {
 		if pathErr != nil {
@@ -116,7 +134,7 @@ func probe(ctx context.Context, address string, expected Identity) bool {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 400*time.Millisecond)
 	defer cancel()
-	r, err := http.NewRequestWithContext(ctx, "GET", "http://"+address+"/api/identity", nil)
+	r, err := http.NewRequestWithContext(ctx, "GET", WebUIURL(address)+"/api/identity", nil)
 	if err != nil {
 		return false
 	}

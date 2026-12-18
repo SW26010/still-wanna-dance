@@ -66,7 +66,7 @@ These screenshots show the current WebUI with public song metadata and available
 
 **Want to keep videos for next time?** By default, SWD uses temporary blocks without retaining ordinary complete videos. You can choose a storage budget or unlimited retention under Settings → Storage (`设置 → 存储`), save, and restart when prompted. You can try acceleration with the defaults first.
 
-Closing the browser leaves acceleration and queue preloading running. Reopen the WebUI from the tray, or choose `退出程序` to exit.
+Closing the browser leaves acceleration and queue preloading running. The default WebUI address is `http://127.83.87.68/`. If the port is busy, reopen the WebUI from the tray to use the assigned port. Choose `退出程序` to exit.
 
 **How do I restore the game's direct connection?** Before you stop using or uninstall SWD, open About → Help → Backups and upgrades (`关于 → 使用帮助 → 备份与升级`) and click Restore direct connection (`恢复游戏直连`). This stops acceleration and works even if you disabled automatic restoration. Exit the app once it confirms that routing was restored or that no restoration was needed. See [game routing and restoration](docs/console.md#hosts).
 

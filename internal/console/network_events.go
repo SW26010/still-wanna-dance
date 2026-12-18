@@ -5,7 +5,7 @@ import "net/http"
 // Both diagnostics share one read-only connection per page. An upgraded socket
 // does not retain an ordinary HTTP/1 connection slot, even across many windows.
 func (c *Console) serveNetworkEvents(w http.ResponseWriter, r *http.Request) {
-	if r.Header.Get("Origin") != "http://"+c.address {
+	if !sameWebUIOrigin(r.Header.Get("Origin"), c.address) {
 		http.Error(w, "invalid network event origin", http.StatusForbidden)
 		return
 	}

@@ -14,11 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"still-wanna-dance/internal/apppaths"
 	"still-wanna-dance/internal/cacheproxy"
 	"still-wanna-dance/internal/console"
 	"still-wanna-dance/internal/desktop"
 )
+
+var consoleURLPattern = regexp.MustCompile(`http://127\.(?:0\.0\.1|83\.87\.68)(?::\d+)?`)
 
 func TestMain(m *testing.M) {
 	if os.Getenv("SWD_DESKTOP_RECOVERY_TEST_APP") == "1" {
@@ -68,12 +69,11 @@ func TestMain(m *testing.M) {
 // listener, shutdown, replacement process and fresh session token. No consent
 // is granted, so neither process probes public upstreams or starts downloads.
 func TestApplicationRestartReleasesConfigAndKeepsAddress(t *testing.T) {
-	t.Run("automatic", func(t *testing.T) { testApplicationRestart(t, false, false) })
-	t.Run("explicit ephemeral", func(t *testing.T) { testApplicationRestart(t, true, false) })
-	t.Run("port hint cannot be saved", func(t *testing.T) { testApplicationRestart(t, false, true) })
+	t.Run("automatic", func(t *testing.T) { testApplicationRestart(t, false) })
+	t.Run("explicit ephemeral", func(t *testing.T) { testApplicationRestart(t, true) })
 }
 
-func testApplicationRestart(t *testing.T, explicit, blockHint bool) {
+func testApplicationRestart(t *testing.T, explicit bool) {
 	root := t.TempDir()
 	config := filepath.Join(root, "configuration with spaces.json")
 	// Prepare a real installed configuration before timing process transitions.
@@ -92,12 +92,6 @@ func testApplicationRestart(t *testing.T, explicit, blockHint bool) {
 	}
 	if err := work.Close(); err != nil {
 		t.Fatal(err)
-	}
-	if blockHint {
-		path := apppaths.ForConfig(config).State("webui-port")
-		if err := os.MkdirAll(path, 0700); err != nil {
-			t.Fatal(err)
-		}
 	}
 	outputPath := filepath.Join(root, "output.log")
 	output, err := os.Create(outputPath)
@@ -122,7 +116,6 @@ func testApplicationRestart(t *testing.T, explicit, blockHint bool) {
 	client := &http.Client{Timeout: time.Second}
 	defer client.CloseIdleConnections()
 	var address, token string
-	urlPattern := regexp.MustCompile(`http://127\.0\.0\.1:\d+`)
 	tokenPattern := regexp.MustCompile(`name="swd-token"\s+content="([a-f0-9]+)"`)
 	poll := func(check func() bool) {
 		t.Helper()
@@ -162,7 +155,7 @@ func testApplicationRestart(t *testing.T, explicit, blockHint bool) {
 	}
 	poll(func() bool {
 		b, _ := os.ReadFile(outputPath)
-		address = string(urlPattern.Find(b))
+		address = string(consoleURLPattern.Find(b))
 		if address == "" {
 			return false
 		}

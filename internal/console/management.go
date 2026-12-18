@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+
+	"still-wanna-dance/internal/desktop"
 )
 
 // Ordinary management handlers run only after the shared token/origin check.
@@ -123,8 +125,18 @@ func (c *Console) allowManagement(w http.ResponseWriter, r *http.Request) bool {
 	return allowManagement(w, r, c.token, c.address)
 }
 
+func matchesWebUIHost(host, address string) bool {
+	return host == address || host == desktop.WebUIHost(address)
+}
+
+func sameWebUIOrigin(origin, address string) bool {
+	host, ok := strings.CutPrefix(origin, "http://")
+	return ok && matchesWebUIHost(host, address)
+}
+
 func allowManagement(w http.ResponseWriter, r *http.Request, token, address string) bool {
-	if r.Header.Get("X-SWD-Token") != token || (r.Header.Get("Origin") != "" && r.Header.Get("Origin") != "http://"+address) {
+	origin := r.Header.Get("Origin")
+	if r.Header.Get("X-SWD-Token") != token || (origin != "" && !sameWebUIOrigin(origin, address)) {
 		http.Error(w, "invalid origin or token", http.StatusForbidden)
 		return false
 	}

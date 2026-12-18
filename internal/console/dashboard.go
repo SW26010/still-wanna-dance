@@ -76,7 +76,7 @@ try {
 		if strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
 			token = r.URL.Query().Get("token")
 		}
-		if subtle.ConstantTimeCompare([]byte(token), []byte(c.token)) != 1 || (r.Header.Get("Origin") != "" && r.Header.Get("Origin") != "http://"+c.address) {
+		if subtle.ConstantTimeCompare([]byte(token), []byte(c.token)) != 1 || (r.Header.Get("Origin") != "" && !sameWebUIOrigin(r.Header.Get("Origin"), c.address)) {
 			http.Error(w, "invalid origin or token", http.StatusForbidden)
 			return
 		}

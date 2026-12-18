@@ -161,7 +161,7 @@ func (c *Console) serveLifecycle(w http.ResponseWriter, r *http.Request) {
 func serveLifecycle(w http.ResponseWriter, r *http.Request, address string, lifecycle *applicationLifecycle) {
 	// This read-only notification is also available on the consent page. Native
 	// WebSocket supplies Origin, not the API token header; never put tokens in URLs.
-	if r.Method != http.MethodGet || r.Header.Get("Origin") != "http://"+address {
+	if r.Method != http.MethodGet || !sameWebUIOrigin(r.Header.Get("Origin"), address) {
 		http.Error(w, "invalid lifecycle origin or method", http.StatusForbidden)
 		return
 	}

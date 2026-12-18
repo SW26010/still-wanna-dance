@@ -43,7 +43,7 @@ func (c *Console) controlNetworkCalibration(cancel bool) error {
 }
 
 func (c *Console) serveNetworkCalibrationEvents(w http.ResponseWriter, r *http.Request) {
-	if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+c.address {
+	if origin := r.Header.Get("Origin"); origin != "" && !sameWebUIOrigin(origin, c.address) {
 		http.Error(w, "invalid origin", http.StatusForbidden)
 		return
 	}

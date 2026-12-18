@@ -30,7 +30,7 @@ type instanceRecord struct {
 func validAddress(address string) bool {
 	host, port, err := net.SplitHostPort(address)
 	p, parseErr := strconv.Atoi(port)
-	return err == nil && parseErr == nil && host == "127.0.0.1" && p > 0 && p <= 65535
+	return err == nil && parseErr == nil && IsWebUIIP(host) && p > 0 && p <= 65535
 }
 
 func readInstanceRecord(path string) *instanceRecord {

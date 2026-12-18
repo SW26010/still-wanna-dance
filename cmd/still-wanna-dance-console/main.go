@@ -119,8 +119,8 @@ func run() (runErr error) {
 		return fmt.Errorf("无效的重启 WebUI 端口")
 	}
 	host, _, err := net.SplitHostPort(*address)
-	if err != nil || host != "127.0.0.1" {
-		return fmt.Errorf("WebUI 必须绑定 127.0.0.1")
+	if err != nil || !desktop.IsWebUIIP(host) {
+		return fmt.Errorf("WebUI 必须绑定 %s 或 127.0.0.1", desktop.WebUIIP)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -255,9 +255,13 @@ func run() (runErr error) {
 	build := buildinfo.Current()
 	slog.Info("程序构建信息", "event_name", "application_build", "kind", build.Kind, "version", build.Version, "vcs.revision", build.Revision,
 		"vcs.modified", build.Dirty, "builtAtUtc", build.BuiltAtUTC, "toolchain", build.Toolchain, "target", build.Target)
-	l, err := listenConsole(*address, p, !listenExplicit, *restartPort)
+	preferred := *address
+	if !listenExplicit {
+		preferred = preferredConsoleAddress(preferred, *restartPort)
+	}
+	l, err := listenConsole(preferred, !listenExplicit)
 	if err != nil {
-		return desktop.PortError(*address, err)
+		return desktop.PortError(preferred, err)
 	}
 	defer l.Close()
 	c, err := console.NewWithWorkError(p, l.Addr().String(), work, workErr)
@@ -315,11 +319,8 @@ func run() (runErr error) {
 	}
 	c.StartUpdateCheck()
 	go func() { done <- h.Serve(l); stop() }()
-	if err := saveConsolePort(p, l.Addr()); err != nil {
-		slog.Warn("WebUI 端口信息保存失败", "event_name", "console_port_save_failed", "error", err)
-	}
 	// Keep the console and tray usable while automatic acceleration waits for UAC.
-	url := "http://" + l.Addr().String()
+	url := desktop.WebUIURL(l.Addr().String())
 	if !*noTray {
 		if !*noOpen && c.OpenWebUIOnLaunch() {
 			incidentCenter.Open()
@@ -365,7 +366,6 @@ func run() (runErr error) {
 				// Preserve the existing fixed-address behavior for explicit -listen.
 				args = append(args, "-listen", l.Addr().String())
 			} else {
-				// The replacement can reuse this port even if the hint could not be saved.
 				args = append(args, "-restart-port", strconv.Itoa(l.Addr().(*net.TCPAddr).Port))
 			}
 			return &restartRequest{args: args}

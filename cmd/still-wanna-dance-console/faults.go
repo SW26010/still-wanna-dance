@@ -82,10 +82,8 @@ func recoverApplication(cause error) error {
 		return nil
 	}
 	defer instance.Close()
-	preferred := flagValue("listen")
-	if port, err := strconv.Atoi(flagValue("restart-port")); err == nil && port > 0 && port <= 65535 {
-		preferred = net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
-	}
+	port, _ := strconv.Atoi(flagValue("restart-port"))
+	preferred := preferredConsoleAddress(flagValue("listen"), port)
 	return serveFailureUI(ctx, cause, identity, preferred, instance.Publish, openWebUI, desktop.Run)
 }
 
@@ -93,13 +91,10 @@ func recoverApplication(cause error) error {
 // failures through the native dialog after all recovery resources are released.
 func serveFailureUI(parent context.Context, cause error, identity desktop.Identity, preferred string, publish func(string) error, open func(string) error, runTray func(context.Context, desktop.Options) error) error {
 	host, _, err := net.SplitHostPort(preferred)
-	if err != nil || host != "127.0.0.1" {
+	if err != nil || !desktop.IsWebUIIP(host) {
 		preferred = desktop.Address
 	}
-	listener, err := net.Listen("tcp4", preferred)
-	if err != nil && preferred != desktop.Address {
-		listener, err = net.Listen("tcp4", desktop.Address)
-	}
+	listener, err := listenConsole(preferred, true)
 	if err != nil {
 		return fmt.Errorf("无法启动 WebUI：%w", err)
 	}
@@ -139,13 +134,14 @@ func serveFailureUI(parent context.Context, cause error, identity desktop.Identi
 	}()
 	center := faults.New()
 	openErr := make(chan error, 1)
+	url := desktop.WebUIURL(listener.Addr().String())
 	err = runTray(ctx, desktop.Options{
-		URL:         "http://" + listener.Addr().String(),
+		URL:         url,
 		State:       view.DesktopState,
 		ReportFault: center.Set, RequestExit: view.RequestExit, Shutdown: shutdown,
 		Ready: func() {
 			center.Set("startup", cause)
-			go watchFaultOpenings(ctx, center, "http://"+listener.Addr().String(), view.WebUIConnected, open, func(err error) {
+			go watchFaultOpenings(ctx, center, url, view.WebUIConnected, open, func(err error) {
 				openErr <- err
 				cancel()
 			})

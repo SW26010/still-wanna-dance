@@ -191,9 +191,8 @@ try {
     if (!(Test-Path -LiteralPath (Join-Path $folder 'data/database/storage.sqlite')) -or !(Test-Path -LiteralPath (Join-Path $folder 'videos'))) { throw 'Startup did not prepare the default library.' }
     $generated = @(Get-ChildItem -LiteralPath (Join-Path $folder 'data') | ForEach-Object Name | Sort-Object)
     $portHint = Join-Path $folder 'data/state/webui-port.json'
-    # A previous release can predate port reuse; current standalone packages must
-    # persist only the successful listener port, never unused feature state.
-    $expectPortHint = !$PreviousZip -or (Test-Path -LiteralPath $portHint)
+    # Only older packages may save a port hint during the initial launch.
+    $expectPortHint = $PreviousZip -and (Test-Path -LiteralPath $portHint)
     $expectedData = if ($expectPortHint) { 'database|state' } else { 'database' }
     if (($generated -join '|') -cne $expectedData) { throw 'Unused feature created state or credentials.' }
     if ($expectPortHint) {

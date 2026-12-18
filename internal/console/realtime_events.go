@@ -32,7 +32,7 @@ func (c *Console) openRealtimeEvents(w http.ResponseWriter, r *http.Request) *re
 }
 
 func (c *Console) openRealtimeSocket(w http.ResponseWriter, r *http.Request) *realtimeEvents {
-	if r.Header.Get("Origin") != "http://"+c.address {
+	if !sameWebUIOrigin(r.Header.Get("Origin"), c.address) {
 		http.Error(w, "invalid event origin", http.StatusForbidden)
 		return nil
 	}

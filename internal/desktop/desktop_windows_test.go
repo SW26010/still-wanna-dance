@@ -147,12 +147,12 @@ func TestDiscoveryRejectsInvalidAndForeignRecords(t *testing.T) {
 }
 
 func TestSystemAssignedConsolePort(t *testing.T) {
-	first, err := net.Listen("tcp4", Address)
+	first, err := net.Listen("tcp4", WebUIIP+":0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer first.Close()
-	second, err := net.Listen("tcp4", Address)
+	second, err := net.Listen("tcp4", WebUIIP+":0")
 	if err != nil {
 		t.Fatal(err)
 	}

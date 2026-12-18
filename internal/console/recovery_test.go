@@ -12,6 +12,45 @@ import (
 	"still-wanna-dance/internal/desktop"
 )
 
+func TestWebUIDefaultPortHostAndOrigin(t *testing.T) {
+	c := testConsole(t)
+	c.address = desktop.Address
+	view, err := NewRecovery(desktop.Address, desktop.Identity{}, "configuration invalid")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer view.Close(t.Context())
+	for _, tc := range []struct {
+		handler http.Handler
+		token   string
+	}{{c, c.token}, {view, view.token}} {
+		for host, want := range map[string]int{
+			"127.83.87.68": 200, "127.83.87.68:80": 200,
+			"127.83.87.68:8080": 403, "api.udon.dance": 403, "127.115.119.100": 403,
+		} {
+			w := httptest.NewRecorder()
+			tc.handler.ServeHTTP(w, httptest.NewRequest("GET", "http://"+host+"/", nil))
+			if w.Code != want {
+				t.Errorf("%T Host %q: got %d, want %d", tc.handler, host, w.Code, want)
+			}
+		}
+		for _, origin := range []string{"http://api.udon.dance", "http://127.83.87.68:81", "https://127.83.87.68", "http://127.83.87.68"} {
+			req := httptest.NewRequest("POST", "http://127.83.87.68/api/exit", strings.NewReader("{}"))
+			req.Header.Set("X-SWD-Token", tc.token)
+			req.Header.Set("Origin", origin)
+			w := httptest.NewRecorder()
+			tc.handler.ServeHTTP(w, req)
+			want := http.StatusForbidden
+			if origin == "http://127.83.87.68" {
+				want = http.StatusOK
+			}
+			if w.Code != want {
+				t.Errorf("%T Origin %q: got %d, want %d", tc.handler, origin, w.Code, want)
+			}
+		}
+	}
+}
+
 func TestRecoveryServesEmbeddedUIWithoutBusinessAccess(t *testing.T) {
 	view, err := NewRecovery("127.0.0.1:12345", desktop.Identity{}, "configuration invalid")
 	if err != nil {

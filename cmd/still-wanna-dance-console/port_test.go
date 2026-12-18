@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"net"
 	"net/http"
@@ -9,7 +10,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -20,118 +20,60 @@ import (
 	"still-wanna-dance/internal/desktop"
 )
 
-func TestReadConsolePortIgnoresInvalidHints(t *testing.T) {
-	config := filepath.Join(t.TempDir(), "config.json")
-	path := apppaths.ForConfig(config).State("webui-port")
-	if got := readConsolePort(config); got != 0 {
-		t.Fatal("missing hint", got)
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-		t.Fatal(err)
-	}
-	for _, input := range []string{`{`, `{}`, `{"port":0}`, `{"port":-1}`, `{"port":65536}`, `{"port":"1234"}`, `{"port":null}`, `{"port":1234}` + strings.Repeat(" ", 1024)} {
-		if err := os.WriteFile(path, []byte(input), 0600); err != nil {
-			t.Fatal(err)
-		}
-		if got := readConsolePort(config); got != 0 {
-			t.Fatalf("accepted %q: %d", input, got)
-		}
-	}
-}
-
 func TestRestartPortFallsBackWhenOccupied(t *testing.T) {
-	blocker, err := net.Listen("tcp4", desktop.Address)
+	blocker, err := net.Listen("tcp4", desktop.WebUIIP+":0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer blocker.Close()
-	port := blocker.Addr().(*net.TCPAddr).Port
-	listener, err := listenConsole(desktop.Address, filepath.Join(t.TempDir(), "config.json"), true, port)
+	preferred := preferredConsoleAddress(desktop.Address, blocker.Addr().(*net.TCPAddr).Port)
+	if preferred != blocker.Addr().String() {
+		t.Fatal("wrong restart address", preferred)
+	}
+	listener, err := listenConsole(preferred, true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer listener.Close()
-	if listener.Addr().(*net.TCPAddr).Port == port {
-		t.Fatal("restart did not fall back from occupied port")
+	if listener.Addr().String() == preferred || listener.Addr().(*net.TCPAddr).IP.String() != desktop.WebUIIP {
+		t.Fatal("unexpected fallback", listener.Addr())
 	}
 }
 
-// Each process uses an isolated configuration and unaccepted terms; it does not
-// start the playback gateway, modify hosts, or contact public upstreams.
-func TestApplicationPortReuseAndFallback(t *testing.T) {
+// Isolated configurations without accepted terms never start the gateway.
+func TestApplicationDefaultPortAndFallback(t *testing.T) {
 	config := preparePortTestConfig(t)
-	first := startPortTestApp(t, config)
-	firstAddress := first.address
-	assertSavedPort(t, config, firstAddress)
-	first.stop(t)
-
-	second := startPortTestApp(t, config)
-	if second.address != firstAddress {
-		t.Fatalf("did not reuse port: first %s, second %s", firstAddress, second.address)
+	blocker, err := net.Listen("tcp4", desktop.Address)
+	if err == nil {
+		defer blocker.Close()
 	}
-	second.stop(t)
-
-	blocker, err := net.Listen("tcp4", firstAddress)
-	if err != nil {
-		t.Fatalf("could not occupy previous port: %v", err)
+	app := startPortTestApp(t, config)
+	if !strings.HasPrefix(app.address, "127.83.87.68:") {
+		t.Fatal("expected a temporary port on the WebUI address", app.address)
 	}
-	defer blocker.Close()
-	third := startPortTestApp(t, config)
-	if third.address == firstAddress {
-		t.Fatal("did not fall back from occupied port", third.address)
+	app.stop(t)
+	if _, err := os.Stat(apppaths.ForConfig(config).State("webui-port")); !os.IsNotExist(err) {
+		t.Fatal("unexpected port hint", err)
 	}
-	fallbackAddress := third.address
-	assertSavedPort(t, config, fallbackAddress)
-	third.stop(t)
-
-	// An explicitly requested address retains its previous fail-on-conflict
-	// behavior, and a failed startup must not replace the last successful port.
-	cmd := exec.Command(os.Args[0], "-config", config, "-no-tray", "-no-open", "-listen", firstAddress)
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "-config", config, "-no-tray", "-no-open", "-listen", desktop.Address)
 	cmd.Env = append(os.Environ(), "SWD_RESTART_TEST_APP=1")
 	configureRestartCommand(cmd)
 	output, err := cmd.CombinedOutput()
-	if err == nil || !strings.Contains(string(output), firstAddress) {
+	if err == nil || ctx.Err() != nil || !strings.Contains(string(output), desktop.Address) {
 		t.Fatalf("explicit occupied port did not fail: %v\n%s", err, output)
 	}
-	assertSavedPort(t, config, fallbackAddress)
-
-	fourth := startPortTestApp(t, config)
-	if fourth.address != fallbackAddress {
-		t.Fatalf("did not reuse fallback port: got %s, want %s", fourth.address, fallbackAddress)
+	if blocker == nil {
+		t.Log("default port unavailable, verified automatic fallback and explicit conflict only")
+		return
 	}
-	// Explicit selection also becomes the hint for a later default launch.
-	manual, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	blocker.Close()
+	next := startPortTestApp(t, config)
+	if next.address != "127.83.87.68" {
+		t.Fatal("fresh launch did not return to the default URL", next.address)
 	}
-	defer manual.Close()
-	manualAddress := manual.Addr().String()
-	fourth.stop(t)
-	manual.Close()
-	fifth := startPortTestApp(t, config, "-listen", manualAddress)
-	if fifth.address != manualAddress {
-		t.Fatalf("explicit port was not used: got %s, want %s", fifth.address, manualAddress)
-	}
-	assertSavedPort(t, config, manualAddress)
-	fifth.stop(t)
-	sixth := startPortTestApp(t, config)
-	if sixth.address != manualAddress {
-		t.Fatalf("did not reuse explicit port: got %s, want %s", sixth.address, manualAddress)
-	}
-	sixth.stop(t)
-}
-
-func TestApplicationStartsWhenPortHintCannotBeSaved(t *testing.T) {
-	config := preparePortTestConfig(t)
-	path := apppaths.ForConfig(config).State("webui-port")
-	if err := os.MkdirAll(path, 0700); err != nil {
-		t.Fatal(err)
-	}
-	app := startPortTestApp(t, config)
-	app.stop(t)
-	if info, err := os.Stat(path); err != nil || !info.IsDir() {
-		t.Fatal("unsafe port hint was changed", err)
-	}
+	next.stop(t)
 }
 
 func preparePortTestConfig(t *testing.T) string {
@@ -193,7 +135,7 @@ func startPortTestApp(t *testing.T, config string, options ...string) *portTestA
 		app.client.CloseIdleConnections()
 		output.Close()
 	})
-	urlPattern := regexp.MustCompile(`http://127\.0\.0\.1:\d+`)
+
 	tokenPattern := regexp.MustCompile(`name="swd-token"\s+content="([a-f0-9]+)"`)
 	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
@@ -204,7 +146,7 @@ func startPortTestApp(t *testing.T, config string, options ...string) *portTestA
 		default:
 		}
 		data, _ := os.ReadFile(output.Name())
-		if url := urlPattern.Find(data); len(url) > 0 {
+		if url := consoleURLPattern.Find(data); len(url) > 0 {
 			app.address = strings.TrimPrefix(string(url), "http://")
 			response, err := app.client.Get(string(url) + "/")
 			if err == nil {
@@ -230,6 +172,7 @@ func (app *portTestApp) stop(t *testing.T) {
 		t.Fatal(err)
 	}
 	request.Header.Set("X-SWD-Token", app.token)
+	request.Header.Set("Origin", "http://"+app.address)
 	response, err := app.client.Do(request)
 	if err != nil {
 		t.Fatal(err)
@@ -246,20 +189,5 @@ func (app *portTestApp) stop(t *testing.T) {
 		}
 	case <-time.After(30 * time.Second):
 		t.Fatal("application did not exit")
-	}
-}
-
-func assertSavedPort(t *testing.T, config, address string) {
-	t.Helper()
-	_, portText, err := net.SplitHostPort(address)
-	if err != nil {
-		t.Fatal(err)
-	}
-	port, err := strconv.Atoi(portText)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := readConsolePort(config); got != port {
-		t.Fatalf("saved port %d, want %d", got, port)
 	}
 }

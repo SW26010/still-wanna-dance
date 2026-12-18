@@ -77,7 +77,7 @@ func (c *Console) controlNetworkConnectivityOperation(cancel bool, operation ups
 }
 
 func (c *Console) serveNetworkConnectivityEvents(w http.ResponseWriter, r *http.Request) {
-	if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+c.address {
+	if origin := r.Header.Get("Origin"); origin != "" && !sameWebUIOrigin(origin, c.address) {
 		http.Error(w, "invalid origin", 403)
 		return
 	}

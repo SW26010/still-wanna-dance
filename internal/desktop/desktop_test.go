@@ -16,6 +16,22 @@ type fakeLease struct{}
 
 func (fakeLease) Close() error { return nil }
 
+func TestWebUIAddressAndURL(t *testing.T) {
+	if Address != "127.83.87.68:80" || !validAddress(Address) || WebUIURL(Address) != "http://127.83.87.68" {
+		t.Fatal("invalid default WebUI endpoint", Address)
+	}
+	for _, address := range []string{"127.0.0.1:18082", "127.83.87.68:8080"} {
+		if !validAddress(address) || WebUIURL(address) != "http://"+address {
+			t.Fatal("invalid custom WebUI endpoint", address)
+		}
+	}
+	for _, address := range []string{"127.83.87.68:0", "127.115.119.100:80", "0.0.0.0:80", "localhost:80"} {
+		if validAddress(address) {
+			t.Fatal("unexpected discovery address", address)
+		}
+	}
+}
+
 func TestElectionWaitsForOwnerAndRecovers(t *testing.T) {
 	for _, becomesOwner := range []bool{false, true} {
 		tries, opens := 0, 0

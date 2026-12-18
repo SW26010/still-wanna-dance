@@ -72,7 +72,7 @@ func (c *Console) servePreview(w http.ResponseWriter, r *http.Request) {
 	// A valid capability is insufficient for cross-origin embedding (including
 	// other localhost ports). Native media sends Fetch Metadata, not our API token.
 	if r.Header.Get("Sec-Fetch-Site") != "same-origin" ||
-		r.Header.Get("Origin") != "" && r.Header.Get("Origin") != "http://"+c.address {
+		r.Header.Get("Origin") != "" && !sameWebUIOrigin(r.Header.Get("Origin"), c.address) {
 		http.Error(w, "invalid origin", http.StatusForbidden)
 		return
 	}

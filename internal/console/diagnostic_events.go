@@ -17,7 +17,7 @@ type diagnosticEventSnapshot struct {
 // Native EventSource/WebSocket cannot supply the management token header. These local
 // streams instead reject cross-origin and cross-site browser requests.
 func (c *Console) allowEventStream(w http.ResponseWriter, r *http.Request) bool {
-	if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+c.address {
+	if origin := r.Header.Get("Origin"); origin != "" && !sameWebUIOrigin(origin, c.address) {
 		http.Error(w, "invalid origin", http.StatusForbidden)
 		return false
 	}

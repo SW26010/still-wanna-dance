@@ -49,35 +49,47 @@ func TestGameResolutionRecheckAndRecovery(t *testing.T) {
 	defer slog.SetDefault(old)
 	synctest.Test(t, func(t *testing.T) {
 		local, other := netip.MustParseAddr(gatewayIP), netip.MustParseAddr("192.0.2.1")
-		answers := []netip.Addr{other}
-		c := &Console{lookupGameHost: func(ctx context.Context, network, host string) ([]netip.Addr, error) {
+		var answers []netip.Addr
+		c := &Console{}
+		c.lookupGameHost = func(ctx context.Context, network, host string) ([]netip.Addr, error) {
 			if network != "ip" || host != catalogmeta.UdonHost {
 				t.Error(network, host)
 			}
+			c.mu.Lock()
+			defer c.mu.Unlock()
 			return answers, nil
-		}}
+		}
+		setAnswers := func(addrs ...netip.Addr) {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			answers = addrs
+		}
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
+		setAnswers(other)
 		go c.watchGameResolution(ctx, local)
 		check := func(seconds int, want string) {
 			t.Helper()
 			time.Sleep(time.Duration(seconds) * time.Second)
 			synctest.Wait()
-			if c.gameResolution == nil || c.gameResolution.Issue != want || !c.gameResolution.CheckedAt.Equal(time.Now()) {
-				t.Fatalf("expected %q at %v, got %+v", want, time.Now(), c.gameResolution)
+			c.mu.Lock()
+			snapshot := c.gameResolution
+			c.mu.Unlock()
+			if snapshot == nil || snapshot.Issue != want || !snapshot.CheckedAt.Equal(time.Now()) {
+				t.Fatalf("expected %q at %v, got %+v", want, time.Now(), snapshot)
 			}
 		}
 		check(0, "")
-		answers = []netip.Addr{local}
+		setAnswers(local)
 		check(2, "")
-		answers = []netip.Addr{other}
+		setAnswers(other)
 		check(15, "")
 		check(2, "mismatch")
 		check(5, "mismatch")
-		answers = []netip.Addr{local, other}
+		setAnswers(local, other)
 		check(5, "mismatch")
 		check(2, "mixed")
-		answers = []netip.Addr{local}
+		setAnswers(local)
 		check(5, "")
 		check(15, "")
 	})

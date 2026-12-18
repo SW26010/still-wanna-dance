@@ -40,9 +40,11 @@ func TestOpenCacheLocationExplorer(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		selectFile bool
+		nextFile   string
 	}{
-		{"file", true},
-		{"directory", false},
+		{"file", true, ""},
+		{"new ZIP in open folder", true, "swd-diagnostics-2.zip"},
+		{"directory", false, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "曲库 videos, & files")
@@ -59,6 +61,15 @@ func TestOpenCacheLocationExplorer(t *testing.T) {
 			}
 			if err := OpenLocation(target, tc.selectFile); err != nil {
 				t.Fatal(err)
+			}
+			if tc.nextFile != "" {
+				selected = filepath.Join(dir, tc.nextFile)
+				if err := os.WriteFile(selected, []byte("fixture"), 0600); err != nil {
+					t.Fatal(err)
+				}
+				if err := OpenLocation(selected, true); err != nil {
+					t.Fatal(err)
+				}
 			}
 			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 			defer cancel()
@@ -82,6 +93,22 @@ using System.Runtime.InteropServices;
 public static class ExplorerCheck {
   [DllImport("user32.dll")]
   public static extern bool IsWindowVisible(IntPtr hwnd);
+  [DllImport("user32.dll")]
+  public static extern bool IsIconic(IntPtr hwnd);
+  [DllImport("user32.dll")]
+  public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")]
+  public static extern IntPtr GetWindow(IntPtr hwnd, int cmd);
+  [DllImport("user32.dll")]
+  public static extern int GetWindowLongW(IntPtr hwnd, int index);
+  public static bool InFront(IntPtr hwnd) {
+    // The browser may still have keyboard focus while Explorer is above it.
+    var w = GetForegroundWindow();
+    for (int n = 0; w != IntPtr.Zero && n < 512; n++, w = GetWindow(w, 3)) { // GW_HWNDPREV
+      if (w == hwnd) return true;
+    }
+    return false;
+  }
 }
 '@
 $shell = New-Object -ComObject Shell.Application
@@ -96,17 +123,20 @@ try {
       try {
         if ($window.Document.Folder.Self.Path -ne $env:SWD_EXPLORER_DIR) { continue }
         $seen = $true
-        $visible = [ExplorerCheck]::IsWindowVisible([IntPtr]$window.HWND)
+        $hwnd = [IntPtr]$window.HWND
+        $visible = [ExplorerCheck]::IsWindowVisible($hwnd) -and -not [ExplorerCheck]::IsIconic($hwnd)
+        $inFront = [ExplorerCheck]::InFront($hwnd)
+        $topmost = ([ExplorerCheck]::GetWindowLongW($hwnd, -20) -band 8) -ne 0
         $selected = @($window.Document.SelectedItems() | ForEach-Object { $_.Path }) -contains $env:SWD_EXPLORER_FILE
-        if ($visible -and (-not $env:SWD_EXPLORER_FILE -or $selected)) {
-          Write-Output "PASS visible=$visible selected=$selected"
+        if ($visible -and (-not $env:SWD_EXPLORER_FILE -or ($selected -and $inFront -and -not $topmost))) {
+          Write-Output "PASS visible=$visible selected=$selected inFront=$inFront topmost=$topmost"
           exit 0
         }
       } catch { $lastError = $_.Exception.Message }
     }
     Start-Sleep -Milliseconds 100
   } while ([DateTime]::UtcNow -lt $deadline)
-  throw "windowFound=$seen visible=$visible selected=$selected lastError=$lastError"
+  throw "windowFound=$seen visible=$visible selected=$selected inFront=$inFront topmost=$topmost lastError=$lastError"
 } finally {
   # Only close windows for this test's unique temporary directory.
   foreach ($window in @($shell.Windows())) {

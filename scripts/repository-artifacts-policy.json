@@ -2467,6 +2467,13 @@
       "bytes": 1322825,
       "sha256": "d3dd19ab0b4c24ebc84af61c83143ff093e37e2311c0a8a4093d6f5ff9e271d7",
       "reason": "离线 WebUI 在条款弹窗检测到 SWD 托管映射时提供恢复游戏直连操作。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1323333,
+      "sha256": "7a906de300d49c4a78f36f1bb231cfe593f1d21ca6a600e6034a0866976e449a",
+      "reason": "离线 WebUI 在条款正文中加粗关键语句，正文为空时禁止确认，并简化诊断包的分享提示。"
     }
   ]
 }

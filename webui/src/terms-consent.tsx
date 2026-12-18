@@ -1,8 +1,9 @@
 import {useEffect,useRef,useState} from 'react';
-import {Button,Card,Dialog,DialogActions,DialogBody,DialogContent,DialogSurface,DialogTitle,Link} from '@fluentui/react-components';
+import {Button,Dialog,DialogActions,DialogBody,DialogContent,DialogSurface,DialogTitle,Link} from '@fluentui/react-components';
 import {request} from './api';
 import {useApp} from './hooks';
 import {Feedback} from './ui';
+import {TermsArticle} from './terms-article';
 
 interface Terms {text:string;version:string;sha256:string;accepted:boolean;hostsManaged?:boolean;needsConfirmation?:boolean;receiptReadError?:string}
 
@@ -18,7 +19,9 @@ export function TermsConsent({onAccepted}:{onAccepted:()=>void}) {
     try {
       const current=await request<Terms>('terms/current');
       if(!mounted.current)return;
-      if(current.accepted)onAccepted();else setTerms(current);
+      if(current.accepted)onAccepted();
+      else if(current.text?.trim())setTerms(current);
+      else setError('条款正文为空，请重新读取。');
     } catch(e) {if(mounted.current)setError('条款暂时无法载入：'+String(e));}
     finally {if(mounted.current)setLoading(false);}
   }
@@ -48,8 +51,8 @@ export function TermsConsent({onAccepted}:{onAccepted:()=>void}) {
       {terms?.receiptReadError
         ? !error&&<Feedback error>{terms.receiptReadError}</Feedback>
         : terms?.needsConfirmation&&<Feedback>之前的同意记录无法验证，请重新阅读并确认。</Feedback>}
-      <Card role="article" appearance="outline" size="large" className="terms-text" tabIndex={0} aria-label="完整使用条款">{loading?'正在读取条款…':terms?.text||'条款暂时无法载入，请重试。'}</Card>
-      <p>同意后立即保存，并按启动设置运行。开启视频加速可能需要管理员授权。</p>
+      {loading?<p>正在读取条款…</p>:terms&&<TermsArticle text={terms.text}/>}
+      <p>同意后，SWD 会按启动设置运行。开启加速可能需要管理员授权。</p>
       <div className="actions"><Link href="/terms.txt" target="_blank" rel="noopener">查看／保存纯文本</Link><Link href="/help" target="_blank" rel="noopener">使用帮助（新窗口）</Link></div>
       <div ref={feedback} tabIndex={-1}><Feedback error={!!termsError||app.messageError}>{message}</Feedback></div>
     </DialogContent>

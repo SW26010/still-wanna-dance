@@ -16,6 +16,7 @@ test('key consequences stay near their related choices',async({page})=>{
   await expect(panel.getByText(/请勿修改源视频/)).toHaveCount(0);
   await navigate(page,'帮助');
   await expect(page.getByText(/导入后请勿修改源视频，因为 SWD 可能与原文件共用同一份视频数据。/)).toBeVisible();
+  await expect(page.getByRole('region',{name:'收集诊断信息'})).toContainText('诊断包可能包含敏感信息，请妥善保管，谨慎分享。');
   await page.evaluate(()=>{location.hash='network-proxy';});
   const upstream = page.getByRole('combobox',{name:'上游连接',exact:true});
   await expect(upstream.locator('option')).toHaveText(['直连','代理']);

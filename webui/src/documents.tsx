@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Button, Link, Title2, Card, Tab, TabList, Tooltip } from '@fluentui/react-components';
+import { Button, Link, Title2, Tab, TabList, Tooltip } from '@fluentui/react-components';
+import { TermsArticle } from './terms-article';
 import { request } from './api';
 import { bootstrap } from './bootstrap';
 import { DocumentLayout, Panel, isDocumentPage, type DocumentPage } from './ui';
@@ -55,8 +56,8 @@ function About({paths,heading='h1',update,refreshUpdate,updateUnavailable=false}
     <small>© 2026 Still Wanna Dance contributors. GNU GPLv3.</small></>;
 }
 function Terms({heading='h1'}:{heading?:'h1'|'h2'}={}) {
-  return <><Title2 as={heading}>使用条款与内容权利声明</Title2>
+  return <><Title2 as={heading}>使用条款</Title2>
     <p>条款版本：{bootstrap.terms?.version} · <Link href="/terms.txt" target="_blank" rel="noopener">查看／保存纯文本</Link></p>
-    <Card role="article" appearance="outline" size="large" className="terms-text" tabIndex={0} aria-label="完整使用条款">{bootstrap.terms?.text}</Card>
+    <TermsArticle text={bootstrap.terms?.text||''}/>
     </>;
 }

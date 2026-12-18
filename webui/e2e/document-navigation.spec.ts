@@ -91,7 +91,7 @@ test('direct document URLs load content before status, normalize once, and survi
   await page.route('**/api/status',route=>route.fulfill({status:503,body:'status unavailable'}));
   const documents:string[]=[];
   page.on('request',request=>{if(request.resourceType()==='document')documents.push(request.url());});
-  for(const [path,title] of [['help','启动与退出'],['about','Load failed? But I still wanna dance!'],['terms','使用条款与内容权利声明']]){
+  for(const [path,title] of [['help','启动与退出'],['about','Load failed? But I still wanna dance!'],['terms','使用条款']]){
     const count=documents.length;
     await page.goto('/'+path);
     await expect(page.getByRole('heading',{level:1,name:'关于',exact:true})).toBeVisible();

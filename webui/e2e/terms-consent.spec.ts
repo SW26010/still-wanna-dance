@@ -1,5 +1,41 @@
 import {test,expect} from '@playwright/test';
+import {readFileSync} from 'node:fs';
 import {mockAPI} from './api';
+
+const notice=readFileSync(new URL('../../internal/legal/TERMS.txt',import.meta.url),'utf8');
+
+test('the notice emphasizes key sentences in place without changing the text or accepting it',async({page})=>{
+  const api=await mockAPI(page);
+  Object.assign(api.terms,{accepted:false,text:notice});
+  await page.goto('/?gate=1');
+  const dialog=page.getByRole('alertdialog'), article=dialog.getByRole('article');
+  await expect(article).toBeVisible();
+  await expect(dialog.getByRole('list',{name:'使用条款要点'})).toHaveCount(0);
+  expect(await article.textContent()).toBe(notice);
+  await expect(article.getByRole('heading')).toHaveCount(10);
+  const emphasis=article.locator('strong:not([role="heading"])');
+  for(const phrase of ['作品的使用权','hosts 文件','恢复失败','清理本地视频','另行确认','回收站','不会自动上传','永久保留','按现状提供','不承担赔偿责任']){
+    const sentence=emphasis.filter({hasText:phrase});
+    await expect(sentence).toHaveText(/^[^。\n]+。$/);
+  }
+  await expect(emphasis.filter({hasText:'不承担赔偿责任'})).toContainText('在法律和软件许可证允许的范围内');
+  await expect(emphasis.filter({hasText:'您可以通过 GitHub'})).toHaveCount(0);
+  expect(api.calls.some(c=>c.path==='terms/accept'||c.path==='status')).toBe(false);
+});
+
+test('an empty notice cannot be accepted and can be reloaded',async({page})=>{
+  const api=await mockAPI(page);
+  Object.assign(api.terms,{accepted:false,text:'  '});
+  await page.goto('/?gate=1');
+  const dialog=page.getByRole('alertdialog');
+  await expect(dialog).toContainText('条款正文为空');
+  await expect(dialog.getByRole('button',{name:'同意完整条款'})).toBeDisabled();
+  await expect(dialog.getByRole('article')).toHaveCount(0);
+  api.terms.text=notice;
+  await dialog.getByRole('button',{name:'重新读取条款'}).click();
+  await expect(dialog.getByRole('button',{name:'同意完整条款'})).toBeEnabled();
+  expect(await dialog.getByRole('article').textContent()).toBe(notice);
+});
 
 for(const path of ['/?gate=1','/terms?gate=1'])test(`unaccepted terms open automatically and gate business reads (${path})`,async({page})=>{
   const api=await mockAPI(page);api.terms.accepted=false;
@@ -115,11 +151,14 @@ test('unavailable terms can be retried and declining exits without accepting',as
 });
 
 test('terms fit a narrow viewport and retain keyboard focus',async({page},info)=>{
-  const api=await mockAPI(page);api.terms.accepted=false;
+  const api=await mockAPI(page);api.terms.accepted=false;api.terms.text=notice;
   api.state.hosts={ready:true,managed:true,message:'已接入'};
   await page.setViewportSize({width:320,height:800});await page.emulateMedia({colorScheme:'dark'});
   await page.goto('/?gate=1');const dialog=page.getByRole('alertdialog');
   await expect(dialog.getByRole('button',{name:'恢复游戏直连'})).toBeVisible();
+  await expect(dialog.getByRole('heading',{name:'1. 软件许可'})).toBeInViewport();
+  await dialog.getByRole('heading',{name:'8. 软件担保与责任限制'}).scrollIntoViewIfNeeded();
+  await expect(dialog.getByRole('heading',{name:'8. 软件担保与责任限制'})).toBeInViewport();
   for(let i=0;i<12;i++){await page.keyboard.press('Tab');expect(await dialog.evaluate(el=>el.contains(document.activeElement))).toBe(true);}
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:info.outputPath('terms-mobile.png'),fullPage:true,animations:'disabled'});

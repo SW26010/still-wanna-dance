@@ -52,7 +52,7 @@ export function DiagnosticExport() {
         <Field className="diagnostic-hours" label="最近" orientation="horizontal"><NumberInput aria-label="最近小时数" value={hours??''} min={0.01} precision={2} unit="小时" stepLabel="最近小时数" placeholder="自定义" disabled={busy} onChange={recent}/></Field>
       </div>
       <Field label="问题说明（可选）"><Textarea value={note} maxLength={2000} disabled={busy} placeholder="例如：发生了什么、当时正在做什么" onChange={(_,v)=>setNote(v.value)}/></Field>
-      <p className="secondary">分享前请检查包内的个人路径、玩家、房间和链接等信息，勿分享密码或代理凭据。</p>
+      <p className="secondary">诊断包可能包含敏感信息，请妥善保管，谨慎分享。</p>
       {message&&<MessageBar intent={error?'error':'info'}><MessageBarBody><span role="status">{message}</span></MessageBarBody></MessageBar>}
       <div className="actions"><Button ref={exportButton} appearance="primary" aria-haspopup="dialog" disabled={busy} onClick={()=>void exportDiagnostics()}>{busy?'正在导出…':'导出诊断包'}</Button>{busy&&<Button onFocus={event=>{focusedCancel.current=event.currentTarget;}} onClick={()=>{controller.current?.abort();setMessage('已取消导出。');}}>取消</Button>}</div>
   </section>;

@@ -2,7 +2,7 @@
 
 ## #36 本地正文放行实验
 
-`-body-manifest <JSON> -listen 127.83.87.68:80 -body-https 127.83.87.68:443 -body-control <JSON>` 启用独立 HTTP 夹具，完全绕开正式缓存引擎。manifest 是 `{song,file,md5}` 数组；启动逐文件重新计算 MD5，不修改视频。只对列出的歌曲提供 `/Api/Songs/play?id=...`，其余歌曲返回 404。标准库 `ServeContent` 保留单 Range、后缀 Range、HEAD、条件请求与 Content-Length 语义；多 Range 与产品一样不支持。
+`-body-manifest <JSON> -listen 127.115.119.100:80 -body-https 127.115.119.100:443 -body-control <JSON>` 启用独立 HTTP 夹具，完全绕开正式缓存引擎。manifest 是 `{song,file,md5}` 数组；启动逐文件重新计算 MD5，不修改视频。只对列出的歌曲提供 `/Api/Songs/play?id=...`，其余歌曲返回 404。标准库 `ServeContent` 保留单 Range、后缀 Range、HEAD、条件请求与 Content-Length 语义；多 Range 与产品一样不支持。
 
 控制文件为 `{"limitBytes":-1}`（不限量）或非负累计额度；只控制 User-Agent 以 `NSPlayer/` 开始的 GET 视频正文，所有此类并发请求共用额度。解析器 GET 不受限，仍独立计数；这只能回答 WMF 数据路径的供数上界，不能断言解析器数据对起播无贡献。基线须先核实实际 UA。上调额度继续放行，额度用尽时连接保持打开，不伪造 EOF；降低额度不能收回已交付字节。每次写出最多 16 KiB，记录实际返回字节数、文件偏移和 Flush 结果。这里的成功 Write 是服务端接受的正文量，不能严格证明游戏已经消费；Flush 失败、取消及重复区间需分别保留。
 

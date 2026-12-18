@@ -18,6 +18,28 @@ func restoreConnectionRequest(c *Console) *httptest.ResponseRecorder {
 	return w
 }
 
+func TestRetiredGatewayMappingCanOnlyBeRestored(t *testing.T) {
+	c := testConsole(t)
+	original := hostsBaseline + "\r\n127.83.87.68 api.udon.dance # SWD managed\r\n"
+	h, launches := fixtureHostsController(t, original)
+	c.editor.hosts = h
+	if s := h.status(); !s.Conflict || !s.Managed || s.Ready {
+		t.Fatal("retired gateway must be a managed conflict", s)
+	}
+	if err := c.enableAcceleration(h.status, c.changeHostsLocked); err == nil || *launches != 0 || c.videoListener != nil || readHostsFixture(t, h.path) != original {
+		t.Fatal("activation accepted or changed the old mapping", err)
+	}
+	if w := restoreConnectionRequest(c); w.Code != 200 || *launches != 1 || readHostsFixture(t, h.path) != hostsBaseline {
+		t.Fatal("failed to restore the old mapping", w.Code, w.Body.String())
+	}
+	if err := c.enableAcceleration(h.status, c.changeHostsLocked); err != nil {
+		t.Fatal(err)
+	}
+	if got := readHostsFixture(t, h.path); got != hostsBaseline+"\r\n127.115.119.100 api.udon.dance # SWD managed\r\n" {
+		t.Fatal("unexpected mapping after reactivation", got)
+	}
+}
+
 func TestRestoreDirectConnectionStopsAccelerationWithoutChangingSettings(t *testing.T) {
 	for _, tc := range []struct {
 		name              string

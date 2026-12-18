@@ -14,9 +14,10 @@ import (
 )
 
 const (
-	marker          = "# SWD managed"
-	gatewayIP       = "127.83.87.68" // ASCII for S, W, D.
-	legacyGatewayIP = "127.0.0.1"
+	marker           = "# SWD managed"
+	gatewayIP        = "127.115.119.100" // ASCII for s, w, d.
+	legacyGatewayIP  = "127.0.0.1"
+	retiredGatewayIP = "127.83.87.68" // Cleanup only. This address now serves the WebUI.
 )
 
 func hostsPath() string {
@@ -141,7 +142,7 @@ func transformHosts(data, action string) (string, error) {
 	if action != "disable" {
 		return "", fmt.Errorf("unknown hosts action")
 	}
-	for _, ip := range []string{gatewayIP, legacyGatewayIP} {
+	for _, ip := range []string{gatewayIP, legacyGatewayIP, retiredGatewayIP} {
 		entry := managedHostsEntry(ip)
 		data = strings.TrimSuffix(data, entry)
 		for {

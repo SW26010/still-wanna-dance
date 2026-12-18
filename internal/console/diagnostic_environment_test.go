@@ -111,7 +111,8 @@ func TestDiagnosticHostsFacts(t *testing.T) {
 	}{
 		{"# api.udon.dance\n192.0.2.1 secret.invalid", 0, false, false, false},
 		{"127.0.0.1 API.UDON.DANCE. # user", 1, false, false, true},
-		{"127.83.87.68 api.udon.dance # SWD managed", 1, true, false, false},
+		{"127.115.119.100 api.udon.dance # SWD managed", 1, true, false, false},
+		{"127.83.87.68 api.udon.dance # SWD managed", 1, true, true, false},
 		{"127.0.0.1 api.udon.dance\n192.0.2.1 api.udon.dance", 2, false, true, false},
 	} {
 		hosts, _ := fixtureHostsController(t, tc.data)

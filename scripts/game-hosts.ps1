@@ -38,7 +38,7 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 try {
     $hostsPath = Join-Path $env:SystemRoot 'System32/drivers/etc/hosts'
     $marker = '# SWD acceptance'
-    $gatewayIP = '127.83.87.68'
+    $gatewayIP = '127.115.119.100'
     $domains = @('api.udon.dance')
     $encoding = [Text.Encoding]::GetEncoding(28591)
     $bytes = [IO.File]::ReadAllBytes($hostsPath)
@@ -63,7 +63,7 @@ try {
     } else {
         if (-not (Test-Path -LiteralPath $backup)) { throw 'Session backup missing; refusing blind cleanup.' }
         $updated = $text
-        foreach ($ip in @($gatewayIP, '127.0.0.1')) {
+        foreach ($ip in @($gatewayIP, '127.0.0.1', '127.83.87.68')) {
             foreach ($domain in $domains) {
                 $updated = Remove-AcceptanceHostsEntry $updated "$ip $domain $marker"
             }

@@ -49,16 +49,16 @@ func TestVideoImportSuggestionRequiresUnmanagedLocalAPI(t *testing.T) {
 		want        bool
 	}{
 		{"missing", hostsBaseline, false},
-		{"unmanaged gateway", "127.83.87.68 api.udon.dance # user\r\n", true},
+		{"unmanaged gateway", "127.115.119.100 api.udon.dance # user\r\n", true},
 		{"user", "127.0.0.1 api.udon.dance # user\r\n", true},
 		{"other tool", "127.0.0.1 API.UDON.DANCE. # Another tool\r\n", true},
-		{"managed gateway", "\r\n127.83.87.68 api.udon.dance # SWD managed\r\n", false},
+		{"managed gateway", "\r\n127.115.119.100 api.udon.dance # SWD managed\r\n", false},
 		{"managed", "\r\n127.0.0.1 api.udon.dance # SWD managed\r\n", false},
 		{"other domain", "127.0.0.1 play.udon.dance\r\n", false},
 		{"comment", "# 127.0.0.1 api.udon.dance\r\n", false},
 		{"conflict", "192.0.2.1 api.udon.dance\r\n", false},
 		{"IPv6", "::1 api.udon.dance\r\n", false},
-		{"both gateway addresses", "127.83.87.68 api.udon.dance\r\n127.0.0.1 api.udon.dance\r\n", false},
+		{"both gateway addresses", "127.115.119.100 api.udon.dance\r\n127.0.0.1 api.udon.dance\r\n", false},
 		{"mixed conflict", "127.0.0.1 api.udon.dance\r\n192.0.2.1 api.udon.dance\r\n", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -245,7 +245,7 @@ func TestActivationGatewayReadyBeforeHosts(t *testing.T) {
 				t.Fatal("expected both listeners before routing traffic or starting the queue")
 			}
 			for _, l := range []net.Listener{c.videoListener, c.https.listener} {
-				if ip := l.Addr().(*net.TCPAddr).IP.String(); ip != "127.83.87.68" {
+				if ip := l.Addr().(*net.TCPAddr).IP.String(); ip != "127.115.119.100" {
 					t.Fatalf("gateway IP = %s", ip)
 				}
 			}
@@ -271,7 +271,7 @@ func TestActivationGatewayReadyBeforeHosts(t *testing.T) {
 	if err := c.enableAcceleration(h.status, change); err != nil {
 		t.Fatal(err)
 	}
-	if got := readHostsFixture(t, h.path); got != hostsBaseline+"\r\n127.83.87.68 api.udon.dance # SWD managed\r\n" || !c.queueDesired {
+	if got := readHostsFixture(t, h.path); got != hostsBaseline+"\r\n127.115.119.100 api.udon.dance # SWD managed\r\n" || !c.queueDesired {
 		t.Fatal("unexpected activation result", got)
 	}
 }

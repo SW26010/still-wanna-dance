@@ -9,10 +9,10 @@ import (
 )
 
 func TestHostsRemovalPreservesLineBoundaries(t *testing.T) {
-	for _, managedIP := range []string{"127.83.87.68", "127.0.0.1"} {
+	for _, managedIP := range []string{"127.115.119.100", "127.0.0.1", "127.83.87.68"} {
 		userIP := "127.0.0.1"
 		if managedIP == userIP {
-			userIP = "127.83.87.68"
+			userIP = "127.115.119.100"
 		}
 		entry := "\r\n" + managedIP + " api.udon.dance # SWD managed"
 		user := userIP + " api.udon.dance # user"
@@ -50,7 +50,14 @@ func TestHostsReadFailureWithLegacyListener(t *testing.T) {
 }
 
 func TestHostsGatewayAddresses(t *testing.T) {
-	for _, ip := range []string{"127.83.87.68", "127.0.0.1"} {
+	retired := hostsBaseline + "\r\n127.83.87.68 api.udon.dance # user\r\n"
+	if s := inspectHosts(retired); !s.Conflict || s.Managed || s.Ready {
+		t.Fatal("retired user mapping was not a conflict", s)
+	}
+	if got, err := transformHosts(retired, "disable"); err != nil || got != retired {
+		t.Fatal("changed retired user mapping", got, err)
+	}
+	for _, ip := range []string{"127.115.119.100", "127.0.0.1"} {
 		user := hostsBaseline + ip + "\tAPI.UDON.DANCE. # user\r\n"
 		if s := inspectHosts(user); !s.Ready || s.Managed || s.listenIP() != ip {
 			t.Fatal("user mapping was not recognized", s)
@@ -62,7 +69,7 @@ func TestHostsGatewayAddresses(t *testing.T) {
 		}
 	}
 	legacy := "\r\n127.0.0.1 api.udon.dance # SWD managed\r\n"
-	current := "127.83.87.68 api.udon.dance # user\r\n"
+	current := "127.115.119.100 api.udon.dance # user\r\n"
 	for _, mixed := range []string{legacy + current, current + legacy} {
 		if s := inspectHosts(mixed); !s.Conflict || s.Ready || !s.Managed {
 			t.Fatal("ambiguous routing or managed entry missed", s)
@@ -91,6 +98,7 @@ func TestHostsPreservesOtherMarkers(t *testing.T) {
 		t.Fatalf("restore without final CRLF: %q, %v", restored, err)
 	}
 	for _, edited := range []string{
+		"127.83.87.68 api.udon.dance extra.test " + marker,
 		"127.0.0.2 api.udon.dance " + marker,
 		"127.0.0.1\tAPI.UDON.DANCE. " + marker,
 		"127.0.0.1 another.example api.udon.dance " + marker,

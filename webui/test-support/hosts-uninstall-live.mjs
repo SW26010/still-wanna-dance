@@ -37,7 +37,7 @@ try {
     const success=page.getByRole('listitem',{name:'已移除 SWD 托管的游戏映射。可以退出程序后卸载。',exact:true});
     await expect(success).toBeVisible();await expect(restore).toBeEnabled();
     const restored=await readFile(hostsPath,'utf8');
-    expect(restored).toBe(original.replace('\r\n127.83.87.68 api.udon.dance # SWD managed\r\n',''));
+    expect(restored).toBe(original.replace('\r\n127.115.119.100 api.udon.dance # SWD managed\r\n',''));
     expect(restored).toContain('127.0.0.1 play.udon.dance # user');
     await expect(page.getByText('可在退出后保留游戏接入',{exact:true})).toBeHidden();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

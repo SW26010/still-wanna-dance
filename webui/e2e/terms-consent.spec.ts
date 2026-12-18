@@ -139,6 +139,18 @@ test('terms allow retrying restoration without accepting or accessing business d
   expect(api.calls.some(c=>['terms/accept','status','activation/enable','settings'].includes(c.path))).toBe(false);
 });
 
+test('a terms update asks for confirmation without reporting a broken receipt',async({page})=>{
+  const api=await mockAPI(page);
+  Object.assign(api.terms,{accepted:false,needsConfirmation:true,versionChanged:true});
+  await page.goto('/?gate=1');
+  const dialog=page.getByRole('alertdialog');
+  await expect(dialog.getByText('使用条款已更新，请重新阅读并确认。',{exact:true})).toBeVisible();
+  await expect(dialog).not.toContainText('之前的同意记录无法验证');
+  expect(api.calls.some(c=>c.path==='terms/accept'||c.path==='status')).toBe(false);
+  await dialog.getByRole('button',{name:'同意完整条款'}).click();
+  await expect(dialog).toHaveCount(0);
+});
+
 test('failed consent remains modal and retries without enabling business reads',async({page})=>{
   const api=await mockAPI(page);api.terms.accepted=false;api.terms.needsConfirmation=true;let fail=true;
   await page.route('**/api/terms/accept',async r=>{

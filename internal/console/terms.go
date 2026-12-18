@@ -2,6 +2,8 @@ package console
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,6 +27,7 @@ type termsReceiptIssue uint8
 
 const (
 	termsReceiptNoIssue termsReceiptIssue = iota
+	termsVersionChanged
 	termsReceiptUnverified
 	termsReceiptUnreadable
 )
@@ -59,10 +62,21 @@ const maxTermsBytes = 64 * 1024
 const maxTermsReceipts = 8
 
 func (r termsReceipt) valid() bool {
+	return r.Version == legal.Version && r.Hash == legal.Hash() && r.validTime()
+}
+
+func (r termsReceipt) validTime() bool {
 	// A local clock is not proof of identity. Reject zero/out-of-range times;
 	// allow later clock corrections without expiring an otherwise valid receipt.
-	return r.Version == legal.Version && r.Hash == legal.Hash() &&
-		!r.AcceptedAt.IsZero() && r.AcceptedAt.Year() >= 1 && r.AcceptedAt.Year() <= 9999
+	return !r.AcceptedAt.IsZero() && r.AcceptedAt.Year() >= 1 && r.AcceptedAt.Year() <= 9999
+}
+
+func (r termsReceipt) wellFormed() bool {
+	if strings.TrimSpace(r.Version) == "" || !r.validTime() {
+		return false
+	}
+	hash, err := hex.DecodeString(r.Hash)
+	return err == nil && len(hash) == sha256.Size
 }
 
 func (c *Console) termsAccepted() bool {
@@ -80,12 +94,9 @@ func (c *Console) loadTerms() error {
 		c.termsConfirmationIssue = termsReceiptUnreadable
 		return err
 	}
-	c.terms = c.findAcceptedTerms(receipts)
-	if present && !c.terms.valid() {
-		c.termsConfirmationIssue = termsReceiptUnverified
-		if len(receipts) > 0 {
-			slog.Warn("使用条款确认记录无效", "event_name", "terms_receipt_invalid", "reason", "no verifiable current terms receipt")
-		}
+	c.terms, c.termsConfirmationIssue = c.findAcceptedTerms(receipts, present)
+	if c.termsConfirmationIssue == termsReceiptUnverified && len(receipts) > 0 {
+		slog.Warn("使用条款确认记录无效", "event_name", "terms_receipt_invalid", "reason", "no verifiable current terms receipt")
 	}
 	return nil
 }
@@ -114,7 +125,11 @@ func readTermsReceipts(path string) ([]json.RawMessage, bool, error) {
 	return envelope.Receipts, true, nil
 }
 
-func (c *Console) findAcceptedTerms(receipts []json.RawMessage) termsReceipt {
+func (c *Console) findAcceptedTerms(receipts []json.RawMessage, present bool) (termsReceipt, termsReceiptIssue) {
+	if !present {
+		return termsReceipt{}, termsReceiptNoIssue
+	}
+	var sawCurrent, sawOther bool
 	for i := len(receipts) - 1; i >= 0; i-- {
 		var cipher []byte
 		if json.Unmarshal(receipts[i], &cipher) != nil || len(cipher) == 0 {
@@ -127,11 +142,23 @@ func (c *Console) findAcceptedTerms(receipts []json.RawMessage) termsReceipt {
 		var receipt protectedTerms
 		err = json.Unmarshal(plain, &receipt)
 		clear(plain)
-		if err == nil && receipt.Purpose == termsPurpose && receipt.termsReceipt.valid() {
-			return receipt.termsReceipt
+		if err != nil || receipt.Purpose != termsPurpose {
+			continue
+		}
+		if receipt.valid() {
+			return receipt.termsReceipt, termsReceiptNoIssue
+		}
+		if receipt.Version == legal.Version {
+			sawCurrent = true
+		} else if receipt.wellFormed() {
+			sawOther = true
 		}
 	}
-	return termsReceipt{}
+	// A historical receipt must not mask a failed check for the current version.
+	if sawOther && !sawCurrent {
+		return termsReceipt{}, termsVersionChanged
+	}
+	return termsReceipt{}, termsReceiptUnverified
 }
 
 func (c *Console) acceptTerms() error {
@@ -147,11 +174,10 @@ func (c *Console) acceptTerms() error {
 		}
 		return err
 	}
-	receipt := c.findAcceptedTerms(receipts)
+	receipt, issue := c.findAcceptedTerms(receipts, present)
 	if !receipt.valid() {
-		c.termsConfirmationIssue = termsReceiptNoIssue
-		if present && !c.terms.valid() {
-			c.termsConfirmationIssue = termsReceiptUnverified
+		if !c.terms.valid() {
+			c.termsConfirmationIssue = issue
 		}
 		receipt = termsReceipt{legal.Version, legal.Hash(), time.Now().UTC()}
 		plain, err := json.Marshal(protectedTerms{termsPurpose, receipt})
@@ -266,6 +292,8 @@ func (c *Console) serveTerms(w http.ResponseWriter, r *http.Request) bool {
 		}
 		if issue == termsReceiptUnreadable {
 			status["receiptReadError"] = termsReceiptReadMessage
+		} else if issue == termsVersionChanged {
+			status["versionChanged"] = true
 		}
 		writeJSON(w, status)
 		return true

@@ -483,43 +483,69 @@ func TestTermsPersistenceFailureDoesNotAccept(t *testing.T) {
 	}
 }
 
-func TestTermsReconfirmationDistinguishesMissingAndUnverifiableRecords(t *testing.T) {
+func TestTermsReconfirmationReasons(t *testing.T) {
 	c, err := newConsoleWithWorkForTest(t, filepath.Join(t.TempDir(), "config.json"), "127.0.0.1:18081")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	check := func(accepted, needsConfirmation bool) {
+	type state struct {
+		Accepted          bool `json:"accepted"`
+		NeedsConfirmation bool `json:"needsConfirmation"`
+		VersionChanged    bool `json:"versionChanged"`
+	}
+	check := func(t *testing.T, want state) {
 		t.Helper()
 		w := httptest.NewRecorder()
 		c.ServeHTTP(w, httptest.NewRequest("GET", "http://"+c.address+"/api/terms/current", nil))
-		var current struct {
-			Accepted          bool `json:"accepted"`
-			NeedsConfirmation bool `json:"needsConfirmation"`
-		}
-		if err := json.Unmarshal(w.Body.Bytes(), &current); err != nil || w.Code != 200 || current.Accepted != accepted || current.NeedsConfirmation != needsConfirmation {
-			t.Fatalf("unexpected confirmation state: %s (%v)", w.Body, err)
+		var got state
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || w.Code != 200 || got != want {
+			t.Fatalf("confirmation state: got %+v, want %+v (HTTP %d, %v)", got, want, w.Code, err)
 		}
 	}
-	check(false, false)
+	check(t, state{})
 	if err := os.MkdirAll(c.files().StateDir, 0700); err != nil {
 		t.Fatal(err)
 	}
-	for _, data := range []string{`broken`, `{"format":2,"protection":"dpapi-current-user","receipts":["AA=="]}`} {
-		if err := os.WriteFile(c.files().Terms, []byte(data), 0600); err != nil {
+	load := func(t *testing.T, data []byte) {
+		t.Helper()
+		if err := os.WriteFile(c.files().Terms, data, 0600); err != nil {
 			t.Fatal(err)
 		}
 		if err := c.loadTerms(); err != nil {
 			t.Fatal(err)
 		}
-		check(false, true)
 	}
+	previous := protectedTerms{termsPurpose, termsReceipt{"2026-10-29.1", strings.Repeat("a", 64), time.Now().UTC()}}
+	sameVersion, missingVersion, badHash, badTime, wrongPurpose := previous, previous, previous, previous, previous
+	sameVersion.Version = legal.Version
+	missingVersion.Version = ""
+	badHash.Hash = strings.Repeat("z", 64)
+	badTime.AcceptedAt = time.Time{}
+	wrongPurpose.Purpose = "other"
+	for name, data := range map[string][]byte{
+		"broken":          []byte(`broken`),
+		"invalid cipher":  termsEnvelopeBytes(t, json.RawMessage(`"AA=="`)),
+		"same version":    protectedReceiptBytes(t, sameVersion),
+		"mixed versions":  termsEnvelopeBytes(t, protectedReceiptSlot(t, previous), protectedReceiptSlot(t, sameVersion)),
+		"missing version": protectedReceiptBytes(t, missingVersion),
+		"invalid hash":    protectedReceiptBytes(t, badHash),
+		"invalid time":    protectedReceiptBytes(t, badTime),
+		"wrong purpose":   protectedReceiptBytes(t, wrongPurpose),
+	} {
+		t.Run(name, func(t *testing.T) {
+			load(t, data)
+			check(t, state{NeedsConfirmation: true})
+		})
+	}
+	load(t, protectedReceiptBytes(t, previous))
+	check(t, state{NeedsConfirmation: true, VersionChanged: true})
 	if err := c.acceptTerms(); err != nil {
 		t.Fatal(err)
 	}
-	check(true, false)
+	check(t, state{Accepted: true})
 	if err := c.loadTerms(); err != nil {
 		t.Fatal(err)
 	}
-	check(true, false)
+	check(t, state{Accepted: true})
 }

@@ -30,14 +30,15 @@ func TestTermsSlotsNewestMatch(t *testing.T) {
 		name     string
 		slots    []json.RawMessage
 		want     termsReceipt
+		issue    termsReceiptIssue
 		decrypts int
 	}{
-		{"newest first", []json.RawMessage{protectedReceiptSlot(t, older), protectedReceiptSlot(t, newer)}, newer.termsReceipt, 1},
+		{"newest first", []json.RawMessage{protectedReceiptSlot(t, older), protectedReceiptSlot(t, newer)}, newer.termsReceipt, termsReceiptNoIssue, 1},
 		{"skip unusable slots", []json.RawMessage{
 			protectedReceiptSlot(t, older), json.RawMessage(`"!"`), json.RawMessage(`null`), json.RawMessage(`{}`),
 			json.RawMessage(`"YWJj"`), badPayload, protectedReceiptSlot(t, wrongPurpose), protectedReceiptSlot(t, stale),
-		}, older.termsReceipt, 5},
-		{"no match", []json.RawMessage{protectedReceiptSlot(t, stale), json.RawMessage(`"YWJj"`)}, termsReceipt{}, 2},
+		}, older.termsReceipt, termsReceiptNoIssue, 5},
+		{"other version", []json.RawMessage{protectedReceiptSlot(t, stale), json.RawMessage(`"YWJj"`)}, termsReceipt{}, termsVersionChanged, 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := &Console{configPath: filepath.Join(t.TempDir(), "config.json")}
@@ -48,7 +49,7 @@ func TestTermsSlotsNewestMatch(t *testing.T) {
 			if err := c.loadTerms(); err != nil {
 				t.Fatal(err)
 			}
-			if c.terms != tc.want || (c.termsConfirmationIssue == termsReceiptUnverified) == tc.want.valid() {
+			if c.terms != tc.want || c.termsConfirmationIssue != tc.issue {
 				t.Fatalf("unexpected loaded receipt: %+v, issue=%d", c.terms, c.termsConfirmationIssue)
 			}
 			decrypts := 0
@@ -56,7 +57,7 @@ func TestTermsSlotsNewestMatch(t *testing.T) {
 				decrypts++
 				return defaultTermsProtection.unprotect(cipher)
 			}
-			if got := c.findAcceptedTerms(tc.slots); got != tc.want || decrypts != tc.decrypts {
+			if got, _ := c.findAcceptedTerms(tc.slots, true); got != tc.want || decrypts != tc.decrypts {
 				t.Fatalf("receipt=%+v, decryptions=%d; want %+v, %d", got, decrypts, tc.want, tc.decrypts)
 			}
 			after, err := os.ReadFile(c.files().Terms)

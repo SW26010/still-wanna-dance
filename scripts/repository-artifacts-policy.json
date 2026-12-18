@@ -2488,6 +2488,13 @@
       "bytes": 1323710,
       "sha256": "92000fdc6e59e1a2ce4aba3344aeeb701addef2e9c533825ed06c8442c80a916",
       "reason": "离线 WebUI 直接生成诊断包，在操作按钮下方用多行提示显示进度、绝对路径、取消或失败结果。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1323832,
+      "sha256": "747182728c09f5f6bef5f5902a7bced719fe96a02ac7ddca1a90d37694d0df9d",
+      "reason": "离线 WebUI 在重新确认使用条款时区分条款版本更新与同意记录无法验证。"
     }
   ]
 }

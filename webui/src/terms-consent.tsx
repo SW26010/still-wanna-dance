@@ -5,7 +5,7 @@ import {useApp,useFocusRecovery,useResource} from './hooks';
 import {Feedback} from './ui';
 import {TermsArticle} from './terms-article';
 
-interface Terms {text:string;version:string;sha256:string;accepted:boolean;hostsManaged?:boolean|null;needsConfirmation?:boolean;receiptReadError?:string}
+interface Terms {text:string;version:string;sha256:string;accepted:boolean;hostsManaged?:boolean|null;needsConfirmation?:boolean;versionChanged?:boolean;receiptReadError?:string}
 
 export function TermsConsent({onAccepted}:{onAccepted:()=>void}) {
   const app=useApp(), [terms,setTerms]=useState<Terms>(), [loading,setLoading]=useState(true), [busy,setBusy]=useState(false), [error,setError]=useState('');
@@ -60,7 +60,9 @@ export function TermsConsent({onAccepted}:{onAccepted:()=>void}) {
     <DialogTitle>使用条款</DialogTitle><DialogContent>
       {terms?.receiptReadError
         ? !error&&<Feedback error>{terms.receiptReadError}</Feedback>
-        : terms?.needsConfirmation&&<Feedback>之前的同意记录无法验证，请重新阅读并确认。</Feedback>}
+        : terms?.needsConfirmation&&<Feedback>{terms.versionChanged
+          ? '使用条款已更新，请重新阅读并确认。'
+          : '之前的同意记录无法验证，请重新阅读并确认。'}</Feedback>}
       {loading?<p>正在读取条款…</p>:terms&&<TermsArticle text={terms.text}/>}
       <p>同意后，SWD 会按启动设置运行。开启加速可能需要管理员授权。</p>
       <div className="actions"><Link href="/terms.txt" target="_blank" rel="noopener">查看／保存纯文本</Link><Link href="/help" target="_blank" rel="noopener">使用帮助（新窗口）</Link></div>

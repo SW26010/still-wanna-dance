@@ -454,12 +454,23 @@ func TestConsoleSOCKS5CacheAndSettingsSwitch(t *testing.T) {
 	if err := c.editor.save(s); err != nil {
 		t.Fatal(err)
 	}
-	target := fmt.Sprintf("http://play.udon.dance/files/1/2-video.mp4?e=%x&s=4", md5.Sum([]byte("test")))
 	observeTestResources(t, c.resources)
-	w := httptest.NewRecorder()
-	c.service.ServeHTTP(w, httptest.NewRequest("GET", target, nil))
-	if w.Code < 400 {
-		t.Fatalf("proxy rejection did not fail download: %d", w.Code)
+	// A full GET sends headers before the first block. Let net/http handle
+	// ErrAbortHandler and verify the truncated response at the client.
+	target := fmt.Sprintf("http://%s/files/1/2-video.mp4?e=%x&s=4", c.videoListener.Addr(), md5.Sum([]byte("test")))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, target, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Host = "play.udon.dance"
+	video, err := (&http.Transport{DisableKeepAlives: true}).RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, readErr := io.ReadAll(video.Body)
+	video.Body.Close()
+	if video.StatusCode != http.StatusOK || video.ContentLength != 4 || len(data) != 0 || !errors.Is(readErr, io.ErrUnexpectedEOF) {
+		t.Fatalf("proxy rejection: status=%d length=%d bytes=%d error=%v", video.StatusCode, video.ContentLength, len(data), readErr)
 	}
 	select {
 	case got := <-requested:

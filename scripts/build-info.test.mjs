@@ -2,7 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { withTemp } from './release-source.mjs';
-import { localVersion, identityFlags, checkBuildMetadata } from './build-info.mjs';
+import { localVersion, identityFlags, checkBuildMetadata, releaseKind, assetTag } from './build-info.mjs';
+
+test('release tags use complete SemVer versions and separate build metadata from prerelease labels', () => {
+  for (const tag of ['v1.0.0+build-1', 'v0.0.0+001', 'v1.0.0']) {
+    assert.equal(releaseKind(tag), 'formal');
+    assert.ok(identityFlags({kind:'formal', version:tag}).includes('Version=' + tag));
+  }
+  for (const tag of ['v1.0.0-0', 'v1.0.0-01a.0+001', 'v1.7.0-rc.1']) assert.equal(releaseKind(tag), 'prerelease');
+  assert.equal(assetTag('v1.0.0-rc.1+001'), 'v1.0.0-rc.1_001');
+  assert.equal(localVersion('v1.0.0-beta.2+001', 'rc.1'), 'v1.0.0-rc.1+001');
+  for (const tag of ['v1', 'v01.0.0', 'v1.0.00', 'v1.0.0-', 'v1.0.0-rc.01', 'v1.0.0-x..y',
+    'v1.0.0+', 'v1.0.0+a..b', 'v1.0.0+some_build', 'v1.0.0+a+b', 'v1.0.0\n']) assert.throws(() => releaseKind(tag));
+});
 
 test('build arguments preserve development identity for versioned builds and reject invalid labels', () => {
   assert.match(identityFlags({version:'dev-test'}), /Kind=development/);

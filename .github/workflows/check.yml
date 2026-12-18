@@ -3,19 +3,15 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Version to publish from the selected ref (empty = checks only)'
+        description: 'Version tag, e.g. v1.7.0-rc.1 (full checks) or v1.7.0-beta.1 (fast). Empty = checks only'
         type: string
         default: ''
-      prerelease:
-        description: 'Fast pre-release (automatic for suffixed tags, optional for a plain tag)'
-        type: boolean
-        default: false
       validation_run_id:
         description: 'Reuse a full check for checks-only runs (optional)'
         type: string
         default: ''
       previous_tag:
-        description: 'Upgrade baseline (empty = previous stable for full releases)'
+        description: 'Upgrade baseline (empty = previous stable for stable and -rc.N releases)'
         type: string
         default: ''
   push:
@@ -42,6 +38,8 @@ jobs:
       actions: read
     outputs:
       release_kind: ${{ steps.plan.outputs.release_kind }}
+      asset_tag: ${{ steps.plan.outputs.asset_tag }}
+      fast: ${{ steps.plan.outputs.fast }}
       reuse: ${{ steps.plan.outputs.reuse }}
       product: ${{ steps.plan.outputs.product }}
       previous_tag: ${{ steps.plan.outputs.previous_tag }}
@@ -53,7 +51,6 @@ jobs:
         id: plan
         uses: actions/github-script@v9
         env:
-          PRERELEASE: ${{ inputs.prerelease }}
           VALIDATION_RUN_ID: ${{ inputs.validation_run_id }}
           PREVIOUS_TAG: ${{ inputs.previous_tag }}
         with:
@@ -61,11 +58,15 @@ jobs:
             const {execFileSync} = require('node:child_process');
             const {pathToFileURL} = require('node:url');
             const path = require('node:path');
-            const {checkValidationReuse, needsProductValidation, hasSuccessfulCheck} = await import(pathToFileURL(path.join(process.env.GITHUB_WORKSPACE, 'scripts/release-validation.mjs')).href);
-            const tag = process.env.RELEASE_TAG;
-            const preview = tag && (tag.includes('-') || process.env.PRERELEASE === 'true');
-            const kind = tag ? (preview ? 'prerelease' : 'formal') : '';
+            const {checkValidationReuse, needsProductValidation, hasSuccessfulCheck, compareTags, previousStable} = await import(pathToFileURL(path.join(process.env.GITHUB_WORKSPACE, 'scripts/release-validation.mjs')).href);
+            const tag = process.env.RELEASE_TAG || '';
+            const {versionTag, releaseKind, assetTag, isFastPrerelease} = await import(pathToFileURL(path.join(process.env.GITHUB_WORKSPACE, 'scripts/build-info.mjs')).href);
+            if (tag && !versionTag.test(tag)) throw Error('Invalid release_tag');
+            const kind = tag ? releaseKind(tag) : '';
+            core.setOutput('asset_tag', assetTag(tag));
+            const fast = isFastPrerelease({ kind, tag });
             core.setOutput('release_kind', kind);
+            core.setOutput('fast', String(fast));
             if (tag && process.env.VALIDATION_RUN_ID) throw Error('Publication does not use validation_run_id');
             let product = needsProductValidation({
               eventName: context.eventName, ref: context.ref, before: context.payload.before,
@@ -82,7 +83,7 @@ jobs:
               }
             }
             core.setOutput('product', String(product));
-            core.info(preview ? 'Fast pre-release: package verification only.' : product ? 'Product checks required (changed inputs or no verified prior result).' : 'Documentation/delivery-only changes with successful prior checks; product and race checks are not required.');
+            core.info(fast ? 'Fast pre-release: package verification only.' : product ? 'Product checks required (changed inputs or no verified prior result).' : 'Documentation/delivery-only changes with successful prior checks; product and race checks are not required.');
             core.setOutput('reuse', 'false');
             const id = process.env.VALIDATION_RUN_ID;
             if (id) {
@@ -99,20 +100,18 @@ jobs:
             }
             let previous = process.env.PREVIOUS_TAG;
             if (tag) {
-              const {versionTag} = await import(pathToFileURL(path.join(process.env.GITHUB_WORKSPACE, 'scripts/build-info.mjs')).href);
-              if (!versionTag.test(tag)) throw Error('Invalid release_tag');
-              if (!previous && !preview) {
+              if (!previous && !fast) {
                 const releases = await github.paginate(github.rest.repos.listReleases, {...context.repo, per_page: 100});
-                previous = releases.filter(r => !r.draft && !r.prerelease && !r.tag_name.includes('-') && r.tag_name !== tag && versionTag.test(r.tag_name)).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))[0]?.tag_name || '';
+                previous = previousStable(releases, tag);
               }
-              if (previous && (!versionTag.test(previous) || previous === tag)) throw Error('Invalid previous_tag');
+              if (previous && (!versionTag.test(previous) || compareTags(previous, tag) >= 0)) throw Error('Invalid previous_tag');
               await core.summary.addRaw(`\nUpgrade baseline: ${previous || 'none'}\n`).write();
             }
             core.setOutput('previous_tag', previous);
 
   tools:
     needs: validation
-    if: needs.validation.outputs.release_kind != 'prerelease'
+    if: needs.validation.outputs.fast == 'false'
     runs-on: windows-latest
     env:
       GOTOOLCHAIN: local
@@ -233,10 +232,12 @@ jobs:
     if: >-
       always() && !cancelled() && github.event_name == 'workflow_dispatch' && inputs.release_tag != '' &&
       needs.validation.result == 'success' && needs.repository.result == 'success' &&
-      ((needs.validation.outputs.release_kind == 'prerelease' && needs.tools.result == 'skipped' &&
+      ((needs.validation.outputs.fast == 'true' && needs.validation.outputs.release_kind == 'prerelease' && needs.tools.result == 'skipped' &&
         needs.test.result == 'skipped' && needs.race.result == 'skipped') ||
-       (needs.validation.outputs.release_kind == 'formal' && needs.tools.result == 'success' && needs.test.result == 'success' && needs.race.result == 'success'))
+       (needs.validation.outputs.fast == 'false' && needs.tools.result == 'success' && needs.test.result == 'success' && needs.race.result == 'success'))
     runs-on: windows-latest
+    outputs:
+      attestation_url: ${{ steps.provenance.outputs.attestation-url }}
     permissions:
       contents: read
       id-token: write
@@ -254,7 +255,6 @@ jobs:
         if: env.RELEASE_TAG != ''
         shell: pwsh
         run: |
-          if ($env:RELEASE_TAG -cnotmatch '^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') { throw 'Invalid release version' }
           git show-ref --verify --quiet "refs/tags/$env:RELEASE_TAG"
           if ($LASTEXITCODE -eq 0) {
             $tagCommit = git rev-parse "refs/tags/$env:RELEASE_TAG^{commit}"
@@ -276,7 +276,7 @@ jobs:
       - name: Build and verify the final delivery once
         shell: pwsh
         env:
-          SWD_BUILD_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
+          SWD_BUILD_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           $preflightArgs = @{ Scope = 'delivery'; ReleaseTag = $env:RELEASE_TAG }
           if ($env:PREVIOUS_TAG) {
@@ -286,13 +286,14 @@ jobs:
       - name: Prepare verified ZIP and EXE digests
         shell: pwsh
         run: |
-          $manifest = Get-Content -Raw -LiteralPath "artifacts/still-wanna-dance-$env:RELEASE_TAG-release.json" | ConvertFrom-Json
+          $manifest = Get-Content -Raw -LiteralPath "artifacts/still-wanna-dance-${{ needs.validation.outputs.asset_tag }}-release.json" | ConvertFrom-Json
           $portable = $manifest.assets | Where-Object kind -eq 'portable'
           @(
             "$($portable.sha256)  $($portable.name)"
             "$($manifest.executableSHA256)  SWD.exe"
           ) | Set-Content -LiteralPath "$env:RUNNER_TEMP/swd-subjects.sha256" -Encoding ascii
       - name: Attest the portable ZIP and its SWD.exe
+        id: provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-checksums: ${{ runner.temp }}/swd-subjects.sha256
@@ -335,6 +336,7 @@ jobs:
           name: still-wanna-dance-windows-amd64-portable
           path: artifacts
       - name: Check release identity and existing destination
+        id: destination
         uses: actions/github-script@v9
         with:
           script: |
@@ -358,59 +360,65 @@ jobs:
               if (data.sha !== manifest.revision) throw Error('Existing tag points to another commit');
             } catch (error) { if (error.status !== 404) throw error; }
             const releases = await github.paginate(github.rest.repos.listReleases, { ...context.repo, per_page: 100 });
-            if (releases.some(release => release.tag_name === tag && !release.draft)) throw Error('Refusing to overwrite a published release');
+            const existing = releases.find(release => release.tag_name === tag && !release.draft);
+            if (existing) {
+              if (!existing.immutable) throw Error('Refusing to overwrite a published release');
+              core.setOutput('published_id', existing.id);
+            }
       - name: Upload complete delivery to draft
         id: draft
+        if: steps.destination.outputs.published_id == ''
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           target_commitish: ${{ github.sha }}
           name: ${{ env.RELEASE_TAG }}
-          body_path: artifacts/still-wanna-dance-${{ env.RELEASE_TAG }}-release-notes.md
+          body_path: artifacts/still-wanna-dance-${{ needs.validation.outputs.asset_tag }}-release-notes.md
           draft: true
           prerelease: ${{ env.SWD_RELEASE_KIND == 'prerelease' }}
           make_latest: 'false'
           overwrite_files: false
           fail_on_unmatched_files: true
           files: |
-            artifacts/still-wanna-dance-${{ env.RELEASE_TAG }}-windows-amd64-portable.zip
-            artifacts/still-wanna-dance-${{ env.RELEASE_TAG }}-windows-amd64-portable.zip.sha256
-            artifacts/still-wanna-dance-${{ env.RELEASE_TAG }}-corresponding-source.tar.gz
-            artifacts/still-wanna-dance-${{ env.RELEASE_TAG }}-corresponding-source.tar.gz.sha256
-            artifacts/still-wanna-dance-${{ env.RELEASE_TAG }}-release.json
+            artifacts/still-wanna-dance-${{ needs.validation.outputs.asset_tag }}-windows-amd64-portable.zip
+            artifacts/still-wanna-dance-${{ needs.validation.outputs.asset_tag }}-windows-amd64-portable.zip.sha256
+            artifacts/still-wanna-dance-${{ needs.validation.outputs.asset_tag }}-corresponding-source.tar.gz
+            artifacts/still-wanna-dance-${{ needs.validation.outputs.asset_tag }}-corresponding-source.tar.gz.sha256
+            artifacts/still-wanna-dance-${{ needs.validation.outputs.asset_tag }}-release.json
       - name: Publish and verify public delivery
         uses: actions/github-script@v9
         env:
-          RELEASE_ID: ${{ steps.draft.outputs.id }}
+          RELEASE_ID: ${{ steps.destination.outputs.published_id || steps.draft.outputs.id }}
+          ATTESTATION_URL: ${{ needs.package.outputs.attestation_url }}
+          PREVIOUS_TAG: ${{ needs.validation.outputs.previous_tag }}
         with:
           script: |
             const path = require('node:path');
             const fs = require('node:fs');
             const { pathToFileURL } = require('node:url');
             const { sha256 } = await import(pathToFileURL(path.resolve('scripts/release-source.mjs')));
-            const { releaseNames } = await import(pathToFileURL(path.resolve('scripts/release.mjs')));
+            const { releaseNames, checkReleaseManifest, renderReleaseSummary } = await import(pathToFileURL(path.resolve('scripts/release.mjs')));
             const names = releaseNames(process.env.RELEASE_TAG);
             const release_id = Number(process.env.RELEASE_ID);
             const { data: release } = await github.rest.repos.getRelease({ ...context.repo, release_id });
             const expected = [names.portable, names.portable + '.sha256', names.source, names.source + '.sha256', names.manifest];
-            if (!release.draft || release.tag_name !== process.env.RELEASE_TAG || release.assets.length !== expected.length) throw Error('Unexpected draft delivery');
+            if (release.tag_name !== process.env.RELEASE_TAG || release.assets.length !== expected.length) throw Error('Unexpected release delivery');
             for (const name of expected) {
               const asset = release.assets.find(asset => asset.name === name);
               const file = path.join('artifacts', name);
               if (!asset || asset.state !== 'uploaded' || asset.size !== fs.statSync(file).size || asset.digest !== `sha256:${sha256(file)}`) throw Error(`Uploaded asset mismatch: ${name}`);
             }
-            let publishedRelease;
-            try {
-              ({ data: publishedRelease } = await github.rest.repos.updateRelease({ ...context.repo, release_id, draft: false, prerelease: process.env.SWD_RELEASE_KIND === 'prerelease', make_latest: 'false' }));
-              // The package job already rebuilt these exact bytes independently.
-              await exec.exec('pwsh', ['-NoProfile', '-File', 'scripts/with-test-temp.ps1', 'node', 'scripts/release.mjs', 'verify-published-assets', '--manifest', path.join('artifacts', names.manifest)]);
-            } catch (error) {
-              // Stop exposing an unverified delivery. Never report it as successful.
-              try {
-                await github.rest.repos.updateRelease({ ...context.repo, release_id, draft: true });
-              } catch (rollbackError) {
-                core.error(`Could not restore draft; check the release visibility: ${rollbackError.message}`);
-              }
-              throw error;
+            const manifestPath = path.join('artifacts', names.manifest);
+            const manifest = checkReleaseManifest(JSON.parse(fs.readFileSync(manifestPath, 'utf8')));
+            const prerelease = manifest.kind === 'prerelease';
+            if (!process.env.ATTESTATION_URL) throw Error('Missing build attestation URL');
+            // Retrying public verification must never edit a published release.
+            if (release.draft) {
+              await github.rest.repos.updateRelease({ ...context.repo, release_id, draft: false, prerelease, make_latest: 'false' });
             }
-            await core.summary.addHeading('Release verified').addLink(process.env.RELEASE_TAG, publishedRelease.html_url).write();
+            const { data: published } = await github.rest.repos.getRelease({ ...context.repo, release_id });
+            if (published.draft || !published.immutable || published.prerelease !== prerelease || published.tag_name !== manifest.tag) throw Error('Published release identity or immutability mismatch');
+            const { data: commit } = await github.rest.repos.getCommit({ ...context.repo, ref: `refs/tags/${manifest.tag}` });
+            if (commit.sha !== manifest.revision) throw Error('Published tag does not match the verified commit');
+            await exec.exec('pwsh', ['-NoProfile', '-File', 'scripts/with-test-temp.ps1', 'node', 'scripts/release.mjs', 'verify-published-assets', '--manifest', manifestPath]);
+            await core.summary.addRaw(renderReleaseSummary(manifest, process.env.ATTESTATION_URL, process.env.PREVIOUS_TAG)).write();

@@ -1,7 +1,36 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The workflow supplies authenticated API responses and a complete Git diff.
 import { execFileSync } from 'node:child_process';
+import { versionTag, releaseKind } from './build-info.mjs';
 import webuiManifest from '../webui/build-manifest.json' with { type: 'json' };
+
+// The two captures omit build metadata. Compare decimal identifiers without
+// converting them to potentially imprecise JavaScript numbers.
+export function compareTags(a, b) {
+  const [, coreA, preA] = versionTag.exec(a);
+  const [, coreB, preB] = versionTag.exec(b);
+  function compareParts(left, right) {
+    const l = left.split('.'), r = right.split('.');
+    for (let i = 0; i < Math.min(l.length, r.length); i++) {
+      if (l[i] === r[i]) continue;
+      const ln = /^\d+$/.test(l[i]), rn = /^\d+$/.test(r[i]);
+      if (ln !== rn) return ln ? -1 : 1;
+      if (ln && l[i].length !== r[i].length) return l[i].length - r[i].length;
+      return l[i] < r[i] ? -1 : 1;
+    }
+    return l.length - r.length;
+  }
+  const core = compareParts(coreA, coreB);
+  if (core || !preA || !preB) return core || Number(!!preB) - Number(!!preA);
+  return compareParts(preA, preB);
+}
+
+export function previousStable(releases, tag) {
+  return releases.filter(r => !r.draft && !r.prerelease)
+    .map(r => r.tag_name)
+    .filter(t => versionTag.test(t) && releaseKind(t) === 'formal' && compareTags(t, tag) < 0)
+    .sort(compareTags).at(-1) || '';
+}
 
 const deliveryFiles = new Set([
   'README.md', 'LICENSE', 'LICENSE-MIT', 'LICENSING.md', 'THIRD-PARTY-NOTICES.txt',
@@ -49,7 +78,7 @@ export function checkValidationReuse({ run, jobs, files, repository, workflowID,
       run.status !== 'completed' || run.conclusion !== 'success' ||
       !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1 ||
       !/^[a-f0-9]{40}$/.test(run.head_sha) ||
-      !(run.event === 'workflow_dispatch' || (run.event === 'push' && /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(run.head_branch)))) {
+      !(run.event === 'workflow_dispatch' || (run.event === 'push' && versionTag.test(run.head_branch)))) {
     throw Error('Validation must be a completed successful full check run in this repository');
   }
   // A reused run has skipped jobs and cannot become another reuse baseline.

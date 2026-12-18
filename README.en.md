@@ -58,7 +58,7 @@ These screenshots show the current WebUI with public song metadata and available
 
 ## Quick start
 
-1. **Download and run.** Get the Windows x64 portable ZIP from [Releases](https://github.com/SW26010/still-wanna-dance/releases), extract the whole package to a writable folder, and run `SWD.exe`.
+1. **Download and run.** Get the Windows x64 portable ZIP from [Releases](https://github.com/SW26010/still-wanna-dance/releases), [verify the download](docs/verify-download.md#verify-a-download), extract the whole package to a writable folder, and run `SWD.exe`.
 2. **Read and accept the terms.** The app opens the WebUI by default and prepares your configuration, database, and video folders automatically.
 3. **Start acceleration and request a song.** Click `加速 → 开始加速` and approve the Windows prompt if it appears. Enter WannaDance, set the CDN to **Auto, CF, or HKG** in the room settings, then request a song.
 

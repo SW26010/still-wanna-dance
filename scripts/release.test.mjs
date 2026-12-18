@@ -3,15 +3,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { withTemp, repository } from './release-source.mjs';
-import { assetURL, releaseNames, renderReleaseNotes, checkReleaseManifest, downloadAssets, downloadPreviousPortable, verifyRelease } from './release.mjs';
+import { assetURL, releaseNames, renderReleaseNotes, renderReleaseSummary, checkReleaseManifest, downloadAssets, downloadPreviousPortable, verifyRelease } from './release.mjs';
 
 const content = Buffer.from('test asset');
 const hash = crypto.createHash('sha256').update(content).digest('hex');
-function fixture() {
-  const tag = 'v1.2.3', names = releaseNames(tag);
+function fixture(tag = 'v1.2.3') {
+  const names = releaseNames(tag);
   return { schemaVersion: 1, kind: 'formal', repository, tag, revision: 'a'.repeat(40), target: 'windows/amd64', toolchain: 'go1.25.0', executableSHA256: hash, modules: [], acceptedRisks: [], independentRebuild: { verified: true, executableSHA256: hash, bitReproducible: false }, assets: ['portable', 'source'].map(kind => ({ kind, name: names[kind], sha256: hash, bytes: content.length, url: assetURL(tag, names[kind]) })) };
 }
 test('formal notes lead with authored highlights and link to the matching downloads', () => {
@@ -24,12 +25,13 @@ test('formal notes lead with authored highlights and link to the matching downlo
   assert.ok(renderReleaseNotes(manifest).startsWith('## 下载\n'));
 });
 
-test('release notes link both release kinds to the packaging attempt when available', () => {
-  const url = 'https://github.com/' + repository + '/actions/runs/123/attempts/1';
+test('release notes link both release kinds to the verification run when available', () => {
+  const url = 'https://github.com/' + repository + '/actions/runs/123';
   for (const kind of ['formal', 'prerelease']) {
     const manifest = { ...fixture(), kind };
-    assert.ok(renderReleaseNotes(manifest, '', url).trimEnd().endsWith(`[查看本次构建](${url})`));
-    assert.ok(!renderReleaseNotes(manifest).includes('查看本次构建'));
+    assert.ok(renderReleaseNotes(manifest, '', url).includes(`[查看发布验证](${url})`));
+    assert.ok(renderReleaseNotes(manifest).includes(`/blob/${manifest.revision}/docs/verify-download.md`));
+    assert.ok(!renderReleaseNotes(manifest).includes('查看发布验证'));
   }
 });
 
@@ -39,6 +41,23 @@ test('a prerelease with a plain tag keeps its backup warning with or without a s
   assert.match(notes, /^> .*未经完整测试.*备份[^\n]+\n\n\[下载/);
   const summary = '曲库预览会记住上次的音量。';
   assert.equal(renderReleaseNotes(manifest, summary), summary + '\n\n' + notes);
+});
+
+test('the published summary uses the shipped EXE, labels skipped checks and distinguishes RCs', () => {
+  const m = { ...fixture(), kind:'prerelease', tag:'v1.7.0-rc.1', executableSHA256:'b'.repeat(64) };
+  const proof = 'https://github.com/' + repository + '/attestations/123';
+  const notes = renderReleaseNotes(m);
+  assert.match(notes, /候选版.*备份/);
+  assert.doesNotMatch(notes, /未经完整测试/);
+  for (const item of [m, fixture()]) {
+    const summary = renderReleaseSummary(item, proof, 'v1.0.0');
+    for (const text of [item.revision, item.tag, proof, 'v1.0.0', '六组竞态', item.executableSHA256, item.assets[0].sha256]) assert.ok(summary.includes(text));
+    assert.ok(!summary.includes('跳过'));
+  }
+  const beta = renderReleaseSummary({ ...m, tag:'v1.7.0-beta.5' }, proof, '');
+  assert.match(beta, /跳过.*产品/);
+  assert.match(beta, /未验证跨版本升级/);
+  assert.doesNotMatch(beta, /六组竞态/);
 });
 
 test('formal manifest binds both exact release assets and rebuild evidence', () => {
@@ -81,6 +100,47 @@ test('all public release assets are accessible and match the verified delivery',
     });
   }
 });
+test('publish an RC once, then retry only public verification of the locked assets', () => withTemp(async temp => {
+  const workflow = fs.readFileSync(new URL('../.github/workflows/check.yml', import.meta.url), 'utf8');
+  const script = workflow.split('Publish and verify public delivery')[1].split('script: |')[1];
+  const publish = new (async () => {}).constructor('context', 'core', 'github', 'require', 'exec', 'process', script);
+  const manifest = { ...fixture('v1.7.0-rc.1'), kind: 'prerelease' };
+  const files = new Map([[releaseNames(manifest.tag).manifest, JSON.stringify(manifest)]]);
+  for (const asset of manifest.assets) {
+    files.set(asset.name, content);
+    files.set(asset.name + '.sha256', hash + '  ' + asset.name);
+  }
+  const assets = Array.from(files, ([name, bytes]) => {
+    fs.writeFileSync(path.join(temp, name), bytes);
+    return { name, size: Buffer.byteLength(bytes), digest: 'sha256:' + crypto.createHash('sha256').update(bytes).digest('hex'), state: 'uploaded' };
+  });
+  const release = { tag_name: manifest.tag, draft: true, immutable: false, assets };
+  const updates = [], summaries = [];
+  const repos = {
+    getRelease: async () => ({ data: release }),
+    updateRelease: async change => { updates.push(change); Object.assign(release, change, { immutable: true }); },
+    getCommit: async () => ({ data: { sha: manifest.revision } }),
+  };
+  const core = { summary: { addRaw: body => ({ write: () => summaries.push(body) }) } };
+  const require = createRequire(import.meta.url);
+  const local = name => name === 'node:path' ? { ...path, join: (_, file) => path.join(temp, file) } : require(name);
+  const env = { RELEASE_ID: '1', RELEASE_TAG: manifest.tag, PREVIOUS_TAG: 'v1.6.3' };
+  const run = (exec = async () => {}) => publish({ repo: {} }, core, { rest: { repos } }, local, { exec }, { env });
+  await assert.rejects(run(), /Missing build attestation/);
+  env.ATTESTATION_URL = 'https://github.com/' + repository + '/attestations/1';
+  assets[0].digest += '0';
+  await assert.rejects(run(), /asset mismatch/);
+  assets[0].digest = assets[0].digest.slice(0, -1);
+  assert.equal(updates.length, 0);
+  await assert.rejects(run(async () => { throw Error('public download failed'); }), /public download/);
+  assert.equal(summaries.length, 0);
+  await run();
+  assert.deepEqual(updates, [{ release_id: 1, draft: false, prerelease: true, make_latest: 'false' }]);
+  assert.equal(summaries.length, 1);
+  assert.ok(summaries[0].includes(env.ATTESTATION_URL));
+  assert.match(summaries[0], /v1\.6\.3/);
+}));
+
 test('public asset-only CLI needs neither a toolchain nor another rebuild', () => withTemp(temp => {
   const m = fixture();
   const manifest = path.join(temp, 'manifest.json'), preload = path.join(temp, 'fetch.mjs');

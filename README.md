@@ -61,7 +61,7 @@ Still Wanna Dance（SWD）是面向 VRChat WannaDance 的视频加速与管理�
 
 ## 快速开始
 
-1. **下载并运行。** 从[发布页面](https://github.com/SW26010/still-wanna-dance/releases)下载 Windows x64 portable ZIP，完整解压到可写目录，双击 `SWD.exe`。
+1. **下载并运行。** 从[发布页面](https://github.com/SW26010/still-wanna-dance/releases)下载 Windows x64 portable ZIP，[核对文件和来源](docs/verify-download.md)后完整解压到可写目录，双击 `SWD.exe`。
 2. **阅读并同意使用条款。** 程序默认打开 WebUI，并自动准备配置、数据库和视频目录。
 3. **开始加速并点歌。** 在「加速」页点击「开始加速」，按提示完成 Windows 授权。进入 WannaDance，在房间设置中将 CDN 选为 **Auto、CF 或 HKG**，然后点一首歌。
 

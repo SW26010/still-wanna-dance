@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { collectFrontend, rebuildFrontend } from './webui-source.mjs';
 import { collectDashboard, verifyDashboardBundle } from './dashboard-source.mjs';
-import { identityFlags, versionTag } from './build-info.mjs';
+import { assetTag, identityFlags, versionTag } from './build-info.mjs';
 import { runGo, mihomoPatch, patchManifest, readPatchedModule } from './go-patches.mjs';
 
 export const desktopEntry = './cmd/still-wanna-dance-console';
@@ -108,7 +108,7 @@ export function supplementalInputs(policy, modules) {
 export function createSource({ root, tag, outputDir }) {
   root = path.resolve(root); outputDir = path.resolve(outputDir);
   const revision = cleanRevision(root, tag);
-  const name = `still-wanna-dance-${tag}-corresponding-source.tar.gz`;
+  const name = `still-wanna-dance-${assetTag(tag)}-corresponding-source.tar.gz`;
   const archive = path.join(outputDir, name);
   if (fs.existsSync(archive) || fs.existsSync(archive + '.sha256')) throw Error('Source output already exists');
   fs.mkdirSync(outputDir, { recursive: true });
@@ -192,7 +192,9 @@ export function createSource({ root, tag, outputDir }) {
 
 export function verifyBundle(bundle) {
   const m = readJSON(path.join(bundle, 'source-manifest.json'));
-  if (m.schemaVersion !== 1 || !/^[a-f0-9]{40}$/.test(m.revision) || !/^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(m.tag) || !/^go\d+\.\d+/.test(m.toolchain) || m.repository !== repository || m.entry !== desktopEntry || m.target !== 'windows/amd64' || JSON.stringify(m.productionFlags) !== JSON.stringify(productionFlags)) throw Error('Invalid corresponding-source identity');
+  // Historical bundles predate strict SemVer. New builds pass cleanRevision first.
+  const legacyTag = /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+  if (m.schemaVersion !== 1 || !/^[a-f0-9]{40}$/.test(m.revision) || !(versionTag.test(m.tag) || legacyTag.test(m.tag)) || !/^go\d+\.\d+/.test(m.toolchain) || m.repository !== repository || m.entry !== desktopEntry || m.target !== 'windows/amd64' || JSON.stringify(m.productionFlags) !== JSON.stringify(productionFlags)) throw Error('Invalid corresponding-source identity');
   const seen = new Set();
   for (const f of m.files) {
     const full = safePath(bundle, f.path);

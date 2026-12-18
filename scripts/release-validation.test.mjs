@@ -5,8 +5,21 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { withTemp } from './release-source.mjs';
-import { checkValidationReuse, needsProductValidation, productValidationInputs, hasSuccessfulCheck } from './release-validation.mjs';
+import { compareTags, previousStable, checkValidationReuse, needsProductValidation, productValidationInputs, hasSuccessfulCheck } from './release-validation.mjs';
 import webuiManifest from '../webui/build-manifest.json' with { type: 'json' };
+
+test('release precedence compares SemVer identifiers and ignores build metadata', () => {
+  const versions = ['v1.0.0-alpha', 'v1.0.0-alpha.1', 'v1.0.0-alpha.beta', 'v1.0.0-beta', 'v1.0.0-beta.2',
+    'v1.0.0-beta.11', 'v1.0.0-rc.1', 'v1.0.0', 'v1.0.10', 'v1.1.0', 'v2.0.0'];
+  assert.deepEqual([...versions].reverse().sort(compareTags), versions);
+  assert.equal(compareTags('v1.0.0-rc.1+123', 'v1.0.0-rc.1+456'), 0);
+  assert.equal(compareTags('v1.0.0+build-info', 'v1.0.0'), 0);
+  assert.ok(compareTags('v1.0.0-9007199254740993', 'v1.0.0-9007199254740992') > 0);
+  assert.equal(previousStable([
+    {tag_name:'v1.0.10'}, {tag_name:'v1.0.9', published_at:'2026-12-10'}, {tag_name:'v1.0.11', draft:true},
+    {tag_name:'v1.0.15-beta.2'}, {tag_name:'v1.0.16', prerelease:true}, {tag_name:'v1.1.0'}, {tag_name:'invalid'},
+  ], 'v1.1.0-rc.1'), 'v1.0.10');
+});
 
 function fixture() {
   const passed = name => ({ name, status: 'completed', conclusion: 'success' });
@@ -169,9 +182,9 @@ test('the workflow planning step skips documentation pushes/PRs but retains manu
   const lines = workflow.split('          script: |')[1].split(/\r?\n/).slice(1), body = [];
   for (const line of lines) { if (line && !line.startsWith('            ')) break; body.push(line.slice(12)); }
   const plan = new (Object.getPrototypeOf(async function () {}).constructor)('context', 'core', 'github', 'require', body.join('\n'));
-  const saved = Object.fromEntries(['GITHUB_WORKSPACE', 'PRERELEASE', 'VALIDATION_RUN_ID', 'PREVIOUS_TAG', 'RELEASE_TAG'].map(name => [name, process.env[name]]));
+  const saved = Object.fromEntries(['GITHUB_WORKSPACE', 'VALIDATION_RUN_ID', 'PREVIOUS_TAG', 'RELEASE_TAG'].map(name => [name, process.env[name]]));
   try {
-    Object.assign(process.env, { GITHUB_WORKSPACE: root, PRERELEASE: 'false', VALIDATION_RUN_ID: '', PREVIOUS_TAG: '', RELEASE_TAG: '' });
+    Object.assign(process.env, { GITHUB_WORKSPACE: root, VALIDATION_RUN_ID: '', PREVIOUS_TAG: '', RELEASE_TAG: '' });
     for (const [context, expected, prior = 'passed'] of [
       [{ eventName: 'push', ref: 'refs/heads/main', payload: { before: base } }, 'false'],
       [{ eventName: 'pull_request', ref: 'refs/pull/1/merge', payload: { pull_request: { base: { sha: base }, head: { sha: head } } } }, 'false'],
@@ -201,16 +214,29 @@ test('the workflow planning step skips documentation pushes/PRs but retains manu
       await plan(context, core, github, createRequire(import.meta.url));
       return outputs;
     };
-    for (const [tag, requestPreview, kind, previous] of [
-      ['v1.7.0', 'false', 'formal', 'v1.6.0'],
-      ['v1.8.0-beta.1', 'false', 'prerelease', ''],
-      ['v1.8.0', 'true', 'prerelease', ''],
+    for (const [tag, kind, fast, previous] of [
+      ['v1.7.0', 'formal', 'false', 'v1.6.0'],
+      ['v1.8.0-beta.1', 'prerelease', 'true', ''],
+      ['v1.7.0-rc.1', 'prerelease', 'false', 'v1.6.0'],
+      ['v1.7.0-rc.2+build.7', 'prerelease', 'false', 'v1.6.0'],
+      ['v1.7.0+build-1', 'formal', 'false', 'v1.6.0'],
     ]) {
-      Object.assign(process.env, { RELEASE_TAG: tag, PRERELEASE: requestPreview });
+      process.env.RELEASE_TAG = tag;
       const result = await runPlan();
       assert.equal(result.release_kind, kind);
+      assert.equal(result.fast, fast);
+      assert.equal(result.asset_tag, tag.replace('+', '_'));
       assert.equal(result.previous_tag, previous);
     }
+    process.env.RELEASE_TAG = 'v1.7.0-rc.01';
+    await assert.rejects(runPlan, /Invalid release_tag/);
+    process.env.RELEASE_TAG = 'v1.7.0-rc.1';
+    for (const previous of ['v1.7.0', 'v1.7.0-rc.1+build', 'v2.0.0']) {
+      process.env.PREVIOUS_TAG = previous;
+      await assert.rejects(runPlan, /Invalid previous_tag/);
+    }
+    process.env.PREVIOUS_TAG = 'v1.7.0-beta.5';
+    assert.equal((await runPlan()).previous_tag, 'v1.7.0-beta.5');
     process.env.RELEASE_TAG = 'v1.7.0';
     process.env.VALIDATION_RUN_ID = '100';
     await assert.rejects(runPlan, /does not use validation_run_id/);

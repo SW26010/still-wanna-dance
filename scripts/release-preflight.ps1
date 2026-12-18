@@ -38,9 +38,13 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Cannot read source revision.' }
     $record.dirty = [bool](& git status --porcelain)
     if ($LASTEXITCODE -ne 0) { throw 'Cannot read source status.' }
+    $env:CI = 'true'
+    $env:GOTOOLCHAIN = 'local'
+    $env:CGO_ENABLED = '0'
+    foreach ($name in @('SWD_SETTINGS_BROWSER_EVIDENCE', 'SWD_HOSTS_BROWSER_EVIDENCE')) { [Environment]::SetEnvironmentVariable($name, $null) }
     if ($Scope -eq 'all' -or $Scope -eq 'delivery') {
-        if ($ReleaseTag -cnotmatch '^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') { throw 'Invalid release tag.' }
-        $tagRevision = & git rev-parse "$ReleaseTag^{commit}"
+        Invoke-Checked node @('scripts/build-info.mjs', '--check-tag', $ReleaseTag)
+        $tagRevision = & git rev-parse "refs/tags/$ReleaseTag^{commit}"
         if ($LASTEXITCODE -ne 0 -or $tagRevision -cne $record.revision -or $record.dirty) { throw 'Delivery requires a clean checkout with ReleaseTag at HEAD.' }
     }
     if ($PreviousTag -and $PreviousZip) { throw 'Use PreviousTag or PreviousZip, not both.' }
@@ -49,10 +53,6 @@ try {
     Start-Transcript -LiteralPath (Join-Path $evidence 'checks.log') | Out-Null
     $transcript = $true
     Write-Host "Source: $($record.revision); dirty=$($record.dirty); scope=$Scope"
-    $env:CI = 'true'
-    $env:GOTOOLCHAIN = 'local'
-    $env:CGO_ENABLED = '0'
-    foreach ($name in @('SWD_SETTINGS_BROWSER_EVIDENCE', 'SWD_HOSTS_BROWSER_EVIDENCE')) { [Environment]::SetEnvironmentVariable($name, $null) }
     $record.environment.node = (& node --version)
     if ($LASTEXITCODE -ne 0) { throw 'Cannot read Node version.' }
     $expectedNode = 'v' + (Get-Content -Raw -LiteralPath .node-version).Trim()
@@ -156,8 +156,8 @@ try {
     if ($Scope -in @('all', 'delivery')) {
         $env:CGO_ENABLED = '0'
         if ($PreviousTag) {
-            Invoke-Checked node @('scripts/release.mjs', 'download-previous', '--tag', $PreviousTag, '--output', 'artifacts/upgrade-baseline')
-            $PreviousZip = "artifacts/upgrade-baseline/still-wanna-dance-$PreviousTag-windows-amd64-portable.zip"
+            $PreviousZip = Invoke-Checked node @('scripts/release.mjs', 'download-previous', '--tag', $PreviousTag, '--output', 'artifacts/upgrade-baseline') | Select-Object -Last 1
+            if (!$PreviousZip) { throw 'Missing previous portable path.' }
         }
         $packageArgs = @{ ReleaseTag = $ReleaseTag }
         if ($PreviousZip) { $packageArgs.PreviousZip = $PreviousZip }

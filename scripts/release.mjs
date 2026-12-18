@@ -7,34 +7,58 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { run, goEnv, sha256, readJSON, writeJSON, filesUnder, withTemp, cleanRevision, createSource, extractSource, extractArchive, executableInfo, checkExecutable, rebuild, repository, desktopEntry, desktopBuildFlags } from './release-source.mjs';
 import { validateNotices } from './release-notices.mjs';
-import { checkBuildMetadata } from './build-info.mjs';
+import { assetTag, checkBuildMetadata, isFastPrerelease, releaseKind, versionTag } from './build-info.mjs';
 import { runGo } from './go-patches.mjs';
 
 export const assetURL = (tag, name) => `https://github.com/${repository}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(name)}`;
-export const releaseNames = tag => ({ portable: `still-wanna-dance-${tag}-windows-amd64-portable.zip`, source: `still-wanna-dance-${tag}-corresponding-source.tar.gz`, manifest: `still-wanna-dance-${tag}-release.json`, notes: `still-wanna-dance-${tag}-release-notes.md` });
+export function releaseNames(tag) {
+  const base = `still-wanna-dance-${assetTag(tag)}`;
+  return { portable: base + '-windows-amd64-portable.zip', source: base + '-corresponding-source.tar.gz', manifest: base + '-release.json', notes: base + '-release-notes.md' };
+}
 // Retained only to verify existing artifacts; new releases have no accepted go-lzo risk.
 const legacyAcceptedRisk = { module: 'github.com/rasky/go-lzo', version: 'v0.0.0-20200203143853-96a758eda86e', status: 'accepted-nonblocking', acceptedOn: '2026-10-12', evidence: 'source/docs/issue-30-license-audit.md' };
-export function renderReleaseNotes({ kind, revision, assets }, versionNotes = '', buildRunURL) {
+export function renderReleaseNotes({ kind, tag, revision, assets }, versionNotes = '', buildRunURL) {
   const portable = assets.find(asset => asset.kind === 'portable');
   const source = assets.find(asset => asset.kind === 'source');
   const docs = `https://github.com/${repository}/blob/${revision}`;
-  const links = [`[完整对应源码](${source.url})`, `[许可说明](${docs}/LICENSING.md)`];
-  if (buildRunURL) links.push(`[查看本次构建](${buildRunURL})`);
+  const links = [`[校验文件与验证来源](${docs}/docs/verify-download.md)`];
+  if (buildRunURL) links.push(`[查看发布验证](${buildRunURL})`);
+  links.push(`[完整对应源码](${source.url})`, `[许可说明](${docs}/LICENSING.md)`);
+  const warning = isFastPrerelease({ kind, tag })
+    ? '预发布版未经完整测试，可能出现意外问题。'
+    : '这是候选版，仍可能出现意外问题。';
   const sections = [
     versionNotes.trim(),
-    kind === 'prerelease'
-      ? '> 预发布版未经完整测试，可能出现意外问题。试用前请先备份配置和数据库。'
-      : '## 下载',
+    kind === 'prerelease' ? `> ${warning}试用前请先备份配置和数据库。` : '## 下载',
     `[下载 Windows 64 位便携版](${portable.url})，解压后运行 \`SWD/SWD.exe\`。`,
     links.join(' · '),
   ];
   return sections.filter(Boolean).join('\n\n') + '\n';
 }
 
+// Only called after the public release and all five downloads have been verified.
+export function renderReleaseSummary(manifest, attestationURL, previousTag) {
+  const { tag, kind, revision, assets, executableSHA256 } = manifest;
+  const portable = assets.find(asset => asset.kind === 'portable');
+  const repo = `https://github.com/${repository}`;
+  return [
+    `## [SWD ${tag}](${repo}/releases/tag/${tag}) 发布验证`,
+    `${kind === 'formal' ? '正式版' : '预发布版'} · [源码提交 \`${revision.slice(0, 12)}\`](${repo}/commit/${revision}) · [构建来源证明](${attestationURL}) · [如何校验](${repo}/blob/${revision}/docs/verify-download.md)`,
+    isFastPrerelease(manifest)
+      ? '- 快速预发布跳过了工具、产品和竞态检查。'
+      : '- 工具、完整产品测试和六组竞态检查均已通过。',
+    '- 仓库检查、对应源码离线重建和便携包启动验证均已通过。',
+    previousTag ? `- 已验证从 ${previousTag} 覆盖升级。` : '- 本次未验证跨版本升级。',
+    '- 已确认发布标签和附件已锁定，五个公开附件均已下载并核对。',
+    '', `**${portable.name}** 的 SHA256`, '', '```', portable.sha256, '```',
+    '', '**SWD.exe** 的 SHA256', '', '```', executableSHA256, '```', '',
+  ].join('\n');
+}
+
 const moduleIdentity = modules => JSON.stringify([...modules].map(m => [m.path, m.version, m.sum, m.patchSHA256]).sort((a, b) => a[0].localeCompare(b[0])));
 
 export function checkReleaseManifest(m) {
-  if (m.schemaVersion !== 1 || !['formal', 'prerelease'].includes(m.kind) || m.repository !== repository || !/^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(m.tag) || !/^[a-f0-9]{40}$/.test(m.revision) || m.target !== 'windows/amd64' || !/^go\d+\.\d+/.test(m.toolchain) || (JSON.stringify(m.acceptedRisks) !== '[]' && JSON.stringify(m.acceptedRisks) !== JSON.stringify([legacyAcceptedRisk]))) throw Error('Invalid formal release identity');
+  if (m.schemaVersion !== 1 || !['formal', 'prerelease'].includes(m.kind) || m.repository !== repository || !versionTag.test(m.tag) || (m.kind === 'formal' && releaseKind(m.tag) !== 'formal') || !/^[a-f0-9]{40}$/.test(m.revision) || m.target !== 'windows/amd64' || !/^go\d+\.\d+/.test(m.toolchain) || (JSON.stringify(m.acceptedRisks) !== '[]' && JSON.stringify(m.acceptedRisks) !== JSON.stringify([legacyAcceptedRisk]))) throw Error('Invalid formal release identity');
   const names = releaseNames(m.tag);
   if (!Array.isArray(m.assets) || m.assets.length !== 2) throw Error('Both Portable and corresponding source are required');
   if (!/^[a-f0-9]{64}$/.test(m.executableSHA256) || !Array.isArray(m.modules) || m.independentRebuild?.verified !== true || m.independentRebuild?.bitReproducible !== false || !/^[a-f0-9]{64}$/.test(m.independentRebuild?.executableSHA256)) throw Error('Missing independent build evidence');
@@ -167,7 +191,7 @@ async function downloadAsset(a, directory, fetcher) {
 }
 
 export async function downloadPreviousPortable({ tag, directory, fetcher = fetch }) {
-  if (!/^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(tag)) throw Error('Invalid previous release tag');
+  if (!versionTag.test(tag)) throw Error('Invalid previous release tag');
   const response = await fetcher(assetURL(tag, releaseNames(tag).manifest), { signal: AbortSignal.timeout(60000) });
   if (!response.ok || response.status !== 200) throw Error(`Previous release manifest is unavailable (HTTP ${response.status})`);
   const manifest = checkReleaseManifest(await response.json());

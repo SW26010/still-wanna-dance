@@ -46,7 +46,7 @@ func TestRoutePolicyEvidenceUsesCompletedDirectResults(t *testing.T) {
 		}
 	}
 	e := h.entries[k]
-	if e.policy == nil || e.policy.own.failures != 1 || e.policy.own.wasteMiB != .25 || e.policy.own.failureSeconds < 1 {
+	if e.policy == nil || e.policy.Own.Failures != 1 || e.policy.Own.WasteMiB != .25 || e.policy.Own.FailureSeconds < 1 {
 		t.Fatalf("lost real failure or partial bytes: %+v", e.policy)
 	}
 	if !e.Failed || e.BlockDuration != 0 || !e.retry.until.After(time.Now()) {
@@ -59,24 +59,24 @@ func TestRoutePolicyEvidenceSeparatesHostAndIP(t *testing.T) {
 	h := NewDownloadRoutes(true, "")
 	k := routeKey{"video.example", "192.0.2.1"}
 	e := h.entry(k, now)
-	h.observePolicy(k, e, now, now, 1500*time.Millisecond, false, DefaultBlockSize)
+	h.addPolicy(k, e, routeSample(now, 1500*time.Millisecond, false, DefaultBlockSize), now)
 	env := h.policyEnvironment(k.host, now)
 	own := e.policyCandidate(env, now)
 	var unknown *routeEntry
 	neighbor := unknown.policyCandidate(env, now)
 	otherHost := unknown.policyCandidate(h.policyEnvironment("other.example", now), now)
-	if own.observations != 1 || own.recent.success[1] != 1 || neighbor.observations != 0 || otherHost.outcomes.success[1] != .5 {
+	if own.observations != 1 || own.recent.Success[1] != 1 || neighbor.observations != 0 || otherHost.outcomes.Success[1] != .5 {
 		t.Fatal("incorrect evidence scopes", own, neighbor, otherHost)
 	}
 	// Both the local and environmental prior have strength 4. One success
 	// lifts 0.5 to 0.6, including when inspecting the IP that produced it.
-	if math.Abs(own.outcomes.success[1]-.6) > 1e-10 || math.Abs(neighbor.outcomes.success[1]-.6) > 1e-10 {
+	if math.Abs(own.outcomes.Success[1]-.6) > 1e-10 || math.Abs(neighbor.outcomes.Success[1]-.6) > 1e-10 {
 		t.Fatal("local observation counted twice", own, neighbor)
 	}
 	later := now.Add(environmentHalfLife)
 	env = h.policyEnvironment(k.host, later)
 	own = e.policyCandidate(env, later)
-	if env.success[1] != .5 || own.recent.mass() != .5 || math.Abs(own.observations-math.Exp2(-1./720)) > 1e-10 {
+	if env.Success[1] != .5 || own.recent.mass() != .5 || math.Abs(own.observations-math.Exp2(-1./720)) > 1e-10 {
 		t.Fatal("short and long clocks lost their different ages", own, env)
 	}
 }
@@ -87,7 +87,7 @@ func TestRoutePolicyBlockingPickUsesIdleRouteHistory(t *testing.T) {
 	k := routeKey{"video.example", "192.0.2.1"}
 	e := h.entry(k, now)
 	for range 8 {
-		h.observePolicy(k, e, now.Add(-time.Hour), now, 700*time.Millisecond, false, DefaultBlockSize)
+		h.addPolicy(k, e, routeSample(now.Add(-time.Hour), 700*time.Millisecond, false, DefaultBlockSize), now)
 	}
 
 	// The route's successes have aged out of the short window. Its own
@@ -110,13 +110,13 @@ func TestRoutePolicyEvidenceEvictionDropsContributions(t *testing.T) {
 	for _, ip := range []string{"192.0.2.1", "192.0.2.2"} {
 		k := routeKey{host, ip}
 		e := h.entry(k, now)
-		h.observePolicy(k, e, now, now, time.Second, false, DefaultBlockSize)
+		h.addPolicy(k, e, routeSample(now, time.Second, false, DefaultBlockSize), now)
 		e.touched = now.Add(-time.Hour)
 	}
 	for i := range 1023 {
 		h.entry(routeKey{"pool.example", strconv.Itoa(i)}, now)
 	}
-	if len(h.entries) != 1024 || h.policyEnvironment(host, now).success[0] != 1 {
+	if len(h.entries) != 1024 || h.policyEnvironment(host, now).Success[0] != 1 {
 		t.Fatal("evicted IP still contributed to host history")
 	}
 	h.entry(routeKey{"pool.example", "fresh"}, now)
@@ -142,9 +142,21 @@ func TestRoutePolicyRestoresOneAgedSuccessfulResult(t *testing.T) {
 	if e == nil || e.policy == nil {
 		t.Fatal("saved complete-block observation missing")
 	}
-	now := e.policy.at
+	if !e.policy.At.Equal(r.BlockAt) {
+		t.Fatalf("legacy sample moved from %v to %v", r.BlockAt, e.policy.At)
+	}
+	now := time.Now()
 	want := evidenceWeight(now.Sub(r.BlockAt), individualHalfLife)
-	if got := e.policyCandidate(h.policyEnvironment(r.Host, now), now); math.Abs(got.observations-want) > 1e-10 || got.recent.success[2] > 1e-8 {
+	if got := e.policyCandidate(h.policyEnvironment(r.Host, now), now); math.Abs(got.observations-want) > 1e-10 || got.recent.Success[2] > 1e-8 {
 		t.Fatal("restored evidence did not retain original completion time", got)
+	}
+	// The next save upgrades the file. A second startup must not count
+	// the v1 block again on top of the restored statistics.
+	k := routeKey{r.Host, r.IP}
+	h.record(k, "download", DefaultBlockSize, false, time.Second)
+	h.Flush()
+	again := NewDownloadRoutes(true, path).entries[k]
+	if again == nil || again.policy == nil || again.policy.Own != e.policy.Own || again.policy.Recent != e.policy.Recent {
+		t.Fatalf("statistics changed across upgrade: %+v", again)
 	}
 }

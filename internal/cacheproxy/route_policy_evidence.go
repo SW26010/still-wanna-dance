@@ -10,8 +10,11 @@ import (
 // fixed time bands. Failed transfers retain count, elapsed seconds and the
 // actual body bytes discarded, in MiB. Each component is an additive weight.
 type routeOutcomes struct {
-	success, seconds                   [8]float64
-	failures, failureSeconds, wasteMiB float64
+	Success        [8]float64 `json:"success"`
+	Seconds        [8]float64 `json:"seconds"`
+	Failures       float64    `json:"failures"`
+	FailureSeconds float64    `json:"failureSeconds"`
+	WasteMiB       float64    `json:"wasteMiB"`
 }
 
 var successLimits = [...]time.Duration{
@@ -20,8 +23,8 @@ var successLimits = [...]time.Duration{
 }
 
 var coldRoute = routeOutcomes{
-	success: [8]float64{1: .5}, seconds: [8]float64{1: 1},
-	failures: .5, failureSeconds: 5, wasteMiB: .25,
+	Success: [8]float64{1: .5}, Seconds: [8]float64{1: 1},
+	Failures: .5, FailureSeconds: 5, WasteMiB: .25,
 }
 
 const (
@@ -32,43 +35,43 @@ const (
 )
 
 func (v *routeOutcomes) mass() float64 {
-	n := v.failures
-	for _, count := range v.success {
+	n := v.Failures
+	for _, count := range v.Success {
 		n += count
 	}
 	return n
 }
 
 func (v *routeOutcomes) scale(weight float64) {
-	for i := range v.success {
-		v.success[i] *= weight
-		v.seconds[i] *= weight
+	for i := range v.Success {
+		v.Success[i] *= weight
+		v.Seconds[i] *= weight
 	}
-	v.failures *= weight
-	v.failureSeconds *= weight
-	v.wasteMiB *= weight
+	v.Failures *= weight
+	v.FailureSeconds *= weight
+	v.WasteMiB *= weight
 }
 
 func (v *routeOutcomes) add(other *routeOutcomes, weight float64) {
-	for i := range v.success {
-		v.success[i] += weight * other.success[i]
-		v.seconds[i] += weight * other.seconds[i]
+	for i := range v.Success {
+		v.Success[i] += weight * other.Success[i]
+		v.Seconds[i] += weight * other.Seconds[i]
 	}
-	v.failures += weight * other.failures
-	v.failureSeconds += weight * other.failureSeconds
-	v.wasteMiB += weight * other.wasteMiB
+	v.Failures += weight * other.Failures
+	v.FailureSeconds += weight * other.FailureSeconds
+	v.WasteMiB += weight * other.WasteMiB
 }
 
 // The environment prior uses only other IPs at the same host. Independent
 // decay and subtraction can differ by a few floating-point ulps.
 func (v routeOutcomes) without(other *routeOutcomes) routeOutcomes {
-	for i := range v.success {
-		v.success[i] = max(0, v.success[i]-other.success[i])
-		v.seconds[i] = max(0, v.seconds[i]-other.seconds[i])
+	for i := range v.Success {
+		v.Success[i] = max(0, v.Success[i]-other.Success[i])
+		v.Seconds[i] = max(0, v.Seconds[i]-other.Seconds[i])
 	}
-	v.failures = max(0, v.failures-other.failures)
-	v.failureSeconds = max(0, v.failureSeconds-other.failureSeconds)
-	v.wasteMiB = max(0, v.wasteMiB-other.wasteMiB)
+	v.Failures = max(0, v.Failures-other.Failures)
+	v.FailureSeconds = max(0, v.FailureSeconds-other.FailureSeconds)
+	v.WasteMiB = max(0, v.WasteMiB-other.WasteMiB)
 	return v
 }
 
@@ -87,8 +90,27 @@ func evidenceWeight(age, halfLife time.Duration) float64 {
 }
 
 type routeEvidence struct {
-	at          time.Time
-	recent, own routeOutcomes
+	At     time.Time     `json:"at"`
+	Recent routeOutcomes `json:"recent"`
+	Own    routeOutcomes `json:"own"`
+}
+
+func (p *routeEvidence) fresh(now time.Time) bool {
+	return p != nil && now.Sub(p.At) < routeStatsLifetime
+}
+
+// A stored distribution is anchored at its last sample. Reject invalid
+// weights before they can propagate into the shared host estimate.
+func (v *routeOutcomes) valid() bool {
+	if v.Failures < 0 || v.FailureSeconds < 0 || v.WasteMiB < 0 || v.mass() < 1 {
+		return false
+	}
+	for i, count := range v.Success {
+		if count < 0 || v.Seconds[i] < 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // The aggregate makes each host snapshot O(1). Its contributing routes are
@@ -118,12 +140,12 @@ func (e *routeEntry) policyCandidate(env routeOutcomes, now time.Time) routePoli
 		if !e.Failed && e.measured(now) {
 			c.lastBlock = e.BlockDuration.Seconds()
 		}
-		if p := e.policy; p != nil {
-			age := now.Sub(p.at)
-			c.recent = p.recent
+		if p := e.policy; p.fresh(now) {
+			age := now.Sub(p.At)
+			c.recent = p.Recent
 			c.recent.scale(evidenceWeight(age, environmentHalfLife))
 			env = env.without(&c.recent)
-			own = p.own
+			own = p.Own
 			own.scale(evidenceWeight(age, individualHalfLife))
 		}
 	}
@@ -133,17 +155,21 @@ func (e *routeEntry) policyCandidate(env routeOutcomes, now time.Time) routePoli
 	return c
 }
 
-// All additions are anchored at now. On startup a persisted success keeps its
-// original BlockAt, even if the saved rows were written in arbitrary order.
-func (h *DownloadRoutes) observePolicy(k routeKey, e *routeEntry, at, now time.Time, elapsed time.Duration, failed bool, bodyBytes int64) {
+func routeSample(at time.Time, elapsed time.Duration, failed bool, bodyBytes int64) routeEvidence {
 	var sample routeOutcomes
 	if failed {
-		sample.failures, sample.failureSeconds = 1, elapsed.Seconds()
-		sample.wasteMiB = float64(bodyBytes) / (1 << 20)
+		sample.Failures, sample.FailureSeconds = 1, elapsed.Seconds()
+		sample.WasteMiB = float64(bodyBytes) / (1 << 20)
 	} else {
 		bin, _ := slices.BinarySearch(successLimits[:], elapsed)
-		sample.success[bin], sample.seconds[bin] = 1, elapsed.Seconds()
+		sample.Success[bin], sample.Seconds[bin] = 1, elapsed.Seconds()
 	}
+	return routeEvidence{At: at, Recent: sample, Own: sample}
+}
+
+// New samples arrive in order for each IP. A restored IP keeps its original
+// clock, while all contributions to the host are aligned to the same instant.
+func (h *DownloadRoutes) addPolicy(k routeKey, e *routeEntry, add routeEvidence, now time.Time) {
 	if h.policyHosts == nil {
 		h.policyHosts = make(map[string]*hostEvidence)
 	}
@@ -152,20 +178,25 @@ func (h *DownloadRoutes) observePolicy(k routeKey, e *routeEntry, at, now time.T
 		env = &hostEvidence{at: now}
 		h.policyHosts[k.host] = env
 	}
+	env.recent.scale(evidenceWeight(now.Sub(env.at), environmentHalfLife))
+	env.recent.add(&add.Recent, evidenceWeight(now.Sub(add.At), environmentHalfLife))
+	env.at = now
 	if e.policy == nil {
-		e.policy = &routeEvidence{at: now}
+		e.policy = new(add)
 		env.routes++
+		return
 	}
 	p := e.policy
-	ownWeight := evidenceWeight(now.Sub(at), individualHalfLife)
-	shortWeight := evidenceWeight(now.Sub(at), environmentHalfLife)
-	p.own.scale(evidenceWeight(now.Sub(p.at), individualHalfLife))
-	p.recent.scale(evidenceWeight(now.Sub(p.at), environmentHalfLife))
-	env.recent.scale(evidenceWeight(now.Sub(env.at), environmentHalfLife))
-	p.own.add(&sample, ownWeight)
-	p.recent.add(&sample, shortWeight)
-	env.recent.add(&sample, shortWeight)
-	p.at, env.at = now, now
+	if !p.fresh(add.At) {
+		*p = add
+		return
+	}
+	age := add.At.Sub(p.At)
+	p.Own.scale(evidenceWeight(age, individualHalfLife))
+	p.Recent.scale(evidenceWeight(age, environmentHalfLife))
+	p.Own.add(&add.Own, 1)
+	p.Recent.add(&add.Recent, 1)
+	p.At = add.At
 }
 
 func (h *DownloadRoutes) forgetPolicy(k routeKey, e *routeEntry, now time.Time) {
@@ -182,8 +213,8 @@ func (h *DownloadRoutes) forgetPolicy(k routeKey, e *routeEntry, now time.Time) 
 		delete(h.policyHosts, k.host)
 		return
 	}
-	removed := p.recent
-	removed.scale(evidenceWeight(now.Sub(p.at), environmentHalfLife))
+	removed := p.Recent
+	removed.scale(evidenceWeight(now.Sub(p.At), environmentHalfLife))
 	env.recent = h.policyEnvironment(k.host, now).without(&removed)
 	env.at = now
 }

@@ -20,11 +20,12 @@ import (
 )
 
 const (
-	routeLifetime    = 24 * time.Hour
-	routeRefresh     = 10 * time.Minute
-	routeCooldown    = time.Minute
-	sampleInterval   = 5 * time.Minute
-	alternateIPLimit = 30 * time.Second
+	routeLifetime      = 24 * time.Hour
+	routeStatsLifetime = 14 * 24 * time.Hour
+	routeRefresh       = 10 * time.Minute
+	routeCooldown      = time.Minute
+	sampleInterval     = 5 * time.Minute
+	alternateIPLimit   = 30 * time.Second
 )
 
 type routeKey struct{ host, ip string }
@@ -42,15 +43,13 @@ type RouteObservation struct {
 
 type routeEntry struct {
 	RouteObservation
-	policy        *routeEvidence
-	retry         retryBackoff
-	successAt     time.Time
-	successSource string
-	inFlight      int
-	lastSample    time.Time
-	lease         time.Time
-	repeated      bool
-	touched       time.Time
+	policy     *routeEvidence
+	retry      retryBackoff
+	inFlight   int
+	lastSample time.Time
+	lease      time.Time
+	repeated   bool
+	touched    time.Time
 }
 
 // DownloadRoutes belongs to one active upstream configuration. DNS eligibility
@@ -354,7 +353,7 @@ func (h *DownloadRoutes) record(k routeKey, source string, bytes int64, failed b
 	couldEnableBackup := h.backupChanged != nil && (!e.measured(now) || e.cooling(now) || e.retry.until.After(now))
 	e.ObservedAt, e.Source, e.Failed = now, source, failed
 	if h.direct && elapsed > 0 && (failed || bytes == DefaultBlockSize) {
-		h.observePolicy(k, e, now, now, elapsed, failed, bytes)
+		h.addPolicy(k, e, routeSample(now, elapsed, failed, bytes), now)
 	}
 	if failed && !e.retry.until.After(now) {
 		e.retry.fail(now)
@@ -365,18 +364,17 @@ func (h *DownloadRoutes) record(k routeKey, source string, bytes int64, failed b
 			h.recovered = nil
 		}
 		e.retry = retryBackoff{}
-		e.successAt, e.successSource = now, source
 		if bytes == DefaultBlockSize {
 			e.BlockDuration, e.BlockAt = elapsed, now
 		}
 		if couldEnableBackup && e.measured(now) {
 			h.notifyBackupChangedLocked()
 		}
-		if h.path != "" {
-			h.dirty = true
-			if h.timer == nil {
-				h.timer = time.AfterFunc(5*time.Second, h.Flush)
-			}
+	}
+	if h.path != "" {
+		h.dirty = true
+		if h.timer == nil {
+			h.timer = time.AfterFunc(5*time.Second, h.Flush)
 		}
 	}
 	return e.retry.until
@@ -432,7 +430,14 @@ func (h *DownloadRoutes) Snapshot() []RouteObservation {
 
 type routeFile struct {
 	Version   int                `json:"version"`
-	Successes []RouteObservation `json:"successes"`
+	Routes    []savedRoute       `json:"routes,omitempty"`
+	Successes []RouteObservation `json:"successes,omitempty"` // Version 1 only.
+}
+
+// Copy by value under the route lock. Encoding and disk I/O run unlocked.
+type savedRoute struct {
+	RouteObservation
+	Policy routeEvidence `json:"policy,omitzero"`
 }
 
 func (h *DownloadRoutes) restore() {
@@ -448,27 +453,47 @@ func (h *DownloadRoutes) restore() {
 		slog.Warn("下载线路历史读取失败", "error", err)
 		return
 	}
-	if state.Version != 1 {
+	now := time.Now()
+	switch state.Version {
+	case 1:
+		for _, r := range state.Successes {
+			if !r.Failed {
+				h.restoreRoute(savedRoute{RouteObservation: r}, now, true)
+			}
+		}
+	case 2:
+		for _, r := range state.Routes {
+			h.restoreRoute(r, now, false)
+		}
+	}
+}
+
+func (h *DownloadRoutes) restoreRoute(r savedRoute, now time.Time, legacy bool) {
+	if _, err := netip.ParseAddr(r.IP); err != nil || !videometa.ValidHost(r.Host) || r.ObservedAt.After(now) || (r.Source != "download" && r.Source != "sample") {
 		return
 	}
-	now := time.Now()
-	for _, r := range state.Successes {
-		if _, err := netip.ParseAddr(r.IP); err != nil || !videometa.ValidHost(r.Host) || r.Failed || r.ObservedAt.After(now) || now.Sub(r.ObservedAt) >= routeLifetime || (r.Source != "download" && r.Source != "sample") {
-			continue
-		}
-		if r.BlockDuration <= 0 || r.BlockAt.After(r.ObservedAt) || now.Sub(r.BlockAt) >= routeLifetime {
-			r.BlockDuration = 0
-			r.BlockAt = time.Time{}
-		}
-		e := h.entry(routeKey{r.Host, r.IP}, now)
-		e.RouteObservation, e.successAt, e.successSource = r, r.ObservedAt, r.Source
+	key := routeKey{r.Host, r.IP}
+	if h.entries[key] != nil {
+		return
 	}
-	// Version 1 intentionally stores successful observations only. Restore one
-	// sample at its actual time; never infer failure history from missing rows.
-	for k, e := range h.entries {
-		if e.measured(now) {
-			h.observePolicy(k, e, e.BlockAt, now, e.BlockDuration, false, DefaultBlockSize)
-		}
+	if r.BlockDuration <= 0 || r.BlockAt.After(r.ObservedAt) || now.Sub(r.BlockAt) >= routeLifetime {
+		r.BlockDuration = 0
+		r.BlockAt = time.Time{}
+	}
+	if legacy && r.BlockDuration > 0 {
+		r.Policy = routeSample(r.BlockAt, r.BlockDuration, false, DefaultBlockSize)
+	}
+	if r.Policy.At.After(r.ObservedAt) || !r.Policy.fresh(now) || !r.Policy.Own.valid() || !r.Policy.Recent.valid() {
+		r.Policy = routeEvidence{}
+	}
+	if r.Policy.At.IsZero() && now.Sub(r.ObservedAt) >= routeLifetime {
+		return
+	}
+	e := h.entry(key, now)
+	e.RouteObservation = r.RouteObservation
+	e.touched = r.ObservedAt
+	if !r.Policy.At.IsZero() {
+		h.addPolicy(key, e, r.Policy, now)
 	}
 }
 
@@ -489,14 +514,20 @@ func (h *DownloadRoutes) Flush() {
 		return
 	}
 	h.dirty = false
-	state := routeFile{Version: 1}
+	now := time.Now()
+	state := routeFile{Version: 2, Routes: make([]savedRoute, 0, len(h.entries))}
 	for _, e := range h.entries {
-		if time.Since(e.successAt) >= routeLifetime {
+		r := savedRoute{RouteObservation: e.RouteObservation}
+		if e.policy.fresh(now) {
+			r.Policy = *e.policy
+		} else if now.Sub(e.ObservedAt) >= routeLifetime {
 			continue
 		}
-		r := e.RouteObservation
-		r.ObservedAt, r.Source, r.Failed = e.successAt, e.successSource, false
-		state.Successes = append(state.Successes, r)
+		if !e.measured(now) {
+			r.BlockDuration = 0
+			r.BlockAt = time.Time{}
+		}
+		state.Routes = append(state.Routes, r)
 	}
 	h.mu.Unlock()
 	b, err := json.Marshal(state)

@@ -11,14 +11,14 @@ import (
 // observation. The 1.2s case puts the runner-up within the leader scale.
 func TestRoutePolicyMatchesReferenceDistribution(t *testing.T) {
 	routes := []routePolicyCandidate{
-		{outcomes: routeOutcomes{success: [8]float64{0: .85, 4: .05}, seconds: [8]float64{0: .85 * .7, 4: .05 * 7},
-			failures: .1, failureSeconds: 1.2, wasteMiB: .03},
-			recent: routeOutcomes{success: [8]float64{0: 1}, seconds: [8]float64{0: .8}}, observations: 4, active: 2},
-		{outcomes: routeOutcomes{success: [8]float64{2: .66, 4: .3}, seconds: [8]float64{2: .66 * 2.2, 4: .3 * 7},
-			failures: .04, failureSeconds: .08, wasteMiB: .01},
-			recent: routeOutcomes{success: [8]float64{0: 1}, seconds: [8]float64{0: .7}, failures: 1}, observations: 8},
-		{outcomes: routeOutcomes{success: [8]float64{3: .27, 5: .03}, seconds: [8]float64{3: .27 * 4.1, 5: .03 * 16},
-			failures: .70, failureSeconds: 5.6, wasteMiB: .25}, active: 3},
+		{outcomes: routeOutcomes{Success: [8]float64{0: .85, 4: .05}, Seconds: [8]float64{0: .85 * .7, 4: .05 * 7},
+			Failures: .1, FailureSeconds: 1.2, WasteMiB: .03},
+			recent: routeOutcomes{Success: [8]float64{0: 1}, Seconds: [8]float64{0: .8}}, observations: 4, active: 2},
+		{outcomes: routeOutcomes{Success: [8]float64{2: .66, 4: .3}, Seconds: [8]float64{2: .66 * 2.2, 4: .3 * 7},
+			Failures: .04, FailureSeconds: .08, WasteMiB: .01},
+			recent: routeOutcomes{Success: [8]float64{0: 1}, Seconds: [8]float64{0: .7}, Failures: 1}, observations: 8},
+		{outcomes: routeOutcomes{Success: [8]float64{3: .27, 5: .03}, Seconds: [8]float64{3: .27 * 4.1, 5: .03 * 16},
+			Failures: .70, FailureSeconds: 5.6, WasteMiB: .25}, active: 3},
 	}
 	for _, tc := range []struct {
 		slack float64
@@ -70,12 +70,12 @@ func TestRoutePolicyUrgentDeliveryInLargePool(t *testing.T) {
 	// Each IP has one full-block success against the same host history.
 	// A small group took one second, the rest took three.
 	const leaders = 16
-	host := routeOutcomes{success: [8]float64{2: 1}, seconds: [8]float64{2: 3}}
+	host := routeOutcomes{Success: [8]float64{2: 1}, Seconds: [8]float64{2: 3}}
 	routes := make([]routePolicyCandidate, 1000)
 	for i := range routes {
 		own := host
 		if i < leaders {
-			own = routeOutcomes{success: [8]float64{0: 1}, seconds: [8]float64{0: 1}}
+			own = routeOutcomes{Success: [8]float64{0: 1}, Seconds: [8]float64{0: 1}}
 		}
 		routes[i] = routePolicyCandidate{outcomes: own.withPrior(&host, individualPriorWeight), observations: 1}
 	}
@@ -93,7 +93,7 @@ func TestRoutePolicyUrgentDeliveryInLargePool(t *testing.T) {
 	}
 
 	// A slight edge should win when idle and yield to a close peer when busy.
-	fast := routeOutcomes{success: [8]float64{0: 1}, seconds: [8]float64{0: .8}}
+	fast := routeOutcomes{Success: [8]float64{0: 1}, Seconds: [8]float64{0: .8}}
 	routes[0].outcomes = fast.withPrior(&host, individualPriorWeight)
 	applyRoutePolicy(routes, 0, true)
 	if routes[0].probability <= routes[1].probability {
@@ -110,10 +110,10 @@ func TestRoutePolicyStaysContinuousAtBackupCrossings(t *testing.T) {
 	// Route A is reliable but slow. Route B is quicker when successful. Their
 	// backup losses tie and exchange ranks as more time to deliver is available.
 	routes := make([]routePolicyCandidate, 73)
-	routes[0].outcomes = routeOutcomes{success: [8]float64{5: 1}, seconds: [8]float64{5: 15}}
-	routes[1].outcomes = routeOutcomes{success: [8]float64{0: .85}, seconds: [8]float64{0: .85 * .25}, failures: .15, failureSeconds: .15 * .5}
+	routes[0].outcomes = routeOutcomes{Success: [8]float64{5: 1}, Seconds: [8]float64{5: 15}}
+	routes[1].outcomes = routeOutcomes{Success: [8]float64{0: .85}, Seconds: [8]float64{0: .85 * .25}, Failures: .15, FailureSeconds: .15 * .5}
 	for i := 2; i < len(routes); i++ {
-		routes[i].outcomes = routeOutcomes{failures: 1, failureSeconds: float64(i) / 2}
+		routes[i].outcomes = routeOutcomes{Failures: 1, FailureSeconds: float64(i) / 2}
 	}
 	lo, hi := 0., 15.
 	for range 50 {
@@ -142,9 +142,9 @@ func TestRoutePolicyStaysContinuousAtBackupCrossings(t *testing.T) {
 		compare(slices.Clone(routes), slices.Clone(routes), slack-epsilon, slack+epsilon)
 	}
 	// Splitting two tied failure-time observations keeps all quantiles stable.
-	routes[31].outcomes.failureSeconds = routes[32].outcomes.failureSeconds
+	routes[31].outcomes.FailureSeconds = routes[32].outcomes.FailureSeconds
 	split := slices.Clone(routes)
-	split[31].outcomes.failureSeconds += epsilon
+	split[31].outcomes.FailureSeconds += epsilon
 	compare(routes, split, 14, 14)
 }
 
@@ -154,7 +154,7 @@ func TestRoutePolicyExplorationWhenAnObservedRouteMeetsNeed(t *testing.T) {
 		routes[i].outcomes = coldRoute
 	}
 	_, cold := applyRoutePolicy(routes, 5, true)
-	routes[0].outcomes = routeOutcomes{success: [8]float64{0: 1}, seconds: [8]float64{0: .7}}
+	routes[0].outcomes = routeOutcomes{Success: [8]float64{0: 1}, Seconds: [8]float64{0: .7}}
 	_, sparse := applyRoutePolicy(routes[:2], 5, true)
 	_, large := applyRoutePolicy(routes, 5, true)
 	if cold <= large || large != minRouteExploration || sparse != large {
@@ -171,17 +171,17 @@ func variedPolicyRoutes(n int, seed uint64) []routePolicyCandidate {
 		c.active = rng.IntN(5)
 		c.observations = 10 * rng.Float64()
 		o := &c.outcomes
-		o.failures = .01 + .89*rng.Float64()
-		o.failureSeconds = o.failures * (.1 + 40*rng.Float64())
-		o.wasteMiB = o.failures * rng.Float64()
+		o.Failures = .01 + .89*rng.Float64()
+		o.FailureSeconds = o.Failures * (.1 + 40*rng.Float64())
+		o.WasteMiB = o.Failures * rng.Float64()
 		var mass float64
-		for j := range o.success {
-			o.success[j] = rng.Float64()
-			mass += o.success[j]
+		for j := range o.Success {
+			o.Success[j] = rng.Float64()
+			mass += o.Success[j]
 		}
-		for j := range o.success {
-			o.success[j] *= (1 - o.failures) / mass
-			o.seconds[j] = o.success[j] * (bands[j] + rng.Float64()*.5 - .25)
+		for j := range o.Success {
+			o.Success[j] *= (1 - o.Failures) / mass
+			o.Seconds[j] = o.Success[j] * (bands[j] + rng.Float64()*.5 - .25)
 		}
 	}
 	return routes
@@ -223,9 +223,9 @@ func TestRoutePolicyLargePoolBackupError(t *testing.T) {
 				c.loss = loss
 				minService = min(minService, c.service)
 				var onTime float64
-				for j, p := range c.outcomes.success {
+				for j, p := range c.outcomes.Success {
 					if p > 0 {
-						onTime += p * deliveryAround(c.outcomes.seconds[j]/p).by(slack)
+						onTime += p * deliveryAround(c.outcomes.Seconds[j]/p).by(slack)
 					}
 				}
 				bestOnTime = max(bestOnTime, onTime)

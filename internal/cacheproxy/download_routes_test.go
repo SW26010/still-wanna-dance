@@ -416,6 +416,7 @@ func TestColdRangeDiscoversBeforeUsingRestoredHistory(t *testing.T) {
 	s := testSessionServer(t, blocksched.Config{SoftLimit: 1})
 	s.cfg = DefaultConfig()
 	s.cfg.DownloadRoutes = NewDownloadRoutes(true, path)
+	defer s.cfg.DownloadRoutes.Flush()
 	var calls []string
 	var cs routeFixture
 	for _, ip := range []string{"2001:db8::1", fast} {
@@ -832,6 +833,7 @@ func TestRouteSamplingAndRestart(t *testing.T) {
 		t.Fatal(observed)
 	}
 	cfg.DownloadRoutes.record(routeKey{observed.Host, observed.IP}, "download", 0, true, time.Second)
+	failed := cfg.DownloadRoutes.Snapshot()[0]
 	cfg.DownloadRoutes.Flush()
 	raw, err := os.ReadFile(path)
 	if err != nil || strings.Contains(string(raw), "files/") {
@@ -839,12 +841,12 @@ func TestRouteSamplingAndRestart(t *testing.T) {
 	}
 	restored := NewDownloadRoutes(true, path)
 	rows := restored.Snapshot()
-	if len(rows) != 1 || rows[0].Failed || !rows[0].ObservedAt.Equal(observed.ObservedAt) || rows[0].BlockDuration != observed.BlockDuration {
+	if len(rows) != 1 || !rows[0].Failed || !rows[0].ObservedAt.Equal(failed.ObservedAt) || !rows[0].BlockAt.Equal(observed.BlockAt) || rows[0].BlockDuration != observed.BlockDuration {
 		t.Fatal(rows)
 	}
 	cfg.DownloadRoutes = restored
 	if err := SampleBlock(t.Context(), cfg, &http.Client{}, videoURL(data), 1, false); !errors.Is(err, ErrNoSampleDue) {
-		t.Fatal("restart should honor a recent successful observation", err)
+		t.Fatal("restart should honor the most recent observation", err)
 	}
 }
 
@@ -858,7 +860,7 @@ func TestRestoredObservationsKeepAgeAndDNSMembership(t *testing.T) {
 		h.record(routeKey{host, ip}, "download", DefaultBlockSize, false, time.Second)
 		h.mu.Lock()
 		entry := h.entries[routeKey{host, ip}]
-		entry.ObservedAt, entry.successAt, entry.BlockAt = at, at, at
+		entry.ObservedAt, entry.BlockAt, entry.policy.At = at, at, at
 		h.mu.Unlock()
 	}
 	h.Flush()

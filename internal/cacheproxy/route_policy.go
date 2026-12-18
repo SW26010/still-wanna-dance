@@ -72,10 +72,10 @@ func (d deliveryInterval) utility(slack, service float64) float64 {
 }
 
 func (o *routeOutcomes) singleLoss(slack float64) float64 {
-	total := o.failures*routeTerminalLoss + routeWastePrice*o.wasteMiB
-	for i, p := range o.success {
+	total := o.Failures*routeTerminalLoss + routeWastePrice*o.WasteMiB
+	for i, p := range o.Success {
 		if p > 0 {
-			total += p * deliveryAround(o.seconds[i]/p).loss(slack)
+			total += p * deliveryAround(o.Seconds[i]/p).loss(slack)
 		}
 	}
 	return total
@@ -83,9 +83,9 @@ func (o *routeOutcomes) singleLoss(slack float64) float64 {
 
 func (o *routeOutcomes) totalUtility(slack, service float64) float64 {
 	var utility float64
-	for i, n := range o.success {
+	for i, n := range o.Success {
 		if n > 0 {
-			utility += n * deliveryAround(o.seconds[i]/n).utility(slack, service)
+			utility += n * deliveryAround(o.Seconds[i]/n).utility(slack, service)
 		}
 	}
 	return utility
@@ -110,20 +110,20 @@ func applyRoutePolicy(routes []routePolicyCandidate, slack float64, retry bool) 
 		c := &routes[i]
 		o := &c.outcomes
 		c.loss = o.singleLoss(slack)
-		service, onTime := o.failureSeconds, 0.
-		for j, p := range o.success {
+		service, onTime := o.FailureSeconds, 0.
+		for j, p := range o.Success {
 			if p > 0 {
-				service += o.seconds[j]
-				onTime += p * deliveryAround(o.seconds[j]/p).by(slack)
+				service += o.Seconds[j]
+				onTime += p * deliveryAround(o.Seconds[j]/p).by(slack)
 			}
 		}
 		c.service = max(routeMinService, service)
 		minService = min(minService, c.service)
 		bestOnTime = max(bestOnTime, onTime)
 		c.failureTime, c.retryWeight = 0, 0
-		if retry && len(routes) > 1 && o.failures > 0 {
-			c.failureTime = o.failureSeconds / o.failures
-			c.retryWeight = o.failures * deliveryAround(c.failureTime).by(slack+routeWaitHorizon)
+		if retry && len(routes) > 1 && o.Failures > 0 {
+			c.failureTime = o.FailureSeconds / o.Failures
+			c.retryWeight = o.Failures * deliveryAround(c.failureTime).by(slack+routeWaitHorizon)
 		}
 	}
 	if retry && len(routes) > 1 {

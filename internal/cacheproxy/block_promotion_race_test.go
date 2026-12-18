@@ -495,7 +495,7 @@ func TestBlockingPromotionRacesWithinExistingDownload(t *testing.T) {
 			history.mu.Lock()
 			defer history.mu.Unlock()
 			for _, ip := range failed {
-				if outcome := history.entries[routeKey{host, ip}].policy.own; outcome.wasteMiB <= 0 {
+				if outcome := history.entries[routeKey{host, ip}].policy.Own; outcome.WasteMiB <= 0 {
 					t.Errorf("truncated block on %s has no discarded bytes: %+v", ip, outcome)
 				}
 			}

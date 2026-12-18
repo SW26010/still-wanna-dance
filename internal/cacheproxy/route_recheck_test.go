@@ -11,7 +11,7 @@ func TestRouteRecheckUsesOnlySurplusTime(t *testing.T) {
 	share := func(slack, seconds, n float64, busy int) float64 {
 		t.Helper()
 		c := routePolicyCandidate{observations: n, active: busy,
-			outcomes: routeOutcomes{success: [8]float64{1: 1}, seconds: [8]float64{1: 2}}}
+			outcomes: routeOutcomes{Success: [8]float64{1: 1}, Seconds: [8]float64{1: 2}}}
 		routes := []routePolicyCandidate{c, c}
 		routes[0].lastBlock = seconds
 		applyRoutePolicy(routes, slack, true)
@@ -46,7 +46,7 @@ func TestRouteRecheckUsesOnlySurplusTime(t *testing.T) {
 }
 
 func TestRouteRecheckBusyNearPeer(t *testing.T) {
-	host := routeOutcomes{success: [8]float64{1: 1}, seconds: [8]float64{1: 1.0025}}
+	host := routeOutcomes{Success: [8]float64{1: 1}, Seconds: [8]float64{1: 1.0025}}
 	a := make([]routePolicyCandidate, 1000)
 	for i := range a {
 		own := host
@@ -56,7 +56,7 @@ func TestRouteRecheckBusyNearPeer(t *testing.T) {
 			if i == 0 {
 				d = .99
 			}
-			own = routeOutcomes{success: [8]float64{0: 1}, seconds: [8]float64{0: d}}
+			own = routeOutcomes{Success: [8]float64{0: 1}, Seconds: [8]float64{0: d}}
 		}
 		a[i] = routePolicyCandidate{outcomes: own.withPrior(&host, individualPriorWeight), lastBlock: d, observations: 1}
 	}
@@ -98,10 +98,10 @@ func TestRouteRecheckRespectsDeliveryWeight(t *testing.T) {
 		for i := range a {
 			c := &a[i]
 			c.observations = 1
-			c.outcomes = routeOutcomes{success: [8]float64{2: 1}, seconds: [8]float64{2: 3}}
+			c.outcomes = routeOutcomes{Success: [8]float64{2: 1}, Seconds: [8]float64{2: 3}}
 			c.lastBlock = last
 		}
-		a[0] = routePolicyCandidate{observations: 1, outcomes: routeOutcomes{success: [8]float64{0: 1}, seconds: [8]float64{0: 1}}}
+		a[0] = routePolicyCandidate{observations: 1, outcomes: routeOutcomes{Success: [8]float64{0: 1}, Seconds: [8]float64{0: 1}}}
 		applyRoutePolicy(a, 2, true)
 		return a[1].probability
 	}

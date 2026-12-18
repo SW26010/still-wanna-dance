@@ -134,7 +134,8 @@ Still Wanna Dance（SWD）是面向 VRChat WannaDance 的视频加速与管理�
 ## 帮助与参与
 
 - [使用指南](docs/console.md) · [队列预加载](docs/queue-prefetch.md) · [升级与备份](docs/packaging.md#覆盖升级与备份)
-- [提交问题或建议](https://github.com/SW26010/still-wanna-dance/issues)时请附操作步骤和预期／实际结果。在「关于 → 使用帮助 → 反馈问题」点击「导出诊断包」，在 Windows 的「另存为」窗口直接点击「保存」即可。默认保存到「下载」文件夹，文件名包含导出时间。诊断包收集所选时段的请求历史、SWD／VRChat 日志及相关系统事件。包内还包含版本信息、导出时的系统、网络、相关进程和游戏接入摘要，以及已有的网络检测结果。[收集范围](docs/logging.md#收集诊断信息)中包含未脱敏的原始资料，分享前请检查私人路径、玩家与房间信息、链接及凭据。
+- [提交问题或建议](https://github.com/SW26010/still-wanna-dance/issues)时请附操作步骤、预期和实际结果。该页面公开可见，请勿上传诊断包或提交个人信息。
+- 本地排查时，可在「关于 → 使用帮助 → 反馈问题」点击「导出诊断包」。默认保存到「下载」文件夹，文件名包含导出时间。[诊断包](docs/logging.md#收集诊断信息)可能包含敏感信息，请妥善保管，谨慎分享。
 - [完整文档](docs/README.md)
 
 <a id="从源码构建"></a>
@@ -145,4 +146,4 @@ Still Wanna Dance（SWD）是面向 VRChat WannaDance 的视频加速与管理�
 
 当前发行版采用 [GNU GPLv3](LICENSE)，自有新贡献使用 `GPL-3.0-only`；[历史 MIT 授权](LICENSE-MIT)仍有效。完整授权说明见[LICENSING.md](LICENSING.md)，第三方依赖见[相关声明](THIRD-PARTY-NOTICES.txt)。正式版对应源码随同一 Release 提供，普通使用无需下载源码。
 
-软件许可不包含视频、音乐等第三方内容的授权。请在具有必要授权或其他合法依据时使用相关内容，并阅读[使用条款与内容权利声明](internal/legal/TERMS.txt)。仓库不包含视频或完整游戏日志。
+软件许可不包含视频、音乐等作品的使用权。请在授权或法律允许的范围内使用这些作品，并阅读[使用条款](internal/legal/TERMS.txt)。仓库不包含视频或完整游戏日志。

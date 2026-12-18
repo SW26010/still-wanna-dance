@@ -128,7 +128,8 @@ In a game test with upstream bandwidth capped at 1 Mbps, the player took over th
 ## Help and contribute
 
 - [User guide](docs/console.md) · [Queue preloading](docs/queue-prefetch.md) · [Upgrades and backups](docs/packaging.md#覆盖升级与备份)
-- When [reporting an issue or suggesting a feature](https://github.com/SW26010/still-wanna-dance/issues), include the steps and expected versus actual behavior. Select **Export diagnostics** under About → Help → Report an issue (`关于 → 使用帮助 → 反馈问题 → 导出诊断包`). Click **Save** in the Windows dialog to use the suggested timestamped ZIP name in Downloads. The ZIP includes request history, SWD/VRChat logs and relevant system events for the selected period, plus version information, a snapshot of the system, network, related processes and game connection at export time, and existing network test results. [Raw data](docs/logging.md#收集诊断信息) can contain private paths, player and room details, links and credentials. Check it before sharing.
+- When [reporting an issue or suggesting a feature](https://github.com/SW26010/still-wanna-dance/issues), include the steps and expected versus actual behavior. Issues are public. Please keep personal information and diagnostic files out of reports.
+- For local troubleshooting, select **Export diagnostics** under About → Help → Report an issue (`关于 → 使用帮助 → 反馈问题 → 导出诊断包`). The default location is a timestamped ZIP in Downloads. The [diagnostic archive](docs/logging.md#收集诊断信息) may contain sensitive information. Store it securely and share it with care.
 - [All documentation](docs/README.md)
 
 <a id="build-from-source"></a>
@@ -140,4 +141,4 @@ Code, documentation, and user feedback are welcome. For source builds, tests, an
 
 Current distributions use [GNU GPLv3](LICENSE); new project contributions use `GPL-3.0-only`. [Historical MIT grants](LICENSE-MIT) remain valid. See [LICENSING.md](LICENSING.md) and [third-party notices](THIRD-PARTY-NOTICES.txt). Formal releases include corresponding source in the same Release; ordinary use does not require downloading it.
 
-The software license does not grant rights to third-party video or music. Use content only with the necessary authorization or another lawful basis, and read the [terms and content rights notice](internal/legal/TERMS.txt). This repository contains no videos or complete game logs.
+The software license does not grant rights to videos, music, or other works. Use these works only with permission or another lawful basis, and read the [Terms of Use](internal/legal/TERMS.txt). This repository contains no videos or complete game logs.

@@ -1153,6 +1153,13 @@
       "reason": "URL-free bundled media identities, known sizes and song mappings. Reproducible with scripts/build-media-seed.go from saved public catalogs and a sanitized read-only local projection; see data/media-seed/README.md."
     },
     {
+      "path": "data/media-seed/media-seed.json",
+      "kind": "large-text",
+      "bytes": 1783598,
+      "sha256": "e6ac90626dd63d68708b43eb2fc03c5caf1a8bfc7fa325c47e5f67eaab381d40",
+      "reason": "2026-12-19 新建库用的资源快照。由公开清单与 v9 只读脱敏投影生成，仅含 MD5、可选大小、歌曲映射和来源摘要。"
+    },
+    {
       "path": "internal/console/assets/webui/app.js",
       "kind": "large-text",
       "bytes": 1198831,

@@ -14,7 +14,7 @@ func TestProductionBootstrapSeedsMediaWithoutCatalogOrEngine(t *testing.T) {
 			t.Fatal(err)
 		}
 		keys, err := c.store.KnownMedia(t.Context())
-		if err != nil || len(keys) != 10446 {
+		if err != nil || len(keys) != 10598 {
 			c.Close()
 			t.Fatal(len(keys), err)
 		}

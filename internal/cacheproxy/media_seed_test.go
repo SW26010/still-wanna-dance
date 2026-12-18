@@ -75,7 +75,7 @@ func TestBundledMediaSeedOnlyOnCreation(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	for table, want := range map[string]int{"media": 10446, "song_media": 10471, "songs": 10471, "catalog_members": 0, "media_urls": 0, "song_usage": 0, "catalog_state": 0} {
+	for table, want := range map[string]int{"media": 10598, "song_media": 10623, "songs": 10623, "catalog_members": 0, "media_urls": 0, "song_usage": 0, "catalog_state": 0} {
 		var count int
 		if err := s.db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&count); err != nil || count != want {
 			t.Fatal(table, count, want, err)

@@ -81,7 +81,7 @@ Web UI 的 `app.js` 是离线构建所需的生成产物。`pnpm --dir webui bui
 
 `docs/images/` 保存中英文 README 直接引用的产品展示素材。`logo-dark.svg` 从 `internal/branding/logo.svg` 生成，只将已有暗色配色固定启用，品牌图形仍以原文件为准。
 
-三个 PNG（`webui-acceleration.png`、`webui-library.png`、`webui-network.png`）是当前生产 WebUI 在暗色模式下的浏览器截图，曲库使用默认封面视图，以完整一页 50 首歌填满视口。歌曲按内置默认分数降序选取；真实歌曲资料来自公开 Udon 清单 `20261028232411`，`webui/test-support/readme-songs.json` 仅保留展示字段和源摘要，与 `data/media-seed/media-seed.json` 核对；分数、资源映射和大小读取仓库内置数据。歌曲封面沿用产品的公开来源 `https://aya.kiva.moe/images/small<ID>.jpg`，首次采集下载到忽略目录 `artifacts/readme-refresh/covers/`，后续复用。路径、速度、进度、请求、收藏与本地保存状态等仍为示例。网络图截取「当前连接」整张卡片，三组列表的 IP 选自内置 CF IP 列表，耗时和速度为示例值。不含私人资料，不作为性能或游戏验收证据。为使仓库首页可直接显示，按精确路径、字节数与 SHA256 登记为 `readme-screenshot` 例外；每张不得超过 256 KiB，不放宽其他图片或实验附件的归档规则。已移除的历史页和设置截图只保留历史版本的精确登记，供 Git 历史检查。
+三个 PNG（`webui-acceleration.png`、`webui-library.png`、`webui-network.png`）是生产 WebUI 在暗色模式下的浏览器截图，曲库使用默认封面视图，以完整一页 50 首歌填满视口。截图中的歌曲按采集时的内置默认分数降序选取，资料来自公开 Udon 清单 `20261028232411`。重新采集时，脚本读取仓库当前的分数、资源映射和大小。更新内置数据时，需按新榜单前 50 首同步 `webui/test-support/readme-songs.json` 的展示字段及清单版本、摘要，确保摘要与 `data/media-seed/media-seed.json` 的 Udon 来源一致。歌曲封面沿用产品的公开来源 `https://aya.kiva.moe/images/small<ID>.jpg`，首次采集下载到忽略目录 `artifacts/readme-refresh/covers/`，后续复用。路径、速度、进度、请求、收藏与本地保存状态等仍为示例。网络图截取「当前连接」整张卡片，三组列表的 IP 选自内置 CF IP 列表，耗时和速度为示例值。不含私人资料，不作为性能或游戏验收证据。为使仓库首页可直接显示，按精确路径、字节数与 SHA256 登记为 `readme-screenshot` 例外；每张不得超过 256 KiB，不放宽其他图片或实验附件的归档规则。已移除的历史页和设置截图只保留历史版本的精确登记，供 Git 历史检查。
 
 加速页截图采用 1440 × 880 视口，展开默认收起的单层时间轴。正式播放行展示歌曲 ID、房间播放进度和本地可用比例，下方三行展示队列歌曲的预加载情况。
 

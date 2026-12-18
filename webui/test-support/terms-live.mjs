@@ -20,6 +20,13 @@ try {
     await page.setViewportSize({width:390,height:844});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:join(output,'terms-mobile.png'),fullPage:true,animations:'disabled'});
+    const restore=dialog.getByRole('button',{name:'恢复游戏直连'});
+    await restore.click();
+    await expect(dialog.getByText('已移除 SWD 托管的游戏映射。',{exact:true})).toBeInViewport();
+    await expect(restore).toHaveCount(0);
+    expect(requests).not.toContain('/api/status');
+    expect(requests).not.toContain('/api/terms/accept');
+    await page.screenshot({path:join(output,'terms-restored.png'),fullPage:true,animations:'disabled'});
     await dialog.getByRole('button',{name:'同意完整条款'}).click();
   }
   await expect(dialog).toHaveCount(0);

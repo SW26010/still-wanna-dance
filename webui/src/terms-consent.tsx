@@ -4,11 +4,15 @@ import {request} from './api';
 import {useApp} from './hooks';
 import {Feedback} from './ui';
 
-interface Terms {text:string;version:string;sha256:string;accepted:boolean;needsConfirmation?:boolean;receiptReadError?:string}
+interface Terms {text:string;version:string;sha256:string;accepted:boolean;hostsManaged?:boolean;needsConfirmation?:boolean;receiptReadError?:string}
 
 export function TermsConsent({onAccepted}:{onAccepted:()=>void}) {
   const app=useApp(), [terms,setTerms]=useState<Terms>(), [loading,setLoading]=useState(true), [busy,setBusy]=useState(false), [error,setError]=useState('');
   const mounted=useRef(true), lock=useRef(false);
+  const feedback=useRef<HTMLDivElement>(null);
+  const disabled=busy||app.busy||app.stopped;
+  const termsError=app.stopped?'':error;
+  const message=termsError||app.message;
   async function load() {
     setLoading(true);setError('');
     try {
@@ -19,9 +23,20 @@ export function TermsConsent({onAccepted}:{onAccepted:()=>void}) {
     finally {if(mounted.current)setLoading(false);}
   }
   useEffect(()=>{mounted.current=true;void load();return()=>{mounted.current=false;};},[]);
+  useEffect(()=>{
+    if(message)feedback.current?.scrollIntoView({block:'nearest'});
+  },[message]);
+  async function restore() {
+    if(!terms?.hostsManaged||disabled)return;
+    setError('');
+    if(await app.action('activation/restore')&&mounted.current){
+      setTerms({...terms,hostsManaged:false});
+      feedback.current?.focus();
+    }
+  }
   async function accept() {
-    if(!terms||lock.current)return;
-    lock.current=true;setBusy(true);setError('');
+    if(!terms||lock.current||disabled)return;
+    lock.current=true;setBusy(true);setError('');app.setMessage('');
     try {
       const result=await request<{warning?:string}>('terms/accept',{version:terms.version,sha256:terms.sha256,agree:true,contentRights:true});
       if(mounted.current){if(result.warning)app.setMessage(result.warning,undefined,true);onAccepted();}
@@ -36,12 +51,15 @@ export function TermsConsent({onAccepted}:{onAccepted:()=>void}) {
       <Card role="article" appearance="outline" size="large" className="terms-text" tabIndex={0} aria-label="完整使用条款">{loading?'正在读取条款…':terms?.text||'条款暂时无法载入，请重试。'}</Card>
       <p>同意后立即保存，并按启动设置运行。开启视频加速可能需要管理员授权。</p>
       <div className="actions"><Link href="/terms.txt" target="_blank" rel="noopener">查看／保存纯文本</Link><Link href="/help" target="_blank" rel="noopener">使用帮助（新窗口）</Link></div>
-      <Feedback error>{error||app.messageError&&app.message}</Feedback>
-      {app.stopped&&<p role="status">正在退出程序。</p>}
-    </DialogContent><DialogActions>
-      <Button disabled={busy||app.busy||app.stopped} onClick={()=>void app.action('exit')}>不同意并退出</Button>
+      <div ref={feedback} tabIndex={-1}><Feedback error={!!termsError||app.messageError}>{message}</Feedback></div>
+    </DialogContent>
+    {terms?.hostsManaged&&<DialogActions position="start">
+      <Button appearance="subtle" disabledFocusable={disabled} onClick={()=>void restore()}>恢复游戏直连</Button>
+    </DialogActions>}
+    <DialogActions>
+      <Button disabled={disabled} onClick={()=>void app.action('exit')}>不同意并退出</Button>
       {!terms&&<Button disabled={loading||app.stopped} onClick={()=>void load()}>重新读取条款</Button>}
-      <Button appearance="primary" disabled={busy||loading||!terms||app.busy||app.stopped} onClick={()=>void accept()}>同意完整条款</Button>
+      <Button appearance="primary" disabled={loading||!terms||disabled} onClick={()=>void accept()}>同意完整条款</Button>
     </DialogActions>
   </DialogBody></DialogSurface></Dialog>;
 }

@@ -28,6 +28,7 @@ func TestTermsBrowser(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.terms = termsReceipt{}
+	c.editor.hosts, _ = fixtureHostsController(t, hostsBaseline+managedHostsEntry(gatewayIP)+"\r\n")
 	for _, phase := range []string{"accept", "reopen"} {
 		c.AutoStart()
 		ui := httptest.NewUnstartedServer(c)
@@ -46,6 +47,9 @@ func TestTermsBrowser(t *testing.T) {
 			t.Fatal("consent or manual startup preference lost")
 		}
 		if phase == "accept" {
+			if readHostsFixture(t, c.editor.hosts.path) != hostsBaseline {
+				t.Fatal("consent dialog did not restore the isolated hosts file")
+			}
 			c = restartTestConsole(t, c)
 		}
 	}

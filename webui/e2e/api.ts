@@ -73,7 +73,7 @@ export async function mockAPI(page: Page,{libraryView,firstUse=false}:{libraryVi
     if(match('POST storage/create-database'))data={path:body.databasePath};
     if(match('POST storage/prepare-database'))data={path:body.databasePath,created:!state.settings.databasePath};
     if(match('POST path/select'))data={path:body.path,canceled:!body.path};
-    if(match('GET terms/current'))data=terms;
+    if(match('GET terms/current'))data={...terms,hostsManaged:!!state.hosts.managed};
     if(match('POST terms/accept'))terms.accepted=true;
     if(match('POST vrcx/detect'))data={path:'C:\\VRCX\\VRCX.sqlite3',found:false,existingSongs:0};
     if(match('POST vrcx/preview'))return route.fulfill({status:400,body:'未找到默认位置的 VRCX 数据库'});

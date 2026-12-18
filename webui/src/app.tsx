@@ -113,7 +113,7 @@ export function App() {
   const runtimeBadge=<StatusBadge label="后台程序" color={model.stopped?'informative':fault?'danger':s?.storageConfirmation?'warning':s?'success':'brand'}>{statusText}</StatusBadge>;
   const runtimeStatus=<div className="runtime-status">{(fault||s?.storageConfirmation)&&!bootstrap.recovery?<RecordDetails title="后台状态" openOnHover trigger={<button type="button" className="status-badge-button" aria-label={`后台程序：${statusText}，查看详情`}>{runtimeBadge}</button>}>{s?.storageConfirmation&&<><p className="wrap">{s.storageConfirmation}</p><Link href="#storage-settings">确认存储设置</Link></>}{model.status.error&&<><p>无法读取程序状态，请检查 SWD 是否仍在运行。</p>{s&&<p>当前显示上次状态。</p>}</>}{s?.storageError&&<><p>本地存储不可用，新的下载已停止。</p><p>检查所选文件、磁盘空间和目录权限，修复后退出并重新启动 SWD。</p><p className="wrap">首个错误：{s.storageError}</p></>}{s?.workError&&<><p>临时视频缓存目录不可用，视频服务和下载无法启动。检查磁盘和目录权限，修复后退出并重新启动 SWD；也可在下载与缓存设置中选择其他目录，保存后重启。</p><p className="wrap">原因：{s.workError}</p></>}</RecordDetails>:runtimeBadge}</div>;
   const feedback=<div className="app-feedback">
-    <Notification message={model.message} error={model.messageError} persistent={model.busy}/>
+    {accepted&&<Notification message={model.message} error={model.messageError} persistent={model.busy}/>}
     <Notification message={updateNotice?`发现新版本 ${updateNotice}`:undefined} action={{href:'#/about',label:'查看更新'}}/>
     {proxyNotice&&<Notification message="上游连接已改为代理" body="自动选择模式已移除，原代理配置已保留。可在设置中切换为直连。" action={{href:'#network-proxy',label:'网络设置'}}/>}
     <HostsAuthorizationNotice authorizationID={s?.hosts.authorizationID} managed={!!s?.hosts.managed}/>

@@ -34,7 +34,7 @@ try {
     await expect(page.getByRole('button',{name:'停止加速',exact:true})).toBeEnabled();
     await page.goto(baseURL+'/#/help');
     await restore.focus();await page.keyboard.press('Enter');
-    const success=page.getByRole('listitem',{name:'游戏直连已恢复，可以退出程序后卸载。',exact:true});
+    const success=page.getByRole('listitem',{name:'已移除 SWD 托管的游戏映射。可以退出程序后卸载。',exact:true});
     await expect(success).toBeVisible();await expect(restore).toBeEnabled();
     const restored=await readFile(hostsPath,'utf8');
     expect(restored).toBe(original.replace('\r\n127.83.87.68 api.udon.dance # SWD managed\r\n',''));
@@ -43,7 +43,7 @@ try {
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:join(output,'uninstall-restored-live.png'),animations:'disabled'});
     await restore.click();
-    await expect(page.getByRole('listitem',{name:'未发现 SWD 接入，无需恢复；可以退出程序后卸载。',exact:true})).toBeVisible();
+    await expect(page.getByRole('listitem',{name:'未发现 SWD 接入，无需恢复。可以退出程序后卸载。',exact:true})).toBeVisible();
     await page.goto(baseURL+'/#/home');
     await expect(success).toHaveCount(0);
     await expect(page.getByRole('button',{name:'开始加速',exact:true})).toBeEnabled();

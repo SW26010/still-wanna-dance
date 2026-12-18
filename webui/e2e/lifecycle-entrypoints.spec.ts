@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {mockAPI} from './api';
 
-test('WebUI shares acceleration controls and exposes uninstall recovery only in help',async({page})=>{
+test('after consent the WebUI shares acceleration controls and exposes uninstall recovery only in help',async({page})=>{
   const api=await mockAPI(page);
   const removed=/^(停止视频网关|启动视频网关|恢复直连|配置游戏连接|启动队列预加载|停止队列预加载|启用房间队列|停止房间队列)$/;
   for(const path of ['/','/#network-access','/#/library','/terms','/help','/#/help','/#/setup']){

@@ -7,6 +7,7 @@ for(const path of ['/?gate=1','/terms?gate=1'])test(`unaccepted terms open autom
   const dialog=page.getByRole('alertdialog');
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('article')).toContainText(api.terms.text);
+  await expect(dialog.getByRole('button',{name:'恢复游戏直连'})).toHaveCount(0);
   await page.keyboard.press('Escape');await expect(dialog).toBeVisible();
   expect(api.calls.some(c=>c.path==='status'||c.path==='terms/accept')).toBe(false);
   await dialog.getByRole('button',{name:'同意完整条款'}).click();
@@ -15,6 +16,37 @@ for(const path of ['/?gate=1','/terms?gate=1'])test(`unaccepted terms open autom
   expect(api.calls.filter(c=>c.path==='terms/accept').map(c=>c.body)).toEqual([{version:'fixture',sha256:'fixture-hash',agree:true,contentRights:true}]);
   expect(api.calls.some(c=>c.path.startsWith('setup'))).toBe(false);
   await page.reload();await expect(dialog).toHaveCount(0);
+});
+
+test('terms allow retrying restoration without accepting or accessing business data',async({page})=>{
+  const api=await mockAPI(page);
+  api.terms.accepted=false;api.terms.needsConfirmation=true;
+  api.state.hosts={ready:true,managed:true,message:'已接入'};
+  let release=()=>{};
+  const gate=new Promise<void>(resolve=>release=resolve);
+  await page.route('**/api/activation/restore',async route=>{
+    await gate;
+    await route.fulfill({status:400,json:{error:'管理员授权已取消',code:'uac_canceled'}});
+  },{times:1});
+  await page.goto('/?gate=1');
+  const dialog=page.getByRole('alertdialog'),restore=dialog.getByRole('button',{name:'恢复游戏直连'});
+  const exit=dialog.getByRole('button',{name:'不同意并退出'});
+  await restore.focus();await page.keyboard.press('Enter');
+  await expect(restore).toBeDisabled();await expect(exit).toBeDisabled();
+  await expect(dialog.getByRole('button',{name:'同意完整条款'})).toBeDisabled();
+  await expect(dialog).toContainText('正在恢复游戏直连');
+  release();
+  await expect(dialog).toContainText('管理员授权已取消');
+  await expect(restore).toBeEnabled();
+  await restore.click();
+  await expect(dialog.getByText('已移除 SWD 托管的游戏映射。',{exact:true})).toBeVisible();
+  await expect(restore).toHaveCount(0);
+  expect(await dialog.evaluate(el=>el.contains(document.activeElement))).toBe(true);
+  expect(api.calls.filter(c=>c.path==='activation/restore')).toHaveLength(1);
+  await exit.click();
+  await expect(dialog).toContainText('正在退出应用并处理游戏连接。');
+  await expect.poll(()=>api.calls.filter(c=>c.path==='exit').length).toBe(1);
+  expect(api.calls.some(c=>['terms/accept','status','activation/enable','settings'].includes(c.path))).toBe(false);
 });
 
 test('failed consent remains modal and retries without enabling business reads',async({page})=>{
@@ -84,9 +116,10 @@ test('unavailable terms can be retried and declining exits without accepting',as
 
 test('terms fit a narrow viewport and retain keyboard focus',async({page},info)=>{
   const api=await mockAPI(page);api.terms.accepted=false;
+  api.state.hosts={ready:true,managed:true,message:'已接入'};
   await page.setViewportSize({width:320,height:800});await page.emulateMedia({colorScheme:'dark'});
   await page.goto('/?gate=1');const dialog=page.getByRole('alertdialog');
-  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button',{name:'恢复游戏直连'})).toBeVisible();
   for(let i=0;i<12;i++){await page.keyboard.press('Tab');expect(await dialog.evaluate(el=>el.contains(document.activeElement))).toBe(true);}
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:info.outputPath('terms-mobile.png'),fullPage:true,animations:'disabled'});

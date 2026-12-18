@@ -178,7 +178,9 @@ export function useConsole(enabled: boolean, page: string) {
       }
       if(restoreDirect){
         if(typeof result.restored!=='boolean')throw new Error('Invalid restoration acknowledgement');
-        setMessage(result.restored?'游戏直连已恢复，可以退出程序后卸载。':'未发现 SWD 接入，无需恢复；可以退出程序后卸载。');return true;
+        const outcome=result.restored?'已移除 SWD 托管的游戏映射。':'未发现 SWD 接入，无需恢复。';
+        setMessage(enabled?outcome+'可以退出程序后卸载。':outcome);
+        return true;
       }
       setMessage(actionMessages[path] || (path.startsWith('upstream/check') ? '网络检测已开始，请查看检测结果。' : '请求已接受，请查看当前任务状态。')); return true;
     } catch (e) {

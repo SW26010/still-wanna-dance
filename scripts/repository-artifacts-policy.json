@@ -2460,6 +2460,13 @@
       "bytes": 61034,
       "sha256": "0fe60eea06f44a9c5ca9ec21c8942bcae8fa14b4d4f20882d82ec6cb23252ae7",
       "reason": "中英文 README 的当前连接卡片预览。2026-11-28 使用内置 CF IP 和示例耗时、速度展示三组直连线路。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1322825,
+      "sha256": "d3dd19ab0b4c24ebc84af61c83143ff093e37e2311c0a8a4093d6f5ff9e271d7",
+      "reason": "离线 WebUI 在条款弹窗检测到 SWD 托管映射时提供恢复游戏直连操作。"
     }
   ]
 }

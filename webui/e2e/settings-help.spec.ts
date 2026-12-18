@@ -93,7 +93,7 @@ for(const width of [320,1280])test(`uninstall restores the game connection and r
   await page.setViewportSize({width,height:850});await page.goto('/#/help');
   const restore=page.getByRole('button',{name:'恢复游戏直连',exact:true});
   await restore.focus();await page.keyboard.press('Enter');
-  const notice=page.getByRole('listitem',{name:'游戏直连已恢复，可以退出程序后卸载。',exact:true});
+  const notice=page.getByRole('listitem',{name:'已移除 SWD 托管的游戏映射。可以退出程序后卸载。',exact:true});
   await expect(notice).toBeVisible();await expect(restore).toBeFocused();await expect(restore).toBeEnabled();
   const bounds=await notice.boundingBox();
   expect(bounds!.x+bounds!.width).toBeGreaterThan(width-40);
@@ -105,7 +105,7 @@ for(const width of [320,1280])test(`uninstall restores the game connection and r
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:info.outputPath('restore-toast.png')});
   await restore.click();
-  await expect(page.getByRole('listitem',{name:'未发现 SWD 接入，无需恢复；可以退出程序后卸载。',exact:true})).toBeVisible();
+  await expect(page.getByRole('listitem',{name:'未发现 SWD 接入，无需恢复。可以退出程序后卸载。',exact:true})).toBeVisible();
 });
 
 test('uninstall recovery disables repeat submissions and reports canceled or failed authorization',async({page})=>{

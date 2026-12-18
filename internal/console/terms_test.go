@@ -180,11 +180,7 @@ func TestCloseCancelsTermsTimer(t *testing.T) {
 }
 
 func TestTermsGateAndPersistence(t *testing.T) {
-	c, err := newConsoleWithWorkForTest(t, filepath.Join(t.TempDir(), "config.json"), "127.0.0.1:18081")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer c.Close()
+	c := newGatewayTestConsole(t, filepath.Join(t.TempDir(), "config.json"), "127.0.0.1:18081", hostsBaseline)
 	started := stubNetworkDiagnostics(t, c)
 	request := func(method, path, body, token, origin string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, "http://"+c.address+path, strings.NewReader(body))
@@ -194,9 +190,14 @@ func TestTermsGateAndPersistence(t *testing.T) {
 		c.ServeHTTP(w, r)
 		return w
 	}
-	for _, path := range []string{"/api/activation/enable", "/api/hosts/prepare", "/api/batch/start", "/api/settings", "/api/inventory/scan"} {
+	for _, path := range []string{"/api/activation/enable", "/api/activation/disable", "/api/hosts/prepare", "/api/batch/start", "/api/settings", "/api/inventory/scan"} {
 		if w := request("POST", path, "{}", c.token, ""); w.Code != 428 {
 			t.Fatalf("%s: %d", path, w.Code)
+		}
+	}
+	for _, tc := range []struct{ token, origin string }{{"", ""}, {c.token, "https://evil.invalid"}} {
+		if w := request("POST", "/api/activation/restore", "{}", tc.token, tc.origin); w.Code != 403 {
+			t.Fatalf("restore must require management authorization before consent: %d", w.Code)
 		}
 	}
 	if c.settings.AutoAccelerate {
@@ -275,6 +276,42 @@ func TestTermsGateAndPersistence(t *testing.T) {
 		}
 		assertCurrentTermsAccepted(t, stale, false)
 		stale.Close()
+	}
+}
+
+func TestTermsRestoreOnlyManagedHostsBeforeAcceptance(t *testing.T) {
+	userHosts := hostsBaseline + gatewayIP + " api.udon.dance # user\r\n"
+	owned := userHosts + managedHostsEntry(gatewayIP) + "\r\n"
+	c := newGatewayTestConsole(t, filepath.Join(t.TempDir(), "config.json"), "127.0.0.1:18081", owned)
+	c.settings.AutoAccelerate = true
+	c.AutoStart()
+	checkGate := func(managed bool) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		c.ServeHTTP(w, httptest.NewRequest("GET", "http://"+c.address+"/api/terms/current", nil))
+		var current struct{ HostsManaged bool }
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &current) != nil || current.HostsManaged != managed {
+			t.Fatalf("expected hostsManaged=%v, got %s", managed, w.Body)
+		}
+		w = httptest.NewRecorder()
+		c.ServeHTTP(w, httptest.NewRequest("GET", "http://"+c.address+"/api/status", nil))
+		if w.Code != 428 || c.termsAccepted() || !c.autoStartPending || c.httpServer != nil || c.service != nil || c.networkDiagnostics != nil {
+			t.Fatal("restoration bypassed consent or changed automatic startup")
+		}
+	}
+	checkGate(true)
+	if c.editor.hosts.session != nil {
+		t.Fatal("checking the terms requested administrator permission")
+	}
+	if w := restoreConnectionRequest(c); w.Code != 200 || !strings.Contains(w.Body.String(), `"restored":true`) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	checkGate(false)
+	if readHostsFixture(t, c.editor.hosts.path) != userHosts {
+		t.Fatal("restoration changed unmanaged entries")
+	}
+	if _, err := os.Stat(c.files().Terms); !os.IsNotExist(err) {
+		t.Fatal("restoration wrote a consent receipt", err)
 	}
 }
 

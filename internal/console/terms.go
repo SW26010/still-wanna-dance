@@ -256,6 +256,9 @@ func (c *Console) serveTerms(w http.ResponseWriter, r *http.Request) bool {
 		accepted, issue := c.terms.valid(), c.termsConfirmationIssue
 		c.mu.Unlock()
 		status := map[string]any{"text": legal.Text, "version": legal.Version, "sha256": legal.Hash(), "accepted": accepted, "needsConfirmation": issue != termsReceiptNoIssue}
+		if !accepted {
+			status["hostsManaged"] = c.editor.hosts.status().Managed
+		}
 		if issue == termsReceiptUnreadable {
 			status["receiptReadError"] = termsReceiptReadMessage
 		}
@@ -337,6 +340,11 @@ func (c *Console) serveTerms(w http.ResponseWriter, r *http.Request) bool {
 		// Consent is already durable. Do not hold the response open during UAC.
 		go c.autoStart()
 		return true
+	}
+	// A user declining new terms can still undo a previous installation's mapping.
+	// Continue through the usual management authorization and restore handler.
+	if r.Method == http.MethodPost && r.URL.Path == "/api/activation/restore" {
+		return false
 	}
 	if !c.termsAccepted() && r.URL.Path != "/api/identity" && r.URL.Path != "/api/exit" && r.URL.Path != "/api/restart" && !strings.HasPrefix(r.URL.Path, "/assets/") && r.URL.Path != "/about" && r.URL.Path != "/help" {
 		http.Error(w, "请先打开 WebUI 阅读并同意使用条款", http.StatusPreconditionRequired)

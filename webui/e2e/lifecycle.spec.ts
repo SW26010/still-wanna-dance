@@ -8,6 +8,26 @@ async function lifecycle(page:Page) {
   return sockets;
 }
 
+test('terms dialog shows an external restart and the reconnect timeout before consent',async({page})=>{
+  const api=await mockAPI(page),sockets=await lifecycle(page);
+  api.terms.accepted=false;
+  await page.clock.install();
+  await page.goto('/?gate=1');
+  const dialog=page.getByRole('alertdialog'),accept=dialog.getByRole('button',{name:'同意完整条款'});
+  await page.route('**/api/terms/accept',route=>route.fulfill({status:500,body:'凭据无法保存'}));
+  await accept.click();
+  await expect(dialog).toContainText('凭据无法保存');
+  await page.route('http://127.0.0.1:18473/',route=>route.abort('connectionrefused'));
+  await expect.poll(()=>sockets.length).toBe(1);
+  sockets[0].send(JSON.stringify({action:'restart'}));
+  await expect(dialog.getByText('正在重启 SWD，连接恢复后网页会自动刷新。',{exact:true})).toBeInViewport();
+  await expect(accept).toBeDisabled();
+  await expect(dialog).not.toContainText('正在退出');
+  await page.clock.fastForward(61000);
+  await expect(dialog.getByText(/60 秒内未连接到新进程/)).toBeInViewport();
+  expect(api.calls.some(call=>['status','exit','restart'].includes(call.path))).toBe(false);
+});
+
 test('external exit reaches every page, including a hidden page, and survives failed polling',async({context})=>{
   const pages=[await context.newPage(),await context.newPage()];
   const connections=[];

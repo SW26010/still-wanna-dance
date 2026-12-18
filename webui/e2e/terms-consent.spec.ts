@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {mockAPI} from './api';
+import {expectWithClock} from './clock';
 
 const notice=readFileSync(new URL('../../internal/legal/TERMS.txt',import.meta.url),'utf8');
 
@@ -52,6 +53,59 @@ for(const path of ['/?gate=1','/terms?gate=1'])test(`unaccepted terms open autom
   expect(api.calls.filter(c=>c.path==='terms/accept').map(c=>c.body)).toEqual([{version:'fixture',sha256:'fixture-hash',agree:true,contentRights:true}]);
   expect(api.calls.some(c=>c.path.startsWith('setup'))).toBe(false);
   await page.reload();await expect(dialog).toHaveCount(0);
+});
+
+for(const managed of [true,false])test(`unreadable hosts disable restoration until the mapping is known (managed=${managed})`,async({page})=>{
+  const api=await mockAPI(page);
+  api.terms.accepted=false;
+  api.state.hosts={ready:false,readFailed:true,message:'读取失败'};
+  await page.clock.install();
+  await page.goto('/?gate=1');
+  const dialog=page.getByRole('alertdialog'),restore=dialog.getByRole('button',{name:'恢复游戏直连'});
+  const tooltip=page.getByRole('tooltip'),reason='暂时无法确认游戏接入状态';
+  await expect(restore).toBeVisible();
+  await expect(restore).toBeDisabled();
+  await expect(dialog.getByRole('button',{name:'同意完整条款'})).toBeEnabled();
+  await expect(dialog.getByRole('button',{name:'不同意并退出'})).toBeEnabled();
+  await restore.hover();
+  await expect(tooltip).toHaveText(reason);
+  await page.keyboard.press('Escape');
+  await expect(tooltip).toBeHidden();
+  await page.mouse.move(0,0);
+  await dialog.getByRole('button',{name:'不同意并退出'}).focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(restore).toBeFocused();
+  await expect(tooltip).toHaveText(reason);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
+  api.state.hosts={ready:managed,managed,message:''};
+  if(managed)await expectWithClock(page,()=>restore.isEnabled()).toBe(true);
+  else await expectWithClock(page,()=>restore.count()).toBe(0);
+  await expect(tooltip).toBeHidden();
+  expect(await dialog.evaluate(el=>el.contains(document.activeElement))).toBe(true);
+  const reads=()=>api.calls.filter(c=>c.path==='terms/current').length;
+  const settled=reads();
+  await page.clock.fastForward(10000);
+  expect(reads()).toBe(settled);
+  expect(api.calls.some(c=>['activation/restore','terms/accept','status'].includes(c.path))).toBe(false);
+});
+
+test('hosts recheck stops when another tab has accepted the terms',async({page})=>{
+  const api=await mockAPI(page);
+  api.terms.accepted=false;
+  api.state.hosts={ready:false,readFailed:true,message:'读取失败'};
+  await page.clock.install();
+  await page.goto('/?gate=1');
+  const dialog=page.getByRole('alertdialog');
+  await expect(dialog.getByRole('button',{name:'恢复游戏直连'})).toBeDisabled();
+  api.terms.accepted=true;
+  await expectWithClock(page,()=>dialog.count()).toBe(0);
+  await expect(page.getByRole('button',{name:'开始加速',exact:true})).toBeVisible();
+  const reads=()=>api.calls.filter(c=>c.path==='terms/current').length;
+  const settled=reads();
+  await page.clock.fastForward(10000);
+  expect(reads()).toBe(settled);
+  expect(api.calls.some(c=>['activation/restore','terms/accept'].includes(c.path))).toBe(false);
 });
 
 test('terms allow retrying restoration without accepting or accessing business data',async({page})=>{

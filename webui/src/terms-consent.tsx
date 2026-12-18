@@ -1,17 +1,26 @@
 import {useEffect,useRef,useState} from 'react';
-import {Button,Dialog,DialogActions,DialogBody,DialogContent,DialogSurface,DialogTitle,Link} from '@fluentui/react-components';
+import {Button,Dialog,DialogActions,DialogBody,DialogContent,DialogSurface,DialogTitle,Link,Tooltip} from '@fluentui/react-components';
 import {request} from './api';
-import {useApp} from './hooks';
+import {useApp,useFocusRecovery,useResource} from './hooks';
 import {Feedback} from './ui';
 import {TermsArticle} from './terms-article';
 
-interface Terms {text:string;version:string;sha256:string;accepted:boolean;hostsManaged?:boolean;needsConfirmation?:boolean;receiptReadError?:string}
+interface Terms {text:string;version:string;sha256:string;accepted:boolean;hostsManaged?:boolean|null;needsConfirmation?:boolean;receiptReadError?:string}
 
 export function TermsConsent({onAccepted}:{onAccepted:()=>void}) {
   const app=useApp(), [terms,setTerms]=useState<Terms>(), [loading,setLoading]=useState(true), [busy,setBusy]=useState(false), [error,setError]=useState('');
   const mounted=useRef(true), lock=useRef(false);
-  const feedback=useRef<HTMLDivElement>(null);
+  const {ref:feedback,onFocusCapture}=useFocusRecovery();
   const disabled=busy||app.busy||app.stopped;
+  const hostsUnknown=terms?.hostsManaged===null, shouldRecheck=hostsUnknown&&!disabled;
+  const {data:recheck}=useResource<Terms>('terms/current',shouldRecheck);
+  useEffect(()=>{
+    if(!shouldRecheck||!recheck)return;
+    if(recheck.accepted)onAccepted();
+    else if(typeof recheck.hostsManaged==='boolean'){
+      setTerms(current=>current&&{...current,hostsManaged:recheck.hostsManaged});
+    }
+  },[shouldRecheck,recheck,onAccepted]);
   const termsError=app.stopped?'':error;
   const message=termsError||app.message;
   async function load() {
@@ -46,6 +55,7 @@ export function TermsConsent({onAccepted}:{onAccepted:()=>void}) {
     } catch(e) {if(mounted.current)setError('条款确认未保存：'+String(e));}
     finally {lock.current=false;if(mounted.current)setBusy(false);}
   }
+  const restoreButton=<Button appearance="subtle" disabledFocusable={disabled||hostsUnknown} onClick={()=>void restore()}>恢复游戏直连</Button>;
   return <Dialog open modalType="alert"><DialogSurface><DialogBody>
     <DialogTitle>使用条款</DialogTitle><DialogContent>
       {terms?.receiptReadError
@@ -56,8 +66,8 @@ export function TermsConsent({onAccepted}:{onAccepted:()=>void}) {
       <div className="actions"><Link href="/terms.txt" target="_blank" rel="noopener">查看／保存纯文本</Link><Link href="/help" target="_blank" rel="noopener">使用帮助（新窗口）</Link></div>
       <div ref={feedback} tabIndex={-1}><Feedback error={!!termsError||app.messageError}>{message}</Feedback></div>
     </DialogContent>
-    {terms?.hostsManaged&&<DialogActions position="start">
-      <Button appearance="subtle" disabledFocusable={disabled} onClick={()=>void restore()}>恢复游戏直连</Button>
+    {(terms?.hostsManaged||hostsUnknown)&&<DialogActions position="start" onFocusCapture={onFocusCapture}>
+      {hostsUnknown?<Tooltip content="暂时无法确认游戏接入状态" relationship="description">{restoreButton}</Tooltip>:restoreButton}
     </DialogActions>}
     <DialogActions>
       <Button disabled={disabled} onClick={()=>void app.action('exit')}>不同意并退出</Button>

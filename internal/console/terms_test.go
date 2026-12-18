@@ -285,12 +285,12 @@ func TestTermsRestoreOnlyManagedHostsBeforeAcceptance(t *testing.T) {
 	c := newGatewayTestConsole(t, filepath.Join(t.TempDir(), "config.json"), "127.0.0.1:18081", owned)
 	c.settings.AutoAccelerate = true
 	c.AutoStart()
-	checkGate := func(managed bool) {
+	checkGate := func(managed string) {
 		t.Helper()
 		w := httptest.NewRecorder()
 		c.ServeHTTP(w, httptest.NewRequest("GET", "http://"+c.address+"/api/terms/current", nil))
-		var current struct{ HostsManaged bool }
-		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &current) != nil || current.HostsManaged != managed {
+		var current struct{ HostsManaged json.RawMessage }
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &current) != nil || string(current.HostsManaged) != managed {
 			t.Fatalf("expected hostsManaged=%v, got %s", managed, w.Body)
 		}
 		w = httptest.NewRecorder()
@@ -299,14 +299,18 @@ func TestTermsRestoreOnlyManagedHostsBeforeAcceptance(t *testing.T) {
 			t.Fatal("restoration bypassed consent or changed automatic startup")
 		}
 	}
-	checkGate(true)
+	path := c.editor.hosts.path
+	c.editor.hosts.path = filepath.Join(t.TempDir(), "missing")
+	checkGate("null")
+	c.editor.hosts.path = path
+	checkGate("true")
 	if c.editor.hosts.session != nil {
 		t.Fatal("checking the terms requested administrator permission")
 	}
 	if w := restoreConnectionRequest(c); w.Code != 200 || !strings.Contains(w.Body.String(), `"restored":true`) {
 		t.Fatal(w.Code, w.Body.String())
 	}
-	checkGate(false)
+	checkGate("false")
 	if readHostsFixture(t, c.editor.hosts.path) != userHosts {
 		t.Fatal("restoration changed unmanaged entries")
 	}

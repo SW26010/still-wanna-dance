@@ -257,7 +257,12 @@ func (c *Console) serveTerms(w http.ResponseWriter, r *http.Request) bool {
 		c.mu.Unlock()
 		status := map[string]any{"text": legal.Text, "version": legal.Version, "sha256": legal.Hash(), "accepted": accepted, "needsConfirmation": issue != termsReceiptNoIssue}
 		if !accepted {
-			status["hostsManaged"] = c.editor.hosts.status().Managed
+			hosts := c.editor.hosts.status()
+			if hosts.readErr != nil {
+				status["hostsManaged"] = nil
+			} else {
+				status["hostsManaged"] = hosts.Managed
+			}
 		}
 		if issue == termsReceiptUnreadable {
 			status["receiptReadError"] = termsReceiptReadMessage

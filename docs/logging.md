@@ -65,7 +65,7 @@ SWD 在当前实例根目录下的 `diagnostics/` 中生成 ZIP。默认配置�
 | 范围 | 记录内容和边界 |
 | --- | --- |
 | SWD | 当前生效的日志级别、日志预算、请求保留策略、恢复策略及权限准备状态，WebUI 端口、HTTP／HTTPS 监听地址、加速阶段、就绪和首次请求时间、队列监控和读取情况。进行中的 GET 最多列出 50 条，保留总数与截断标记。未启动的引擎和未运行的检测没有观测值。 |
-| 上游 | 生效的直连、外部 SOCKS5 或内嵌 Mihomo，以及已有的连通性检测，含检测时间、来源选择和保留的上次结果。系统解析快照沿用 `manifest.json`。 |
+| 上游 | 生效的直连、外部 SOCKS5 或内嵌 Mihomo，以及已有的连通性检测，含检测时间、各项检测结果和保留的上次结果。系统解析快照沿用 `manifest.json`。 |
 | 接入 | 对同一 hosts 文件分别普通只读打开及允许其他句柄读、写、删除的共享只读打开。记录文件特征、目标条目数、托管与冲突、映射与监听是否一致。每次最多检查 4 MiB，超限不判定映射。两次读取时刻可能不同，读取成功也不能证明可以修改。另查 DNS Client 状态、数据库目录是否为默认位置，以及播放域名本地缓存的 A／AAAA 地址类别与 TTL。缓存中没有对应记录时（Windows 返回 9003、9501 或 9701），相应的 `cachedA` 或 `cachedAAAA` 记为空数组，不计为采集问题。 |
 | Windows | 系统版本、构建号、架构、内存提交量和上限、可用内存、SWD 私有内存。仅列出已知游戏、解析器、加速器和代理相关的进程名与可读启动时间。进程存在不能证明加速对象、模式或干扰原因。 |
 | 网络 | 活动接口按本次导出匿名编号，附类型、硬件标记、地址族、DNS 类别和接口跃点数。保留默认、半网段及相关回环路由，列出网关、缓存地址和已知数字目标当前的选路接口。硬件标记或选路查询失败时，对应字段为 `null`，同一行的 `hardwareErrorCode` 或 `interfaceErrorCode` 记录错误码，网络检查标记为部分收集。只记录用户代理、PAC、自动发现、WinHTTP 和代理环境变量的配置状态。仅检查管理和网关相关绑定的监听 PID、通配绑定和回环连接数。当前选路无法证明历史请求走向，代理可能只显示第一跳。 |
@@ -161,7 +161,7 @@ WebUI、托盘、自动加速和退出清理沿用 `console_action_failed`、`tr
 上游失败沿用 `catalog_source_failed`、`playback_check_failed`、`cache_task_failed`，逐次尝试和转发细节见 Debug 的 `resource_route_attempt`、`block_retry`、`https_forward_failed`。有上游错误证据时补充以下字段，多条错误合并时取其中首个带阶段的错误。单次尝试结束后仍可能重试成功。
 
 - `upstream_mode` 记录实际启用的 `direct`、`external-socks5` 或 `mihomo`。`upstream_stage` 记录可观测的解析、连接、代理握手、TLS、响应头、正文、内容验证或转发 ClientHello 阶段。`upstream_reason` 区分失败、超时、取消、响应头预算用尽或通道不可用。视频合并校验失败另见 `download_integrity_failed`。
-- 主备清单的正文读取失败都记为 `body`，格式、内容或大小校验失败都记为 `validate`。资源线路收到 HTTP 5xx 时，`resource_route_attempt` 保留该次 `status` 和 `upstream_stage=headers`，即使下一候选成功也可查到。此时 `network_failure=false`，该响应不计入线路网络故障。
+- 手动刷新和统一检测共用 HTTPS Udon 清单的失败分类。HTTP 状态异常记为 `headers`，正文读取失败记为 `body`，格式、内容或大小校验失败记为 `validate`。资源线路收到 HTTP 5xx 时，`resource_route_attempt` 保留该次 `status` 和 `upstream_stage=headers`，即使下一候选成功也可查到。此时 `network_failure=false`，该响应不计入线路网络故障。
 - 取得已连接的 TCP 对端时，`peer_family` 和 `peer_class` 记录地址族和类别。外部 SOCKS5 只能看到代理这一跳，内嵌 Mihomo 不推断底层节点。未连接或信息不可用时省略对端。不会为补字段再次拨号或查路由。HTTPS 透传看不到歌单正文和更新结果。
 
 `bytes` 在下载进度中表示已从上游读取的正文，在请求结果中表示成功写入响应的数据；二者口径不同。`idle_ms` 在本地视频检查或文件发布阶段也会增长，只有结合 `stage` 才能判断是否在等待网络。进度采样只观测，不改变超时、回退或下载优先级。

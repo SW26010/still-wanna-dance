@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// Reference results from the trial model with predicted utility as one
-// observation. The 1.2s case puts the runner-up within the leader scale.
+// Independent reference values with no exploration floor. The 1.2s case
+// puts the runner-up within the leader scale.
 func TestRoutePolicyMatchesReferenceDistribution(t *testing.T) {
 	routes := []routePolicyCandidate{
 		{outcomes: routeOutcomes{Success: [8]float64{0: .85, 4: .05}, Seconds: [8]float64{0: .85 * .7, 4: .05 * 7},
@@ -26,12 +26,12 @@ func TestRoutePolicyMatchesReferenceDistribution(t *testing.T) {
 		temp  float64
 		p     [3]float64
 	}{
-		{0, true, .5548637841563719, [3]float64{.8405847736494878, .15671021160519927, .002705014745312953}},
-		{1.2, true, .4388968370161842, [3]float64{.5270262016405097, .46750311831403674, .005470680045453425}},
-		{2, true, .7558140908895642, [3]float64{.2104551565071325, .7831200245362938, .006424818956573787}},
-		{8, false, .6536846233945061, [3]float64{.0069236087172145295, .9887502341371274, .004326157145658106}},
-		{8, true, .6462500381126808, [3]float64{.09535715538343988, .9002964403283572, .004346404288203102}},
-		{math.Inf(1), true, .4403996639304722, [3]float64{.37624564188559106, .6174495242911634, .006304833823245458}},
+		{0, true, .5548637841563719, [3]float64{.8447378678023902, .1552621321976098, 7.42308747155459e-17}},
+		{1.2, true, .4388968370161842, [3]float64{.5279687218961783, .46912005147209485, .002911226631726889}},
+		{2, true, .7558140908895642, [3]float64{.20837448946202153, .7877099272035637, .003915583334414723}},
+		{8, false, .6536846233945061, [3]float64{.002765325588531613, .9955282087268945, .0017064656845739228}},
+		{8, true, .6462500381126808, [3]float64{.09206923322342374, .906203854677538, .001726912099038485}},
+		{math.Inf(1), true, .4403996639304722, [3]float64{.37572594015308425, .6205509521543677, .003723107692547977}},
 	} {
 		temp, _ := applyRoutePolicy(routes, tc.slack, tc.retry)
 		if math.Abs(temp-tc.temp) > 1e-12 {
@@ -51,7 +51,7 @@ func TestRoutePolicyColdAndConcurrentDraws(t *testing.T) {
 		routes[i].outcomes = coldRoute
 	}
 	_, explore := applyRoutePolicy(routes, 0, true)
-	if explore != minRouteExploration {
+	if explore != 0 {
 		t.Fatalf("blocking exploration %g", explore)
 	}
 	for i := range routes {
@@ -59,9 +59,13 @@ func TestRoutePolicyColdAndConcurrentDraws(t *testing.T) {
 			t.Fatalf("cold route %d, p=%g", i, routes[i].probability)
 		}
 	}
+	// The cold prior needs six seconds on average and cannot meet a 1 ms deadline.
+	if _, tiny := applyRoutePolicy(routes, .001, true); math.Abs(tiny-.20/6001) > 1e-12 {
+		t.Fatalf("exploration with 1 ms of slack: %g", tiny)
+	}
 	routes[0].active = 10
 	_, explore = applyRoutePolicy(routes, math.Inf(1), true)
-	if routes[0].probability >= routes[1].probability || explore <= minRouteExploration {
+	if routes[0].probability >= routes[1].probability || explore <= 0 {
 		t.Fatalf("busy p=%g idle p=%g unbounded exploration=%g", routes[0].probability, routes[1].probability, explore)
 	}
 }
@@ -157,7 +161,7 @@ func TestRoutePolicyExplorationWhenAnObservedRouteMeetsNeed(t *testing.T) {
 	routes[0].outcomes = routeOutcomes{Success: [8]float64{0: 1}, Seconds: [8]float64{0: .7}}
 	_, sparse := applyRoutePolicy(routes[:2], 5, true)
 	_, large := applyRoutePolicy(routes, 5, true)
-	if cold <= large || large != minRouteExploration || sparse != large {
+	if cold <= large || large != 0 || sparse != large {
 		t.Fatalf("exploration all cold=%g, observed healthy with one unknown=%g, with 999 unknown=%g", cold, sparse, large)
 	}
 }

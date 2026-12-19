@@ -16,7 +16,6 @@ const (
 	routeTerminalLoss   = routeWaitHorizon + routeWaitCurvature*routeWaitHorizon*routeWaitHorizon + routeFailurePrice
 	routeHalfWidth      = 0.25
 	routeMinService     = 0.05
-	minRouteExploration = 0.01
 	maxRouteExploration = 0.20
 	routeDiversity      = 2. // Asymptotic preference for an idle path over a busy one.
 	routeRecheckWeight  = 2. // At one effective observation, a recheck can at most double delivery weight.
@@ -158,7 +157,7 @@ func distributeRouteTraffic(routes []routePolicyCandidate, slack, minService, be
 	// A large pool can outweigh a few fast routes by sheer number. With
 	// little time left, account for each doubling beyond a two-route pool.
 	extraBits := (1 - room) * (math.Log2(float64(max(2, len(routes)))) - 1)
-	exploration = minRouteExploration + (maxRouteExploration-minRouteExploration)*room*(1-bestOnTime)
+	exploration = maxRouteExploration * room * (1 - bestOnTime)
 	// Leave time for one estimated attempt before encouraging rechecks.
 	recheck := 0.
 	if slack > minService {
@@ -224,7 +223,7 @@ func (p backupPair) excluding(primary int) backupQuote {
 // the minimum losses at neighboring sampled times. The time grid depends only
 // on observations, so need-by and ties between best backups stay continuous.
 func priceRouteRetries(routes []routePolicyCandidate, slack float64) {
-	const maxBackupTimes = 24
+	const maxBackupTimes = 25
 	var local [maxBackupTimes]float64
 	times := local[:0]
 	if math.IsInf(slack, 1) {

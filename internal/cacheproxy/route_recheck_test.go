@@ -36,7 +36,7 @@ func TestRouteRecheckUsesOnlySurplusTime(t *testing.T) {
 	// Half the time is spare. A block twice as fast with one observation
 	// multiplies delivery by 5/4, so the first IP gets 5/9 of delivery.
 	p := share(4, 1, 1, 0)
-	if want := .99*5/9 + .01/2; math.Abs(p-want) > 1e-12 {
+	if want := 5.0 / 9; math.Abs(p-want) > 1e-12 {
 		t.Fatalf("share %g, want %g", p, want)
 	}
 	moreEvidence, slower, unbounded := share(4, 1, 5, 0), share(4, 1.5, 1, 0), share(math.Inf(1), 1, 1, 0)

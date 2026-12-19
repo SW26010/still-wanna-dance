@@ -7,7 +7,7 @@ test('existing catalog shows background sync errors until a successful check cle
   const api=await mockAPI(page,{libraryView:'list'});
   const error='清单歌曲字段格式无效：playerCount';
   api.state.catalogSync={initializing:false,checking:false,error};
-  await page.route('**/api/inventory',r=>r.fulfill({json:{coverageKnown:true,totalSongs:2,coveredSongs:1,updated:'2026-11-01T00:00:00Z',catalogRevision:'20261101000000',catalog:{revision:'20261101000000',source:'kiva'}}}));
+  await page.route('**/api/inventory',r=>r.fulfill({json:{coverageKnown:true,totalSongs:2,coveredSongs:1,updated:'2026-11-01T00:00:00Z',catalogRevision:'20261101000000',catalog:{revision:'20261101000000',source:'https://api.udon.dance/Api/Songs/list'}}}));
   await page.goto('/#/library');
   const coverage=page.getByRole('group',{name:'曲库覆盖率',exact:true});
   const notice=page.locator('.fui-Toast').getByText(error,{exact:true});
@@ -22,7 +22,7 @@ test('existing catalog shows background sync errors until a successful check cle
 test('catalog recovery clears only the sync error and retains independent inventory errors',async({page})=>{
   await page.clock.install();
   const api=await mockAPI(page);
-  const syncError='在线曲库更新失败：主来源 Udon：清单接口返回 503',fileError='无法读取视频目录：磁盘不可用';
+  const syncError='在线曲库更新失败：清单接口返回 503',fileError='无法读取视频目录：磁盘不可用';
   api.state.catalogSync={initializing:false,checking:false,error:syncError};
   await page.route('**/api/inventory',r=>r.fulfill({json:{coverageKnown:false,error:fileError,catalog:{revision:'20261101000000'}}}));
   await page.goto('/#/library');

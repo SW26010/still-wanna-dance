@@ -26,7 +26,7 @@ try {
   await page.clock.setFixedTime(at);
   const observedAt = new Date(at - 60000).toISOString();
   const connectivityResults = [
-    { operation: 'catalog', entry: 'api', state: 'available', selected: true, latencyMS: 42, observedAt },
+    { operation: 'catalog', entry: 'api', state: 'available', latencyMS: 42, observedAt },
     { operation: 'playback_url', entry: 'cf', state: 'available', latencyMS: 71, observedAt },
     { operation: 'resource', entry: 'example.invalid', state: 'available', latencyMS: 64, observedAt },
   ];

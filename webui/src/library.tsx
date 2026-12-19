@@ -144,7 +144,7 @@ function LibraryView({visible,anchor,browserAnchor,onNavigate}:{visible:boolean;
     return unavailableReason?<Tooltip content={unavailableReason} relationship="description">{action}</Tooltip>:action;
   };
   const songPreview=(song:LibrarySong):PreviewSelection=>({songID:song.id,label:song.title||'歌曲 '+song.id});
-  const songPreviewReason=(song:LibrarySong)=>song.policy==='blocked'?'歌曲已屏蔽，请先解除屏蔽。':!song.resource?'尚不知道对应资源，请先更新曲库。':'';
+  const songPreviewReason=(song:LibrarySong)=>song.policy==='blocked'?'歌曲已屏蔽，请先解除屏蔽。':!song.resource?'尚未识别视频资源。请先下载歌曲，或开启加速后在游戏中播放。':'';
   const songOperations=(song:LibrarySong,menu=false)=>{
     const r=resources[song.resource],unavailable=disabled||!!page.data?.videoError||s.batch.running||!!r?.local||song.policy==='blocked';
     return <>{previewAction(songPreview(song),songPreviewReason(song),menu)}{menu?<MenuItem icon={<ArrowDownloadRegular/>} disabled={unavailable} onClick={()=>download({songID:song.id})}>下载歌曲</MenuItem>:<Tooltip content="下载歌曲" relationship="label"><Button size="small" appearance="subtle" icon={<ArrowDownloadRegular/>} aria-label="下载歌曲" disabled={unavailable} onClick={()=>download({songID:song.id})}/></Tooltip>}{fileActions(r,menu)}</>;

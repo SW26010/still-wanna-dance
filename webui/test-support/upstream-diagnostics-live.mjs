@@ -20,8 +20,7 @@ try {
   expect(started.ok()).toBe(true);
   expect(started.request().postDataJSON()).toEqual({});
   await expect(page.getByRole('button',{name:'开始连通性检测',exact:true})).toBeEnabled();
-  await expect(page.locator('.diagnostic-rows p')).toHaveCount(5);
-  await expect(page.getByText('未使用（已有可用清单）',{exact:false})).toHaveCount(2);
+  await expect(page.locator('.diagnostic-rows p')).toHaveText([/歌曲列表 · Udon：可连接/, /播放地址 · CF：可连接/, /视频下载.*可连接/]);
   await expect(page.locator('.diagnostic-rows')).not.toContainText('连接失败');
   await expect(page.locator('.diagnostic-rows')).toContainText('响应时间');
   await expect(page.locator('.diagnostic-rows')).not.toContainText('估计');
@@ -32,7 +31,8 @@ try {
   await page.screenshot({path:join(output,'active-proxy.png'),fullPage:true});
   await page.goto(base+'/#/home');
   const home=page.locator('.upstream-card');
-  await expect(home.getByText('SOCKS5',{exact:true})).toBeVisible();
+  const title=home.getByRole('link',{name:'网络上游：SOCKS5',exact:true});
+  await expect(title).toBeVisible();
   for(const name of ['歌曲列表','播放地址','视频下载'])await expect(home.getByRole('button',{name:new RegExp('检测'+name)})).toHaveText(new RegExp(name+'：\\d+ ms'));
   await page.evaluate(()=>new Promise((resolve,reject)=>{
     const stream=window.upstreamEvidenceStream=new EventSource('/api/network/connectivity/events');
@@ -59,8 +59,8 @@ try {
   const after=await page.evaluate(()=>window.upstreamEvidence);
   for(const operation of ['catalog','playback_url','resource'])expect(after.results.some(row=>row.operation===operation&&row.state==='available')).toBe(true);
   await page.evaluate(()=>window.upstreamEvidenceStream.close());
-  await home.getByRole('link',{name:'上游',exact:true}).click();
-  await expect(page).toHaveURL(/#network-tests$/);
+  await title.click();
+  await expect(page).toHaveURL(/#\/network$/);
   await expect(page.getByRole('heading',{name:'连通性检测',exact:true})).toBeVisible();
   await page.goto(base+'/#/library');
   await expect(page.getByRole('list',{name:'曲库封面'})).toContainText('canonical Udon metadata');

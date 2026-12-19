@@ -211,19 +211,19 @@ test('blocked or unknown songs do not prepare; preparation errors stay in previe
   songs[0].resource='';
   // The fixture only inferred normal; replace the whole response policy through its typed source.
   Object.assign(songs[1],{policy:'blocked'});
-  await page.route('**/api/library/preview',route=>route.fulfill({status:400,json:{error:'当前资源不可用，请更新曲库。'}}));
+  await page.route('**/api/library/preview',route=>route.fulfill({status:400,json:{error:'当前资源没有可用地址，也无法通过歌曲获取此版本'}}));
   await page.goto('/#/library');
   const buttons=page.getByRole('table',{name:'曲库歌曲'}).getByRole('button',{name:'预览',exact:true});
   await expect(buttons.nth(0)).toBeDisabled();await expect(buttons.nth(1)).toBeDisabled();
   await buttons.nth(0).hover();
-  await expect(page.getByRole('tooltip')).toHaveText('尚不知道对应资源，请先更新曲库。');
+  await expect(page.getByRole('tooltip')).toHaveText('尚未识别视频资源。请先下载歌曲，或开启加速后在游戏中播放。');
   await buttons.nth(1).focus();
   await expect(page.getByRole('tooltip')).toHaveText('歌曲已屏蔽，请先解除屏蔽。');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Space');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await buttons.nth(2).click();
-  await expect(page.getByRole('dialog')).toContainText('当前资源不可用，请更新曲库。');
+  await expect(page.getByRole('dialog')).toContainText('当前资源没有可用地址，也无法通过歌曲获取此版本');
   await expect(page.getByLabel('曲库预览播放器')).not.toHaveAttribute('src');
 });
 

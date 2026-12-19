@@ -7,6 +7,13 @@
     {
       "path": "internal/console/assets/webui/app.js",
       "kind": "large-text",
+      "bytes": 1323347,
+      "sha256": "4757a4d98b4d46e92f65384a816a37ff737276fb2cf0d5c26e8eb3b62a636ee1",
+      "reason": "离线 WebUI 的歌曲列表检测仅显示 HTTPS Udon，并更新缺少视频资源映射时的预览提示。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
       "bytes": 1322161,
       "sha256": "664a5cae72e0d5bd80d9e59308a6670e733801968db9109434bfc9c30e9ccd5f",
       "reason": "离线 WebUI 在按下曲库预览遮罩时保留对话框焦点，关闭后由 Fluent 恢复触发按钮焦点。"

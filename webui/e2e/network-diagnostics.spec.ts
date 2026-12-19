@@ -11,14 +11,12 @@ test('a single check after the first full check is canceled still lists all proj
   await page.locator('.upstream-card').getByRole('button',{name:/检测歌曲列表/}).click();
   const results=[
     {operation:'catalog',entry:'api',state:'failed',scheme:'https',reason:'timeout',observedAt:'2026-10-30T12:00:00Z'},
-    {operation:'catalog',entry:'api-http',state:'available',scheme:'http',latencyMS:42,observedAt:'2026-10-30T12:00:00Z'},
   ];
   Object.assign(api.diagnostics.connectivity,{revision:api.diagnostics.connectivity.revision+1,running:false,phase:'completed',results,lastResult:{finished:'2026-10-30T12:00:00Z',results}});
   await api.emit('connectivity');
   await navigate(page,'网络');
   const rows=page.locator('.diagnostic-rows');
   await expect(rows).toContainText('歌曲列表 · Udon：连接失败 · 请求超时 · HTTPS');
-  await expect(rows).toContainText('歌曲列表 · Udon HTTP：可连接 · 响应时间 42 ms · HTTP');
   await expect(rows).toContainText('播放地址：尚未检测');
   await expect(rows).toContainText('视频下载：尚未检测');
 });
@@ -149,7 +147,7 @@ for(const backend of ['external-socks5','mihomo'] as const)test(`diagnostics use
   await expect(page.getByText('检测上游：'+(backend==='mihomo'?'Mihomo':'SOCKS5'),{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'开始连通性检测'}).click();
   await expect(page.getByRole('button',{name:'停止并放弃连通性检测'})).toBeEnabled();
-  const results=[{operation:'catalog',entry:'api',state:'available',scheme:'http',latencyMS:42},{operation:'catalog',entry:'kiva',state:'failed',reason:'timeout'}];
+  const results=[{operation:'catalog',entry:'api',state:'available',scheme:'https',latencyMS:42}];
   const finished='2026-10-30T12:00:00Z';
   Object.assign(api.diagnostics.connectivity,{revision:3,running:false,phase:'completed',finished,results,lastResult:{finished,results}});
   await api.emit('connectivity');
@@ -163,8 +161,7 @@ for(const backend of ['external-socks5','mihomo'] as const)test(`diagnostics use
   await expect(times).toHaveCount(2);
   const previousTimes=await times.allTextContents();
   await navigate(page,'加速');await navigate(page,'网络');
-  await expect(page.getByText('歌曲列表 · Udon：可连接 · 响应时间 42 ms · HTTP',{exact:true})).toBeVisible();
-  await expect(page.getByText('歌曲列表 · Kiva：连接失败 · 请求超时',{exact:true})).toBeVisible();
+  await expect(page.getByText('歌曲列表 · Udon：可连接 · 响应时间 42 ms · HTTPS',{exact:true})).toBeVisible();
   await expect(page.getByText('16.00 Mbps',{exact:true})).toBeVisible();
   await expect(times).toHaveText(previousTimes);
   await page.getByRole('button',{name:'开始连通性检测'}).click();

@@ -36,7 +36,7 @@ function NetworkFields({editor}:{editor:SettingsEditor}) {
       {!['direct','proxy'].includes(d.upstreamMode)&&<option value={d.upstreamMode}>无效值：{d.upstreamMode||'空'}</option>}
       <option value="direct">直连</option><option value="proxy">代理</option></Select></ValidationField>
 
-    {d.upstreamMode==='direct' && <ValidationField name="directPresetIPs" label="直连候选 IP" hint="每行一个公网 IPv4 或 IPv6 地址，留空使用内置列表。歌曲主清单、播放地址解析和视频下载共用。">
+    {d.upstreamMode==='direct' && <ValidationField name="directPresetIPs" label="直连候选 IP" hint="每行一个公网 IPv4 或 IPv6 地址，留空使用内置列表。歌曲清单、播放地址解析和视频下载共用。">
       <Textarea name="directPresetIPs" rows={4} resize="vertical" disabled={locked} spellCheck={false}
         value={d.directPresetIPs} onChange={(_,v)=>update({directPresetIPs:v.value})} placeholder="使用内置列表" />
     </ValidationField>}

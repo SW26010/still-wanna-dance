@@ -126,7 +126,7 @@ func TestNetworkCalibrationSharesMetadataTraversal(t *testing.T) {
 	c := testConsole(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	catalog := cacheproxy.Catalog{Source: cacheproxy.UdonCatalogURL, Revision: "20261031000000"}
+	catalog := cacheproxy.Catalog{Revision: "20261031000000"}
 	for id := int64(1); id <= 6; id++ {
 		catalog.Songs = append(catalog.Songs, cacheproxy.CatalogSong{ID: id})
 	}

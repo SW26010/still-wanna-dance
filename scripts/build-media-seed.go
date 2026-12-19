@@ -1,16 +1,16 @@
 //go:build ignore
 
-// Run with explicit inputs; never fetches catalogs or stores signed URLs.
+// Build from one saved Udon response and the local media projection.
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 
@@ -21,7 +21,7 @@ import (
 func main() {
 	version := flag.String("version", "", "distribution snapshot version (YYYYMMDDhhmmss)")
 	out := flag.String("out", "data/media-seed/media-seed.json", "output file")
-	reference := flag.String("reference", "", "optional sanitized local snapshot from export-media-seed.py")
+	reference := flag.String("reference", "", "required sanitized local snapshot from export-media-seed.py")
 	flag.Parse()
 	if err := generate(*version, *out, *reference, flag.Args()); err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -33,93 +33,56 @@ func generate(version, out, reference string, inputs []string) error {
 	if _, err := catalogmeta.ParseTime(version); err != nil {
 		return err
 	}
-	if len(inputs) == 0 {
-		return fmt.Errorf("provide the saved catalog input files")
+	if len(inputs) != 1 || reference == "" {
+		return fmt.Errorf("provide one saved Udon catalog and -reference from export-media-seed.py")
 	}
-	type candidate struct {
-		catalog catalogmeta.Catalog
-		source  mediaseed.Source
+	udon, err := os.ReadFile(inputs[0])
+	if err != nil {
+		return err
 	}
-	var candidates []candidate
-	for _, path := range inputs {
-		body, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		c, err := catalogmeta.Parse(body)
-		if err != nil {
-			return fmt.Errorf("%s: %w", path, err)
-		}
-		hash := sha256.Sum256(body)
-		candidates = append(candidates, candidate{c, mediaseed.Source{Name: filepath.Base(path), Revision: c.Revision, SHA256: hex.EncodeToString(hash[:])}})
+	catalog, err := catalogmeta.Parse(udon)
+	if err != nil {
+		return fmt.Errorf("%s: %w", inputs[0], err)
 	}
-	sort.Slice(candidates, func(i, j int) bool {
-		if candidates[i].catalog.Revision != candidates[j].catalog.Revision {
-			return candidates[i].catalog.Revision > candidates[j].catalog.Revision
-		}
-		return candidates[i].source.Name < candidates[j].source.Name
-	})
-	seed := mediaseed.Snapshot{Version: version}
-	media := map[string]*int64{}
-	versions := map[int64]string{}
-	mappings := map[int64]string{}
-	for _, v := range candidates {
-		seed.Sources = append(seed.Sources, v.source)
-		if v.catalog.Udon {
-			continue
-		}
-		for _, song := range v.catalog.Entries {
-			media[song.Checksum] = nil
-			if previous, ok := mappings[song.ID]; ok {
-				if versions[song.ID] == v.catalog.Revision && previous != song.Checksum {
-					return fmt.Errorf("same-version MD5 conflict for song %d", song.ID)
-				}
-				continue
-			}
-			mappings[song.ID], versions[song.ID] = song.Checksum, v.catalog.Revision
-		}
+	projection, err := os.ReadFile(reference)
+	if err != nil {
+		return err
 	}
-	if reference != "" {
-		body, err := os.ReadFile(reference)
-		if err != nil {
-			return err
-		}
-		var snapshot mediaseed.Snapshot
-		decoder := json.NewDecoder(strings.NewReader(string(body)))
-		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&snapshot); err != nil {
-			return err
-		}
-		if _, err := catalogmeta.ParseTime(snapshot.Version); err != nil {
-			return err
-		}
-		for _, resource := range snapshot.Media {
-			decoded, err := hex.DecodeString(resource.MD5)
-			if err != nil || len(decoded) != 16 || strings.ToLower(resource.MD5) != resource.MD5 || (resource.ByteSize != nil && *resource.ByteSize <= 0) {
-				return fmt.Errorf("invalid reference media")
-			}
-			media[resource.MD5] = resource.ByteSize
-		}
-		for _, mapping := range snapshot.SongMedia {
-			if _, exists := media[mapping.MD5]; !exists || mapping.ID <= 0 {
-				return fmt.Errorf("invalid reference mapping")
-			}
-			mappings[mapping.ID] = mapping.MD5
-		}
-		hash := sha256.Sum256(body)
-		seed.Sources = append(seed.Sources, mediaseed.Source{Name: "local-media-projection", Revision: snapshot.Version, SHA256: hex.EncodeToString(hash[:])})
+	// Udon has no checksums. Preserve historical mappings even when the
+	// corresponding song is no longer in the current catalog.
+	var seed mediaseed.Snapshot
+	decoder := json.NewDecoder(bytes.NewReader(projection))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&seed); err != nil {
+		return err
 	}
-	if len(media) == 0 {
-		return fmt.Errorf("no MD5 resources in inputs")
+	if _, err := catalogmeta.ParseTime(seed.Version); err != nil {
+		return err
 	}
-	for md5, size := range media {
-		seed.Media = append(seed.Media, mediaseed.Media{MD5: md5, ByteSize: size})
+	if len(seed.Media) == 0 {
+		return fmt.Errorf("no MD5 resources in reference")
+	}
+	media := make(map[string]bool, len(seed.Media))
+	for _, resource := range seed.Media {
+		key := resource.MD5
+		decoded, err := hex.DecodeString(key)
+		if err != nil || len(decoded) != 16 || strings.ToLower(key) != key || media[key] || (resource.ByteSize != nil && *resource.ByteSize <= 0) {
+			return fmt.Errorf("invalid or duplicate reference media")
+		}
+		media[key] = true
 	}
 	sort.Slice(seed.Media, func(i, j int) bool { return seed.Media[i].MD5 < seed.Media[j].MD5 })
-	for id, md5 := range mappings {
-		seed.SongMedia = append(seed.SongMedia, mediaseed.Mapping{ID: id, MD5: md5})
-	}
 	sort.Slice(seed.SongMedia, func(i, j int) bool { return seed.SongMedia[i].ID < seed.SongMedia[j].ID })
+	for i, mapping := range seed.SongMedia {
+		if !media[mapping.MD5] || mapping.ID <= 0 || (i > 0 && seed.SongMedia[i-1].ID == mapping.ID) {
+			return fmt.Errorf("invalid or duplicate reference mapping")
+		}
+	}
+	seed.Sources = []mediaseed.Source{
+		{Name: "udon.json", Revision: catalog.Revision, SHA256: fmt.Sprintf("%x", sha256.Sum256(udon))},
+		{Name: "local-media-projection", Revision: seed.Version, SHA256: fmt.Sprintf("%x", sha256.Sum256(projection))},
+	}
+	seed.Version = version
 	body, err := json.MarshalIndent(seed, "", "  ")
 	if err != nil {
 		return err

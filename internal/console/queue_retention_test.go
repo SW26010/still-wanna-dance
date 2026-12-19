@@ -34,9 +34,10 @@ func queueRetentionFixture(t *testing.T, limit int64, beforeDownload ...func()) 
 		serveTestVideo(w, r, data)
 	}))
 	t.Cleanup(origin.Close)
+	seedTestMedia(t, c, map[int]string{1: body})
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/catalog" {
-			writeTestMD5Catalog(w, map[int]string{1: body})
+			writeTestCatalog(w, map[int]string{1: body})
 			return
 		}
 		calls.Add(1)
@@ -53,7 +54,7 @@ func queueRetentionFixture(t *testing.T, limit int64, beforeDownload ...func()) 
 	}))
 	t.Cleanup(api.Close)
 	c.apiBase = api.URL
-	c.checksumURL = api.URL + "/catalog"
+	c.catalogURL = api.URL + "/catalog"
 	c.client.Transport = http.DefaultTransport
 	cfg := fixtureCacheConfig()
 	cfg.Work = c.work

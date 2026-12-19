@@ -107,7 +107,7 @@ type Console struct {
 	closing             bool
 	client              *http.Client
 	covers              songCoverCache
-	checksumURL         string
+	catalogURL          string
 	apiBase             string
 	dns                 directResolver
 	upstreamDial        upstreamDialFunc
@@ -180,7 +180,7 @@ func newConsoleWithWorkError(configPath, address string, dns directResolver, wor
 	}
 	c.work, c.workOpenError = work, workErr
 	c.videoPort, c.httpsPort = 80, 443
-	c.apiBase, c.checksumURL = playbacksource.DefaultBaseURL, cacheproxy.UdonCatalogURL
+	c.apiBase, c.catalogURL = playbacksource.DefaultBaseURL, cacheproxy.UdonCatalogURL
 	c.previewKey = rand.Text()
 	c.dns = dns
 	c.resources = upstreamrequest.NewResources()

@@ -161,7 +161,7 @@ func TestIndependentPathsRejectCleanupOverCoreData(t *testing.T) {
 func TestIndependentLibraryReadsAndDeletionScope(t *testing.T) {
 	cfg := independentConfig(t)
 	key := strings.Repeat("a", 32)
-	if err := cfg.Store.SyncCatalog(t.Context(), testCandidate("20261026000000", CatalogSong{ID: 42, MD5: key})); err != nil {
+	if err := cfg.Store.seedTestCatalog(t.Context(), testCandidate("20261026000000", CatalogSong{ID: 42, MD5: key})); err != nil {
 		t.Fatal(err)
 	}
 	writeTestFile(t, cfg.videoFile(key), "shared complete video")
@@ -177,7 +177,7 @@ func TestIndependentLibraryReadsAndDeletionScope(t *testing.T) {
 	// Same bytes and song metadata, different database: old page stamp cannot
 	// delete a file under the new database's associations and preferences.
 	other := independentConfig(t)
-	if err := other.Store.SyncCatalog(t.Context(), testCandidate("20261026000000", CatalogSong{ID: 42, MD5: key})); err != nil {
+	if err := other.Store.seedTestCatalog(t.Context(), testCandidate("20261026000000", CatalogSong{ID: 42, MD5: key})); err != nil {
 		t.Fatal(err)
 	}
 	other.VideoDir = cfg.VideoDir

@@ -69,7 +69,7 @@ func newGatewayTestConsole(t *testing.T, config, address, hosts string) *Console
 	c.lookupGameHost = func(context.Context, string, string) ([]netip.Addr, error) {
 		return []netip.Addr{ip}, nil
 	}
-	c.videoPort, c.httpsPort, c.checksumURL = 0, 0, ""
+	c.videoPort, c.httpsPort, c.catalogURL = 0, 0, ""
 	return c
 }
 
@@ -238,9 +238,10 @@ func TestBatchWorksWithoutCDNAndReusesCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.service = engine
+	seedTestMedia(t, c, map[int]string{1: body, 2: "unavailable"})
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/catalog" {
-			writeTestMD5Catalog(w, map[int]string{1: body, 2: "unavailable"})
+			writeTestCatalog(w, map[int]string{1: body, 2: "unavailable"})
 			return
 		}
 		if r.URL.Query().Get("id") == "2" {
@@ -257,7 +258,7 @@ func TestBatchWorksWithoutCDNAndReusesCache(t *testing.T) {
 	}))
 	defer api.Close()
 	c.apiBase = api.URL
-	c.checksumURL = api.URL + "/catalog"
+	c.catalogURL = api.URL + "/catalog"
 	c.client.Transport = http.DefaultTransport
 	for run := 0; run < 2; run++ {
 		if err = c.startBatch(); err != nil {
@@ -300,7 +301,7 @@ func TestCancelBatchAndStopCDNAreIndependent(t *testing.T) {
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { close(started); <-r.Context().Done() }))
 	defer api.Close()
 	c.apiBase = api.URL
-	c.checksumURL = api.URL + "/catalog"
+	c.catalogURL = api.URL + "/catalog"
 	c.client.Transport = http.DefaultTransport
 	if err := c.start(); err != nil {
 		t.Fatal(err)
@@ -332,7 +333,7 @@ func TestLiveIndependentDNS(t *testing.T) {
 		t.Skip("opt-in network check")
 	}
 	c := testConsole(t)
-	c.checksumURL = "https://x.kiva.moe/api/v2/wanna/songs"
+	c.catalogURL = cacheproxy.UdonCatalogURL
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	catalog, err := c.fetchCatalogSnapshot(ctx)

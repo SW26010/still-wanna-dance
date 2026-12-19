@@ -38,7 +38,7 @@ func (s *Store) PreparePreview(ctx context.Context, paths LibraryPaths, input Do
 		}
 		err = s.db.QueryRowContext(ctx, "SELECT md5 FROM song_media WHERE song_id=?", id).Scan(&target.Resource)
 		if errors.Is(err, sql.ErrNoRows) {
-			return PreviewTarget{}, errors.New("当前尚不知道这首歌曲对应的资源，请先更新曲库")
+			return PreviewTarget{}, errors.New("尚未识别视频资源。请先下载歌曲，或开启加速后在游戏中播放。")
 		}
 		if err != nil {
 			return PreviewTarget{}, s.storageError(err)

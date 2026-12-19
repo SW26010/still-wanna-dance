@@ -33,7 +33,7 @@ func cachedResourcePolicies(t testing.TB, s *Server) map[string]resourcePolicy {
 func TestRetentionReusesUnchangedResourcePolicies(t *testing.T) {
 	s := retentionChangeEngine(t)
 	const key = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	if err := s.Store.SyncCatalog(t.Context(), testCandidate("20261115000000", CatalogSong{ID: 1, MD5: key})); err != nil {
+	if err := s.Store.seedTestCatalog(t.Context(), testCandidate("20261115000000", CatalogSong{ID: 1, MD5: key})); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Store.SetSongPolicy(t.Context(), 1, SongFavorite); err != nil {
@@ -58,7 +58,7 @@ func TestRetentionReusesUnchangedResourcePolicies(t *testing.T) {
 func TestUnchangedSongMappingKeepsRetentionPolicies(t *testing.T) {
 	s := retentionChangeEngine(t)
 	const key = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	if err := s.Store.SyncCatalog(t.Context(), testCandidate("20261115000000", CatalogSong{ID: 1, MD5: key})); err != nil {
+	if err := s.Store.seedTestCatalog(t.Context(), testCandidate("20261115000000", CatalogSong{ID: 1, MD5: key})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.resourcePolicies(t.Context()); err != nil {
@@ -88,7 +88,7 @@ func TestGETConsumptionReclaimsOnlyAffectedResource(t *testing.T) {
 			s.cfg.LocalProtectionGrace = 0
 			const affected = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 			const unrelated = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-			if err := s.Store.SyncCatalog(t.Context(), testCandidate("20261115000000", CatalogSong{ID: 1, MD5: affected}, CatalogSong{ID: 2, MD5: unrelated})); err != nil {
+			if err := s.Store.seedTestCatalog(t.Context(), testCandidate("20261115000000", CatalogSong{ID: 1, MD5: affected}, CatalogSong{ID: 2, MD5: unrelated})); err != nil {
 				t.Fatal(err)
 			}
 			for _, id := range []int64{1, 2} {

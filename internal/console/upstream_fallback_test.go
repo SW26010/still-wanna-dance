@@ -14,7 +14,6 @@ import (
 	"testing/synctest"
 	"time"
 
-	"still-wanna-dance/internal/catalogmeta"
 	"still-wanna-dance/internal/upstreamrequest"
 	"still-wanna-dance/internal/upstreamstate"
 )
@@ -131,7 +130,7 @@ func TestPrimaryCatalogSharesFirstValidatedRead(t *testing.T) {
 			c.settings.UpstreamMode = "direct"
 			read := make(chan error, 1)
 			go func() {
-				list, err := c.fetchCatalogSource(t.Context(), catalogmeta.UdonURL)
+				list, err := c.fetchCatalogSnapshot(t.Context())
 				if err == nil && len(list.Songs) != 1 {
 					err = errors.New("missing song")
 				}
@@ -139,7 +138,7 @@ func TestPrimaryCatalogSharesFirstValidatedRead(t *testing.T) {
 			}()
 			diagnostic := make(chan bool, 1)
 			go func() {
-				r, id, _ := c.connectivityAccess().Catalog(t.Context(), "api")
+				r, id, _ := c.connectivityAccess().Catalog(t.Context())
 				diagnostic <- r.State == "available" && id == 42
 			}()
 			ctx, cancel := context.WithCancel(t.Context())
@@ -165,11 +164,11 @@ func TestPrimaryCatalogSharesFirstValidatedRead(t *testing.T) {
 				t.Error("foreground tried an unmeasured path")
 				return nil, io.EOF
 			})})
-			if _, err := c.fetchCatalogSource(t.Context(), catalogmeta.UdonURL); err != nil || calls.Load() != 4 {
+			if _, err := c.fetchCatalogSnapshot(t.Context()); err != nil || calls.Load() != 4 {
 				t.Fatalf("warm validation fallback: calls=%d err=%v", calls.Load(), err)
 			}
 			allFailed.Store(true)
-			if _, err := c.fetchCatalogSource(t.Context(), catalogmeta.UdonURL); err == nil || calls.Load() != 6 {
+			if _, err := c.fetchCatalogSnapshot(t.Context()); err == nil || calls.Load() != 6 {
 				t.Fatalf("failed verified paths: calls=%d err=%v", calls.Load(), err)
 			}
 		})
@@ -257,7 +256,7 @@ func TestColdCatalogCancellationStopsDiscovery(t *testing.T) {
 		t.Fatal("canceled discovery attempted an HTTP request")
 		return nil, nil
 	})}
-	c.client.Transport, c.checksumURL = channels, "https://catalog.invalid/list"
+	c.client.Transport, c.catalogURL = channels, "https://catalog.invalid/list"
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if _, err := c.fetchCatalogSnapshot(ctx); !errors.Is(err, context.Canceled) || channels.ready.Load() {
@@ -285,7 +284,7 @@ func TestColdCatalogFallsBackAfterTLSFailure(t *testing.T) {
 	var first, second atomic.Int32
 	good := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		second.Add(1)
-		writeTestMD5Catalog(w, map[int]string{42: "video"})
+		writeTestCatalog(w, map[int]string{42: "video"})
 	}))
 	defer good.Close()
 	// Accept TCP, then close during the TLS handshake, matching the real EOF.
@@ -309,7 +308,7 @@ func TestColdCatalogFallsBackAfterTLSFailure(t *testing.T) {
 		return (&net.Dialer{}).DialContext(ctx, network, bad.Addr().String())
 	}
 	defer failed.CloseIdleConnections()
-	c.checksumURL = good.URL
+	c.catalogURL = good.URL
 	c.client = good.Client()
 	c.client.Transport = &coldBusinessChannels{RoundTripper: failed, channels: []upstreamrequest.Candidate{
 		{ID: "direct/fixture/::1", Mode: "direct", Transport: failed},
@@ -331,7 +330,7 @@ func TestColdDirectBusinessDiscoversPath(t *testing.T) {
 			origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				requests.Add(1)
 				if operation == "catalog" {
-					writeTestMD5Catalog(w, map[int]string{42: "video"})
+					writeTestCatalog(w, map[int]string{42: "video"})
 				} else {
 					http.Redirect(w, r, playback, http.StatusFound)
 				}
@@ -348,8 +347,8 @@ func TestColdDirectBusinessDiscoversPath(t *testing.T) {
 			c.client.Transport.(interface{ Retire() }).Retire()
 			c.client, c.settings = client, s
 			c.apiBase = strings.Replace(origin.URL, "127.0.0.1", "catalog.invalid", 1)
-			c.checksumURL = c.apiBase + "/catalog"
-			current := client.Transport.(upstreamrequest.Candidates).Current(c.checksumURL)
+			c.catalogURL = c.apiBase + "/catalog"
+			current := client.Transport.(upstreamrequest.Candidates).Current(c.catalogURL)
 			if len(current) != 0 || dns.queries.Load() != 0 || c.monitor != nil {
 				t.Fatal("fixture is not cold direct")
 			}

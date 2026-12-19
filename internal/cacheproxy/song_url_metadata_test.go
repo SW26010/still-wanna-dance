@@ -37,7 +37,7 @@ func TestResolvePlaybackRecordsSharedMediaWithoutDownload(t *testing.T) {
 		return transport.RoundTrip(r)
 	})
 	ctx := context.Background()
-	if err := s.Store.SyncCatalog(ctx, testCandidate("20261015000000", CatalogSong{ID: 42, MD5: key})); err != nil {
+	if err := s.Store.seedTestCatalog(ctx, testCandidate("20261015000000", CatalogSong{ID: 42, MD5: key})); err != nil {
 		t.Fatal(err)
 	}
 	var size sql.NullInt64

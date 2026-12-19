@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"math"
 	"sort"
-	"strings"
 	"time"
 
 	"still-wanna-dance/internal/catalogmeta"
@@ -18,7 +17,7 @@ var ErrInvalidCatalogMapping = catalogmeta.ErrInvalidMapping
 // values independently from zero, false, and the empty string.
 type CatalogSong struct {
 	ID            int64           `json:"id"`
-	MD5           string          `json:"checksum"`
+	MD5           string          `json:"-"`
 	Name          *string         `json:"name"`
 	Artist        *string         `json:"artist"`
 	Dancer        *string         `json:"dancer"`
@@ -38,98 +37,61 @@ type CatalogSong struct {
 }
 
 type Catalog struct {
-	Revision   string
-	Source     string
-	Songs      []CatalogSong
-	ObservedAt time.Time
+	Revision string
+	Songs    []CatalogSong
 }
 
-// ParseCatalogTime reads the civil timestamp supplied by all three catalog
-// endpoints. They publish YYYYMMDDhhmmss without an offset, at second precision.
-// UTC here is a common comparison axis, not a claim about the publisher's zone.
 func ParseCatalogTime(value string) (time.Time, error) {
 	return catalogmeta.ParseTime(value)
 }
 
-// ParseCatalog adapts Udon and both backup envelopes to the Udon song schema.
-// Malformed candidates are rejected as a whole, never partially committed.
-func ParseCatalog(body []byte, source string) (Catalog, error) {
+// ParseCatalog validates the complete Udon response before publication.
+func ParseCatalog(body []byte) (Catalog, error) {
 	base, err := catalogmeta.Parse(body)
-	c := Catalog{Revision: base.Revision, Source: source, ObservedAt: time.Now()}
+	c := Catalog{Revision: base.Revision}
 	if err != nil {
 		return c, err
 	}
-	// Parse validates every identity before optional metadata so metadata errors
-	// cannot mask invalid or duplicate ID/MD5 mappings in the catalog.
 	c.Songs = make([]CatalogSong, 0, len(base.Entries))
 	for _, entry := range base.Entries {
-		var fields catalogSongFields
+		var fields struct {
+			CatalogSong
+			SkipRandom    *catalogFlag `json:"skip_random"`
+			DisablePublic *catalogFlag `json:"disable_public"`
+		}
 		if err := json.Unmarshal(entry.Raw, &fields); err != nil {
 			return c, fmt.Errorf("清单资料格式无效: %w", err)
 		}
-		song, err := fields.song(base.Udon)
-		if err != nil {
-			return c, fmt.Errorf("清单资料格式无效: %w", err)
+		song := fields.CatalogSong
+		song.SkipRandom, song.DisablePublic = (*bool)(fields.SkipRandom), (*bool)(fields.DisablePublic)
+		song.GroupName, song.Major = entry.GroupName, entry.Major
+		if string(song.ShaderMotion) == `""` {
+			song.ShaderMotion = json.RawMessage("[]")
 		}
-		song.MD5, song.GroupName, song.Major = entry.Checksum, entry.GroupName, entry.Major
+		if string(song.Tags) == "null" {
+			song.Tags = json.RawMessage("[]")
+		}
 		c.Songs = append(c.Songs, song)
 	}
-	c, err = normalizeCatalog(c)
-	return c, err
+	return normalizeCatalog(c)
 }
 
-// Only the fields whose names or types differ between envelopes need deferred
-// decoding. Common metadata is decoded directly, without a map/JSON round trip.
-type catalogSongFields struct {
-	CatalogSong
-	DoubleWidth         json.RawMessage `json:"double_width"`
-	SkipRandom          json.RawMessage `json:"skip_random"`
-	DisablePublic       json.RawMessage `json:"disable_public"`
-	ShaderMotion        json.RawMessage `json:"shader_motion"`
-	BackupDoubleWidth   json.RawMessage `json:"doubleWidth"`
-	BackupSkipRandom    json.RawMessage `json:"skipRandom"`
-	BackupDisablePublic json.RawMessage `json:"disablePublic"`
-	BackupShaderMotion  json.RawMessage `json:"shaderMotion"`
-}
+// Udon also encodes skip_random and disable_public as zero or one.
+type catalogFlag bool
 
-func (f catalogSongFields) song(udon bool) (CatalogSong, error) {
-	song := f.CatalogSong
-	doubleWidth, skipRandom, disablePublic := f.DoubleWidth, f.SkipRandom, f.DisablePublic
-	song.ShaderMotion = f.ShaderMotion
-	if !udon {
-		doubleWidth, skipRandom, disablePublic = f.BackupDoubleWidth, f.BackupSkipRandom, f.BackupDisablePublic
-		song.ShaderMotion = f.BackupShaderMotion
-	} else if string(song.ShaderMotion) == `""` {
-		song.ShaderMotion = json.RawMessage("[]")
+func (f *catalogFlag) UnmarshalJSON(raw []byte) error {
+	switch string(raw) {
+	case "0", "1":
+		*f = raw[0] == '1'
+		return nil
+	default:
+		return json.Unmarshal(raw, (*bool)(f))
 	}
-	for _, field := range []struct {
-		raw     json.RawMessage
-		target  **bool
-		numeric bool
-	}{
-		{doubleWidth, &song.DoubleWidth, false},
-		{skipRandom, &song.SkipRandom, udon},
-		{disablePublic, &song.DisablePublic, udon},
-	} {
-		if len(field.raw) == 0 {
-			continue
-		}
-		if field.numeric && (string(field.raw) == "0" || string(field.raw) == "1") {
-			value := string(field.raw) == "1"
-			*field.target = &value
-		} else if err := json.Unmarshal(field.raw, field.target); err != nil {
-			return song, err
-		}
-	}
-	if string(bytes.TrimSpace(song.Tags)) == "null" {
-		song.Tags = json.RawMessage("[]")
-	}
-	return song, nil
 }
 
 func normalizeCatalog(c Catalog) (Catalog, error) {
-	if c.Source == "" || len(c.Songs) == 0 {
-		return c, fmt.Errorf("清单为空或来源无效")
+	if len(c.Songs) == 0 {
+		return c, fmt.Errorf("清单为空")
 	}
 	if _, err := ParseCatalogTime(c.Revision); err != nil {
 		return c, err
@@ -138,12 +100,10 @@ func normalizeCatalog(c Catalog) (Catalog, error) {
 	sort.Slice(c.Songs, func(i, j int) bool { return c.Songs[i].ID < c.Songs[j].ID })
 	for i := range c.Songs {
 		s := &c.Songs[i]
-		s.MD5 = strings.ToLower(s.MD5)
-		if s.ID <= 0 || (s.MD5 != "" && !catalogmeta.ValidIdentity(s.ID, s.MD5)) || (i > 0 && c.Songs[i-1].ID == s.ID) {
+		if s.ID <= 0 || (i > 0 && c.Songs[i-1].ID == s.ID) {
 			return c, fmt.Errorf("%w: %d", ErrInvalidCatalogMapping, s.ID)
 		}
-		// Udon serializes Unity single-precision volume with fewer decimal
-		// digits than the backups. Compare/store their shared float32 value.
+		// Preserve Unity single-precision volume.
 		if s.Volume != nil {
 			v := float64(float32(*s.Volume))
 			if math.IsInf(v, 0) || math.IsNaN(v) {

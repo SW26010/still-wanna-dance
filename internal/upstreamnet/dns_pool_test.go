@@ -33,10 +33,10 @@ func TestUdonPresetsShareDNSMembershipOnlyAtEligibleEndpoints(t *testing.T) {
 		check := func(dns ...string) {
 			t.Helper()
 			for target, presets := range map[string][]string{
-				catalogmeta.UdonURL:      defaultDirectPresetIPs,
-				play:                     defaultDirectPresetIPs,
-				catalogmeta.UdonHTTPURL:  nil,
-				"http://api.udon.dance/": nil,
+				catalogmeta.UdonURL:                    defaultDirectPresetIPs,
+				play:                                   defaultDirectPresetIPs,
+				"http://api.udon.dance/Api/Songs/list": nil,
+				"http://api.udon.dance/":               nil,
 				"http://api.udon.dance:8080/Api/Songs/play": nil,
 				"http://api.udon.dance/Api/Songs/%70lay":    nil,
 			} {

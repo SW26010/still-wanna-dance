@@ -14,25 +14,22 @@ func TestProbesUseFixedProtocolsAndPreserveEvidence(t *testing.T) {
 		calls = append(calls, r.URL.Scheme)
 		return fixture(r)
 	}))
-	for _, route := range routeIDs(Catalog) {
-		o, id, _ := probeCatalogData(context.Background(), []*http.Client{client}, DefaultPolicy(), route)
-		want := "https"
-		if route == "api-http" {
-			want = "http"
-		}
-		if o.state != "available" || o.scheme != want || id <= 0 {
-			t.Fatal(o, id)
-		}
+	catalog, id := probeCatalog(t.Context(), client, DefaultPolicy())
+	if catalog.state != "available" || catalog.scheme != "https" || id <= 0 {
+		t.Fatal(catalog, id)
 	}
 	o, sample, result := probePlaybackResponse(context.Background(), client, DefaultPolicy(), 42, playbackRoutes[0])
 	if o.state != "available" || o.scheme != "http" || sample == nil || result.API != apiBase+"/Api/Songs/play" || result.URL != videoFixture {
 		t.Fatal(o, sample, result)
 	}
+	if o.resourceSource.API != playbackRoutes[0].SongURL(apiBase, 42) {
+		t.Fatalf("lost playback request URL: %s", o.resourceSource.API)
+	}
 	o = probeResourceMode(context.Background(), client, DefaultPolicy(), 42, *sample, false)
 	if o.state != "available" || o.scheme != "http" {
 		t.Fatal(o)
 	}
-	if strings.Join(calls, ",") != "https,http,https,https,http,http" {
+	if strings.Join(calls, ",") != "https,http,http" {
 		t.Fatal(calls)
 	}
 }

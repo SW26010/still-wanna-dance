@@ -93,8 +93,6 @@ func TestMonitorLifecycleConsentAndStatus(t *testing.T) {
 		time.Sleep(time.Millisecond)
 		response := &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(""))}
 		switch r.URL.Path {
-		case "/api/v2/wanna/songs", "/api/wannaInfo":
-			response.Body = io.NopCloser(strings.NewReader(`{"code":200,"data":{"time":"20261004235822","groups":[{"entries":[{"id":42,"checksum":"0123456789abcdef0123456789abcdef"}]}]}}`))
 		case "/Api/Songs/list":
 			response.Body = io.NopCloser(strings.NewReader(`{"time":"20261004235822","groups":{"contents":[{"songInfos":[{"id":42}]}]}}`))
 		case "/Api/Songs/play":
@@ -175,9 +173,9 @@ func TestMonitorLifecycleConsentAndStatus(t *testing.T) {
 			t.Fatalf("%s count=%d, want %d: %v", table, count, want, err)
 		}
 	}
-	// Monitor checks catalog and playback on two paths; diagnostics make three to
-	// six requests because primary success cancels pending backup catalogs.
-	if !s.Scheduled || len(s.Results) != 4 || calls.Load() < 7 || calls.Load() > 10 {
+	// The two-path monitor makes four requests. Diagnostics also check playback
+	// and video, and may share the monitor's in-flight catalog request.
+	if !s.Scheduled || len(s.Results) != 4 || calls.Load() < 6 || calls.Load() > 7 {
 		t.Fatalf("bad snapshot: %+v, calls %d", s, calls.Load())
 	}
 	for _, result := range s.Results {

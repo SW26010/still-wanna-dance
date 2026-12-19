@@ -40,7 +40,7 @@ func TestEntryFailureFeedbackBoundaries(t *testing.T) {
 					}
 					return nil, tc.err
 				}))
-				measured, _, _ := upstreamcheck.ReadValidatedCatalog(context.Background(), []*http.Client{client}, probePolicy(DefaultPolicy()), "api")
+				measured, _, _ := upstreamcheck.ReadValidatedCatalog(context.Background(), []*http.Client{client}, probePolicy(DefaultPolicy()), entry(Catalog, "api"))
 				o := observed(measured)
 				wantCalls := 1
 				if calls != wantCalls || o.state != tc.state || o.stage != stage || o.latency != 0 {

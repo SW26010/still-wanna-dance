@@ -17,7 +17,7 @@ import (
 
 func fillTestCatalog(t *testing.T, s *Server, songs []CatalogSong) LocalCatalog {
 	t.Helper()
-	if err := s.Store.SyncCatalog(t.Context(), Catalog{Revision: "20261028000000", Source: "test", Songs: songs}); err != nil {
+	if err := s.Store.seedTestCatalog(t.Context(), Catalog{Revision: "20261028000000", Songs: songs}); err != nil {
 		t.Fatal(err)
 	}
 	local, release, err := s.ReadLocalCatalog(t.Context())
@@ -421,7 +421,7 @@ func TestDownloadFillRetriesAdmittedResourceAfterBudgetStop(t *testing.T) {
 	})
 	// The current aliases rank this resource first. Retry must preserve this
 	// resource's budget after the first candidate was admitted and then failed.
-	if err := s.Store.SyncCatalog(t.Context(), Catalog{Revision: "20261027000000", Source: "test", Songs: []CatalogSong{{ID: retainedID, MD5: videoKey(payload)}}}); err != nil {
+	if err := s.Store.seedTestCatalog(t.Context(), Catalog{Revision: "20261027000000", Songs: []CatalogSong{{ID: retainedID, MD5: videoKey(payload)}}}); err != nil {
 		t.Fatal(err)
 	}
 	local := fillTestCatalog(t, s, []CatalogSong{

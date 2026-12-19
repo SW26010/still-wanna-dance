@@ -82,7 +82,7 @@ func TestPreviewPrepareHEADAndInitialReadBeforeEviction(t *testing.T) {
 func TestPreviewCapabilityAndSongAdmission(t *testing.T) {
 	c := testConsole(t)
 	key := fmt.Sprintf("%x", md5.Sum([]byte("preview")))
-	if err := c.store.SyncCatalog(t.Context(), cacheproxy.Catalog{Source: "test", Revision: "20261027000000", Songs: []cacheproxy.CatalogSong{{ID: 1, MD5: key}}}); err != nil {
+	if err := c.seedTestCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261027000000", Songs: []cacheproxy.CatalogSong{{ID: 1, MD5: key}}}); err != nil {
 		t.Fatal(err)
 	}
 	url := preparePreviewURL(t, c, cacheproxy.DownloadTarget{SongID: "1"})

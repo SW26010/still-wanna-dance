@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"still-wanna-dance/internal/catalogmeta"
 	"still-wanna-dance/internal/upstreamcheck"
 	"still-wanna-dance/internal/upstreamrequest"
 )
@@ -35,18 +36,14 @@ func (m *Monitor) checkRoutes(ctx context.Context, p Policy, source upstreamrequ
 		return cs
 	}
 
-	var ids []int64
-	var catalogs []CatalogResponse
-	for _, route := range routeIDs(Catalog) {
-		if !checkCatalog || ctx.Err() != nil {
-			break
-		}
-		cs := prepare(entry(Catalog, route))
-		samples := make([]int64, len(cs))
-		responses := make([]CatalogResponse, len(cs))
-		m.sampleRoutes(ctx, Catalog, route, cs, p.RequestTimeout, func(probeCtx context.Context, i int) bool {
+	var catalog CatalogResponse
+	var sampleID int64
+	if checkCatalog && ctx.Err() == nil {
+		cs := prepare(catalogmeta.UdonURL)
+		best := len(cs)
+		m.sampleRoutes(ctx, Catalog, catalogmeta.UdonRoute, cs, p.RequestTimeout, func(probeCtx context.Context, i int) bool {
 			c := cs[i]
-			r, id, response := upstreamcheck.ReadValidatedCatalog(probeCtx, []*http.Client{requestClient(c.Transport)}, probePolicy(p), route)
+			r, id, response := upstreamcheck.ReadValidatedCatalog(probeCtx, []*http.Client{requestClient(c.Transport)}, probePolicy(p), catalogmeta.UdonURL)
 			if probeCtx.Err() != nil {
 				return false
 			}
@@ -57,17 +54,17 @@ func (m *Monitor) checkRoutes(ctx context.Context, p Policy, source upstreamrequ
 			if round := m.catalogRound; round != nil {
 				round.observe(r, id, response)
 			}
+			// Retain one parsed catalog across IPs. Valid revisions sort above
+			// validation errors. Prefer candidate order for equal revisions.
+			if response.Received() {
+				revision := response.Catalog.Revision
+				if revision > catalog.Catalog.Revision || (revision == catalog.Catalog.Revision && i < best) {
+					catalog, sampleID, best = response, id, i
+				}
+			}
 			m.mu.Unlock()
-			// Sync consumes the cached parse error as well as valid catalogs.
-			responses[i], samples[i] = response, id
 			return r.State == "available"
 		})
-		ids = append(ids, samples...)
-		for _, response := range responses {
-			if len(response.Body) > 0 {
-				catalogs = append(catalogs, response)
-			}
-		}
 	}
 
 	m.mu.Lock()
@@ -78,11 +75,8 @@ func (m *Monitor) checkRoutes(ctx context.Context, p Policy, source upstreamrequ
 		m.mu.Unlock()
 		return
 	}
-	for _, id := range ids {
-		if id > 0 {
-			m.songID, m.songAt = id, time.Now()
-			break
-		}
+	if sampleID > 0 {
+		m.songID, m.songAt = sampleID, time.Now()
 	}
 	if !time.Now().Before(m.songAt.Add(p.SampleLifetime)) {
 		m.songID = 0
@@ -91,7 +85,7 @@ func (m *Monitor) checkRoutes(ctx context.Context, p Policy, source upstreamrequ
 	m.mu.Unlock()
 	// A demand-only check delivers its result to ReadCatalog; its caller owns sync.
 	if !m.catalogReadOnly() {
-		m.deliverCatalogs(ctx, source.Revision, catalogs)
+		m.deliverCatalog(ctx, source.Revision, catalog)
 	}
 	if m.playbackSongCandidates != nil && ctx.Err() == nil && kind != CheckCatalog {
 		for _, sample := range m.playbackSongCandidates(ctx) {

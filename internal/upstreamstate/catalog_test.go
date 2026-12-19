@@ -14,46 +14,44 @@ import (
 	"still-wanna-dance/internal/upstreamrequest"
 )
 
-func TestColdCatalogKeepsFieldErrorForSync(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		bad := strings.Replace(catalogFixture, `"id":42`, `"id":42,"volume":"bad"`, 1)
-		ch := upstreamrequest.NewChannel()
-		ch.Publish(samplingTestPool{entry(Catalog, "api"): {
-			{ID: "invalid", Mode: "direct", Transport: transportFunc(func(*http.Request) (*http.Response, error) {
-				return response(200, bad), nil
-			})},
-			{ID: "offline", Mode: "direct", Transport: transportFunc(func(*http.Request) (*http.Response, error) {
-				time.Sleep(time.Second)
-				return response(503, ""), nil
-			})},
-		}})
-		m, err := NewMonitor(Options{Channel: ch})
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer m.Close()
-		synced := 0
-		upstreamcheck.CheckConnectivity(t.Context(), upstreamcheck.ConnectivityAccess{
-			Catalog: func(ctx context.Context, route string) (upstreamcheck.Result, int64, CatalogResponse) {
-				if route == "api" {
-					return m.ReadCatalog(ctx)
+func TestColdCatalogKeepsValidationErrorForSync(t *testing.T) {
+	for _, tc := range []struct{ name, body, want string }{
+		{"field", strings.Replace(catalogFixture, `"id":42`, `"id":42,"volume":"bad"`, 1), "volume"},
+		{"oversize", strings.Repeat("x", int(upstreamcheck.MaxCatalogBytes)+1), upstreamcheck.ErrCatalogTooLarge.Error()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ch := upstreamrequest.NewChannel()
+				ch.Publish(samplingTestPool{entry(Catalog, "api"): {
+					{ID: "invalid", Mode: "direct", Transport: transportFunc(func(*http.Request) (*http.Response, error) {
+						return response(200, tc.body), nil
+					})},
+					{ID: "offline", Mode: "direct", Transport: transportFunc(func(*http.Request) (*http.Response, error) {
+						time.Sleep(time.Second)
+						return response(503, ""), nil
+					})},
+				}})
+				m, err := NewMonitor(Options{Channel: ch})
+				if err != nil {
+					t.Fatal(err)
 				}
-				return upstreamcheck.CatalogFailure(route, upstreamrequest.ErrUnavailable), 0, CatalogResponse{}
-			},
-		}, upstreamcheck.ConnectivityBusiness{OnCatalog: func(_ context.Context, responses []CatalogResponse) (bool, error) {
-			synced++
-			if len(responses) != 1 || string(responses[0].Body) != bad {
-				t.Fatal("missing invalid catalog body")
-			}
-			if _, err := responses[0].Parse(); err == nil || !strings.Contains(err.Error(), "volume") {
-				t.Fatalf("missing field error: %v", err)
-			}
-			return false, nil
-		}}, upstreamcheck.Catalog, func(upstreamcheck.Result) {})
-		if synced != 1 {
-			t.Fatalf("got %d sync feedback calls", synced)
-		}
-	})
+				defer m.Close()
+				synced := 0
+				upstreamcheck.CheckConnectivity(t.Context(), upstreamcheck.ConnectivityAccess{
+					Catalog: m.ReadCatalog,
+				}, upstreamcheck.ConnectivityBusiness{OnCatalog: func(_ context.Context, response CatalogResponse) (bool, error) {
+					synced++
+					if err := response.Err; err == nil || !strings.Contains(err.Error(), tc.want) {
+						t.Fatalf("missing validation error %q: %v", tc.want, err)
+					}
+					return false, nil
+				}}, upstreamcheck.Catalog, func(upstreamcheck.Result) {})
+				if synced != 1 {
+					t.Fatalf("got %d sync feedback calls", synced)
+				}
+			})
+		})
+	}
 }
 
 func TestColdCatalogReaderFollowsSelectedCheck(t *testing.T) {
@@ -84,7 +82,7 @@ func TestColdCatalogReaderFollowsSelectedCheck(t *testing.T) {
 					ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 					defer cancel()
 					result, id, body := m.ReadCatalog(ctx)
-					if result.State == "available" && (id != 42 || string(body.Body) != catalogFixture) {
+					if result.State == "available" && (id != 42 || len(body.Catalog.Songs) != 1 || body.Catalog.Songs[0].ID != 42) {
 						t.Error("reader lost the replacement response")
 					}
 					read <- result.State
@@ -124,7 +122,7 @@ func TestColdCatalogReaderUsesPlaybackPrerequisite(t *testing.T) {
 		result, id, body := m.ReadCatalog(reader)
 		stop()
 		<-playback
-		if result.State != "available" || id != 42 || string(body.Body) != catalogFixture || catalogs != 1 {
+		if result.State != "available" || id != 42 || len(body.Catalog.Songs) != 1 || body.Catalog.Songs[0].ID != 42 || catalogs != 1 {
 			t.Fatalf("prerequisite returned %s, song %d, %d requests", result.State, id, catalogs)
 		}
 		if _, ok := m.Recommended(Catalog); ok {
@@ -176,30 +174,25 @@ func TestColdCatalogReadJoinsScheduledProbeAndRejectsRetiredChannel(t *testing.T
 	})
 }
 
-func TestCatalogDeliveryReusesAllProbeResponses(t *testing.T) {
+func TestCatalogDeliveryReusesOneValidatedResponse(t *testing.T) {
 	for _, mode := range []string{"ordinary", "candidates"} {
 		t.Run(mode, func(t *testing.T) {
 			var m *Monitor
 			var requests int
 			var f *candidateFixture
-			want, wantRequests := 1, 1
+			wantRequests := 1
 			if mode == "candidates" {
 				m, f = candidateMonitor(t)
-				want, wantRequests = 2, 2
+				wantRequests = 2
 			} else {
 				m = testMonitor(t, func(r *http.Request) (*http.Response, error) { requests++; return fixture(r) })
 			}
 			calls := 0
-			m.onCatalog = func(ctx context.Context, responses []CatalogResponse) {
+			m.onCatalog = func(ctx context.Context, response CatalogResponse) {
 				calls++
 				m.Snapshot() // Callback cannot hold the monitor lock.
-				if ctx.Err() != nil || len(responses) != want {
-					t.Errorf("responses=%d, error=%v", len(responses), ctx.Err())
-				}
-				for _, r := range responses {
-					if r.Source != entry(Catalog, r.Route) || len(r.Body) == 0 {
-						t.Errorf("bad response: %+v", r)
-					}
+				if ctx.Err() != nil || len(response.Catalog.Songs) != 1 {
+					t.Errorf("catalog=%+v, error=%v", response, ctx.Err())
 				}
 			}
 			if err := m.CheckSelected(context.Background(), CheckCatalog); err != nil {
@@ -217,36 +210,83 @@ func TestCatalogDeliveryReusesAllProbeResponses(t *testing.T) {
 	}
 }
 
-func TestCatalogDeliveryRejectsCanceledAndRetiredBatches(t *testing.T) {
-	m := testMonitor(t, fixture)
-	m.onCatalog = func(context.Context, []CatalogResponse) { t.Error("invalid batch delivered") }
-	r := []CatalogResponse{{Body: []byte(catalogFixture)}}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	m.deliverCatalogs(ctx, m.channel.Snapshot().Revision, r)
-	m.deliverCatalogs(context.Background(), m.channel.Snapshot().Revision+1, r)
-}
-
-func TestInvalidProbeDoesNotDeliverCatalog(t *testing.T) {
-	m := testMonitor(t, func(*http.Request) (*http.Response, error) { return response(200, `{}`), nil })
-	m.onCatalog = func(context.Context, []CatalogResponse) { t.Error("invalid response delivered") }
-	if err := m.CheckSelected(context.Background(), CheckCatalog); err != nil {
+func TestCatalogDeliveryKeepsNewestValidRevisionAndItsSample(t *testing.T) {
+	ch := upstreamrequest.NewChannel()
+	candidate := func(name, body string) upstreamrequest.Candidate {
+		return upstreamrequest.Candidate{ID: name, Mode: "direct", Transport: transportFunc(func(*http.Request) (*http.Response, error) {
+			return response(200, body), nil
+		})}
+	}
+	newer := strings.NewReplacer("20261004", "20261005", `"id":42`, `"id":43`).Replace(catalogFixture)
+	ch.Publish(samplingTestPool{entry(Catalog, "api"): {
+		candidate("old", catalogFixture),
+		candidate("new", newer),
+		candidate("invalid", `{"time":"20261006000000"}`),
+		candidate("oversize", strings.Repeat("x", int(upstreamcheck.MaxCatalogBytes)+1)),
+	}})
+	var delivered CatalogResponse
+	var calls int
+	m, err := NewMonitor(Options{Channel: ch, OnCatalog: func(_ context.Context, r CatalogResponse) {
+		calls++
+		delivered = r
+	}})
+	if err != nil {
 		t.Fatal(err)
 	}
-}
-
-func TestCatalogRecommendationRequiresFullValidation(t *testing.T) {
-	body := strings.Replace(catalogFixture, `"id":42`, `"id":42,"volume":"bad"`, 1)
-	m := testMonitor(t, func(*http.Request) (*http.Response, error) { return response(200, body), nil })
+	defer m.Close()
 	if err := m.CheckSelected(t.Context(), CheckCatalog); err != nil {
 		t.Fatal(err)
 	}
-	result := resultFor(t, m, Catalog, "api")
-	if result.HTTP != 200 || result.State != "unavailable" || result.Reason != "invalid" {
-		t.Fatalf("HTTP 200 with invalid metadata was not rejected: %+v", result)
+	if calls != 1 || delivered.Err != nil || delivered.Catalog.Revision != "20261005235822" || m.songID != 43 {
+		t.Fatalf("deliveries=%d, catalog=%+v, sample=%d", calls, delivered, m.songID)
 	}
-	if _, ok := m.Recommended(Catalog); ok {
-		t.Fatal("invalid catalog was recommended")
+}
+
+func TestCatalogDeliveryRejectsCanceledAndRetiredBatches(t *testing.T) {
+	m := testMonitor(t, fixture)
+	m.onCatalog = func(context.Context, CatalogResponse) { t.Error("invalid batch delivered") }
+	r, _ := upstreamcheck.ParseCatalogResponse([]byte(catalogFixture))
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	m.deliverCatalog(ctx, m.channel.Snapshot().Revision, r)
+	m.deliverCatalog(context.Background(), m.channel.Snapshot().Revision+1, r)
+}
+
+func TestInvalidProbeReportsValidationFailure(t *testing.T) {
+	badField := strings.Replace(catalogFixture, `"id":42`, `"id":42,"volume":"bad"`, 1)
+	for _, tc := range []struct{ name, body, wantTime string }{
+		{"missing", `{}`, ""},
+		{"bad field", badField, "20261004235822"},
+		{"bad group", strings.Replace(catalogFixture, `"songInfos"`, `"groupName":42,"songInfos"`, 1), "20261004235822"},
+		{"bad group before time", `{"groups":{"contents":[{"major":false,"songInfos":[{"id":42}]}]},"time":"20261004235822"}`, "20261004235822"},
+		{"bad time", strings.Replace(catalogFixture, "20261004", "20261304", 1), ""},
+		{"oversize", strings.Repeat("x", int(upstreamcheck.MaxCatalogBytes)+1), ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := testMonitor(t, func(*http.Request) (*http.Response, error) { return response(200, tc.body), nil })
+			var calls int
+			var got CatalogResponse
+			m.onCatalog = func(_ context.Context, r CatalogResponse) {
+				calls++
+				got = r
+			}
+			if err := m.CheckSelected(t.Context(), CheckCatalog); err != nil {
+				t.Fatal(err)
+			}
+			result := resultFor(t, m, Catalog, "api")
+			if result.HTTP != 200 || result.State != "unavailable" || result.Reason != "invalid" || result.CatalogTime != tc.wantTime {
+				t.Fatalf("unexpected diagnostics: %+v", result)
+			}
+			if calls != 1 || got.Err == nil || got.Catalog.Revision != "" || len(got.Catalog.Songs) != 0 {
+				t.Fatalf("deliveries=%d catalog=%+v", calls, got)
+			}
+			if tc.name == "oversize" && !errors.Is(got.Err, upstreamcheck.ErrCatalogTooLarge) {
+				t.Fatal(got.Err)
+			}
+			if _, ok := m.Recommended(Catalog); ok {
+				t.Fatal("invalid catalog was recommended")
+			}
+		})
 	}
 }
 
@@ -293,9 +333,9 @@ func TestPlaybackUdonPrerequisiteDeliveredOnce(t *testing.T) {
 		return fixture(r)
 	})
 	deliveries := 0
-	m.onCatalog = func(_ context.Context, r []CatalogResponse) {
+	m.onCatalog = func(_ context.Context, r CatalogResponse) {
 		deliveries++
-		if len(r) != 1 || r[0].Route != "api" {
+		if !r.Received() {
 			t.Fatal(r)
 		}
 	}

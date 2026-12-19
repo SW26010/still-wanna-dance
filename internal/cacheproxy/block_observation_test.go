@@ -643,7 +643,7 @@ func TestBlockObservationOpensDuringHandoffWithCatalogName(t *testing.T) {
 	catalog, _ := setup(t, func(w http.ResponseWriter, r *http.Request) { t.Error("unexpected upstream request") })
 	key := strings.Repeat("a", 32)
 	title, fallback := "星河", "远山"
-	if err := catalog.Store.SyncCatalog(context.Background(), Catalog{Source: "test", Revision: "20261020000000", Songs: []CatalogSong{
+	if err := catalog.Store.seedTestCatalog(context.Background(), Catalog{Revision: "20261020000000", Songs: []CatalogSong{
 		{ID: 42, MD5: key, Name: &title}, {ID: 84, MD5: key, Name: &fallback},
 	}}); err != nil {
 		t.Fatal(err)
@@ -774,7 +774,7 @@ func TestBlockObservationSharedVideoCatalogCacheAndSourceIdentity(t *testing.T) 
 	catalog, _ := setup(t, func(w http.ResponseWriter, r *http.Request) { t.Error("unexpected upstream request") })
 	key := strings.Repeat("a", 32)
 	title, otherTitle := "星河", "远山"
-	if err := catalog.Store.SyncCatalog(context.Background(), Catalog{Source: "test", Revision: "20261020000000", Songs: []CatalogSong{
+	if err := catalog.Store.seedTestCatalog(context.Background(), Catalog{Revision: "20261020000000", Songs: []CatalogSong{
 		{ID: 42, MD5: key, Name: &title}, {ID: 84, MD5: key, Name: &otherTitle},
 	}}); err != nil {
 		t.Fatal(err)

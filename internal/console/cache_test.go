@@ -17,7 +17,7 @@ func TestCacheDeletionUsesApplicationStoreWithoutEngine(t *testing.T) {
 	c := testConsole(t)
 	paths := libraryPaths(c.settings)
 	key := strings.Repeat("a", 32)
-	if err := c.store.SyncCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261026000000", Source: "test", Songs: []cacheproxy.CatalogSong{{ID: 42, MD5: key}}}); err != nil {
+	if err := c.seedTestCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261026000000", Songs: []cacheproxy.CatalogSong{{ID: 42, MD5: key}}}); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(paths.VideoDir, key+".mp4")

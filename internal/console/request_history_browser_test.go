@@ -73,7 +73,7 @@ func TestRequestHistoryBrowser(t *testing.T) {
 	}
 	// Current mapping changes without rewriting the already handled request.
 	name := "new current mapping"
-	if err := engine.Store.SyncCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261024000000", Source: "test", Songs: []cacheproxy.CatalogSong{{ID: 42, Name: &name, MD5: strings.Repeat("b", 32)}}}); err != nil {
+	if err := c.seedTestCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261024000000", Songs: []cacheproxy.CatalogSong{{ID: 42, Name: &name, MD5: strings.Repeat("b", 32)}}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := engine.Close(); err != nil {

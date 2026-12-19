@@ -18,7 +18,7 @@ import (
 func TestNetworkCalibrationReusesMetadataPriorityAndPersistence(t *testing.T) {
 	c := testConsole(t)
 	ctx := t.Context()
-	if err := c.store.SyncCatalog(ctx, cacheproxy.Catalog{Source: cacheproxy.UdonCatalogURL, Revision: "20261031000000", Songs: []cacheproxy.CatalogSong{{ID: 1}, {ID: 2}, {ID: 3}}}); err != nil {
+	if err := c.store.SyncCatalog(ctx, cacheproxy.Catalog{Revision: "20261031000000", Songs: []cacheproxy.CatalogSong{{ID: 1}, {ID: 2}, {ID: 3}}}); err != nil {
 		t.Fatal(err)
 	}
 	db, err := sql.Open("sqlite", c.settings.DatabasePath)
@@ -171,7 +171,7 @@ func TestNetworkCalibrationUsesLocalSongsWithoutCatalogRequests(t *testing.T) {
 			calibration := n.calibration
 			// Opening the result stream can precede catalog updates. Selection must read
 			// the current database when the user starts a run, not at construction.
-			catalog := cacheproxy.Catalog{Source: cacheproxy.UdonCatalogURL, Revision: "20261030000000"}
+			catalog := cacheproxy.Catalog{Revision: "20261030000000"}
 			for id := int64(1); id <= 15; id++ {
 				catalog.Songs = append(catalog.Songs, cacheproxy.CatalogSong{ID: id})
 			}

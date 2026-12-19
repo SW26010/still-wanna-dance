@@ -31,17 +31,7 @@ func TestDiagnosticMetadataTraversalSurvivesRunsAndCancellation(t *testing.T) {
 				header := make(http.Header)
 				switch r.URL.Path {
 				case "/Api/Songs/list":
-					// Invalid primary content must not supply the ordinary sample.
-					body = `{"groups":{"contents":[{"songInfos":[{"id":99}]}]}}`
-					mu.Lock()
-					lists++
-					mu.Unlock()
-				case "/api/v2/wanna/songs", "/api/wannaInfo":
-					var entries []string
-					for _, id := range []int64{low, middle, high} {
-						entries = append(entries, fmt.Sprintf(`{"id":%d,"checksum":"%032x"}`, id, id))
-					}
-					body = `{"code":200,"data":{"time":"20261016000000","groups":[{"entries":[` + strings.Join(entries, ",") + `]}]}}`
+					body = `{"time":"20261016000000","groups":{"contents":[{"songInfos":[{"id":900001},{"id":900002},{"id":900003}]}]}}`
 					mu.Lock()
 					lists++
 					mu.Unlock()
@@ -119,7 +109,7 @@ func TestDiagnosticMetadataTraversalSurvivesRunsAndCancellation(t *testing.T) {
 						t.Fatalf("round %d requested %v, want %d", round, ids, want)
 					}
 				}
-				if round != 2 && listRequests != 4 || round == 2 && listRequests > 4 {
+				if round != 2 && listRequests != 1 || round == 2 && listRequests > 1 {
 					t.Fatalf("round %d catalog requests: %d", round, listRequests)
 				}
 				if round == 0 && resourceRequests != 0 || round != 0 && round != 2 && resourceRequests != 1 || round == 2 && resourceRequests > 1 {

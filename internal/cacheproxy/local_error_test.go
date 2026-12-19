@@ -27,7 +27,7 @@ func TestMetadataBusyDoesNotDisableColdDownloads(t *testing.T) {
 				if operation == "playback_address" {
 					return s.ObserveSongURL(t.Context(), PlaybackObservation{SongID: 42, Node: "cf", URL: videoURL(payload)})
 				}
-				return s.Store.SyncCatalog(t.Context(), testCandidate("20261112000000", CatalogSong{ID: 42, MD5: videoKey(payload)}))
+				return s.Store.SyncCatalog(t.Context(), testCandidate("20261112000000", CatalogSong{ID: 42}))
 			}
 			if _, err := s.Store.db.Exec("PRAGMA busy_timeout=0"); err != nil {
 				t.Fatal(err)
@@ -149,7 +149,7 @@ func TestMetadataStorageFailureIsRetained(t *testing.T) {
 		}{
 			{"readonly", "PRAGMA query_only=1", sqlite3.SQLITE_READONLY},
 			{"full", `CREATE TABLE fill(data BLOB);
-CREATE TRIGGER fill_disk BEFORE INSERT ON media BEGIN INSERT INTO fill VALUES(zeroblob(1048576)); END;
+CREATE TRIGGER fill_disk BEFORE INSERT ON songs BEGIN INSERT INTO fill VALUES(zeroblob(1048576)); END;
 VACUUM;
 PRAGMA max_page_count=1`, sqlite3.SQLITE_FULL},
 		} {
@@ -163,7 +163,7 @@ PRAGMA max_page_count=1`, sqlite3.SQLITE_FULL},
 				if operation == "playback_address" {
 					err = s.ObserveSongURL(t.Context(), PlaybackObservation{SongID: 42, URL: videoURL(payload), Node: "cf"})
 				} else {
-					err = s.Store.SyncCatalog(t.Context(), testCandidate("20261112000000", CatalogSong{ID: 42, MD5: videoKey(payload)}))
+					err = s.Store.SyncCatalog(t.Context(), testCandidate("20261112000000", CatalogSong{ID: 42}))
 				}
 				var databaseErr *sqlite.Error
 				if !errors.As(err, &databaseErr) || databaseErr.Code()&0xff != fault.code || !errors.Is(err, ErrLocalStorage) || !errors.Is(s.StorageError(), ErrLocalStorage) {

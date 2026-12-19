@@ -24,10 +24,10 @@ func TestEmptyCatalogRefreshRecoversAfterEOF(t *testing.T) {
 					}
 					return
 				}
-				fmt.Fprint(w, `{"code":200,"data":{"time":"20261115000000","groups":[{"entries":[{"id":42,"checksum":"0123456789abcdef0123456789abcdef"}]}]}}`)
+				fmt.Fprint(w, `{"time":"20261115000000","groups":{"contents":[{"songInfos":[{"id":42}]}]}}`)
 			}))
 			defer origin.Close()
-			c.checksumURL, c.client.Transport = origin.URL, http.DefaultTransport
+			c.catalogURL, c.client.Transport = origin.URL, http.DefaultTransport
 			c.startInventoryScan()
 			failed := waitInventory(t, c)
 			wantCause := "清单格式无效"

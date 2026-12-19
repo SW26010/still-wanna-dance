@@ -41,7 +41,6 @@ func (f transportFunc) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 const catalogFixture = `{"time":"20261004235822","groups":{"contents":[{"songInfos":[{"id":42}]}]}}`
-const kivaFixture = `{"code":200,"data":{"time":"20261005000000","groups":[{"entries":[{"id":42,"checksum":"0123456789abcdef0123456789abcdef"}]}]}}`
 const videoFixture = "https://play.udon.dance/files/123/42-abc.mp4?e=0123456789abcdef0123456789abcdef&s=131072"
 
 func response(status int, body string) *http.Response {
@@ -66,9 +65,6 @@ func fixture(r *http.Request) (*http.Response, error) {
 		resp := response(206, "x")
 		resp.Header.Set("Content-Range", "bytes 0-0/131072")
 		return resp, nil
-	}
-	if r.URL.Host == "x.kiva.moe" || r.URL.Host == "wanna.kiva.moe" {
-		return response(200, kivaFixture), nil
 	}
 	if r.URL.Path == "/Api/Songs/list" {
 		return response(200, catalogFixture), nil
@@ -168,7 +164,7 @@ func TestCatalogFailureAndSampleReuse(t *testing.T) {
 	var failed atomic.Bool
 	var plays atomic.Int32
 	m := testMonitor(t, func(r *http.Request) (*http.Response, error) {
-		if failed.Load() && (r.URL.Path == "/Api/Songs/list" || r.URL.Host == "x.kiva.moe" || r.URL.Host == "wanna.kiva.moe") {
+		if failed.Load() && r.URL.Path == "/Api/Songs/list" {
 			return response(524, ""), nil
 		}
 		if r.URL.Path == "/Api/Songs/play" {

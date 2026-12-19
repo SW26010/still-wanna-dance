@@ -35,7 +35,7 @@ func TestFavoriteRetentionSettingsApplyAfterRestart(t *testing.T) {
 				openEngine()
 				const body = "favorite retention settings integration"
 				key := fmt.Sprintf("%x", md5.Sum([]byte(body)))
-				if err := c.service.Store.SyncCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261024000000", Source: "test", Songs: []cacheproxy.CatalogSong{{ID: 42, MD5: key}}}); err != nil {
+				if err := c.seedTestCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261024000000", Songs: []cacheproxy.CatalogSong{{ID: 42, MD5: key}}}); err != nil {
 					t.Fatal(err)
 				}
 				if err := c.service.Store.SetSongPolicy(t.Context(), 42, cacheproxy.SongFavorite); err != nil {

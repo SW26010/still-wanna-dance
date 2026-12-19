@@ -32,8 +32,6 @@ func automaticConnectivityResponse(r *http.Request) *http.Response {
 	switch r.URL.Path {
 	case "/Api/Songs/list":
 		body = `{"time":"20261031000000","groups":{"contents":[{"songInfos":[{"id":900001},{"id":900002}]}]}}`
-	case "/api/v2/wanna/songs", "/api/wannaInfo":
-		body = `{"code":200,"data":{"time":"20261031000000","groups":[{"entries":[{"id":900001,"checksum":"000000000000000000000000000dbba1"},{"id":900002,"checksum":"000000000000000000000000000dbba2"}]}]}}`
 	case "/Api/Songs/play":
 		id, _ := strconv.ParseInt(r.URL.Query().Get("id"), 10, 64)
 		resp.StatusCode = http.StatusFound
@@ -180,12 +178,6 @@ func TestAutomaticConnectivitySharesManualFlowAndProgress(t *testing.T) {
 			t.Fatal("manual round did not publish/reset the shared schedule", manual)
 		}
 		for _, row := range manual.Results {
-			if row.Operation == upstreamcheck.Catalog && row.State == "skipped" {
-				if row.Entry == "api" || row.LatencyMS != nil || !row.ObservedAt.IsZero() {
-					t.Fatal("canceled backup fabricated a measurement", row)
-				}
-				continue
-			}
 			if row.State != "available" || row.LatencyMS == nil || row.ObservedAt.Before(first.Finished) {
 				t.Fatal("manual completion did not publish current observations", row)
 			}
@@ -197,7 +189,7 @@ func TestAutomaticConnectivitySharesManualFlowAndProgress(t *testing.T) {
 		}
 		time.Sleep(2 * time.Minute)
 		synctest.Wait()
-		if !slices.Equal(requested(), []int64{900002, 900001, 900002}) || catalogs.Load() < 3 || catalogs.Load() > 12 || resources.Load() != 2 {
+		if !slices.Equal(requested(), []int64{900002, 900001, 900002}) || catalogs.Load() != 3 || resources.Load() != 2 {
 			t.Fatal("triggers did not share one traversal/response", requested(), catalogs.Load(), resources.Load())
 		}
 		if pending := c.metadataSongCandidates(t.Context()); !slices.Equal(pending, []int64{900002}) {
@@ -262,7 +254,7 @@ func TestAutomaticConnectivityStopsOnStorageFailureAndBacksOff(t *testing.T) {
 			}
 			time.Sleep(time.Nanosecond)
 			synctest.Wait()
-			if (catalogs.Load() < before+1 || catalogs.Load() > before+4) || playback.Load() != 0 {
+			if catalogs.Load() != before+1 || playback.Load() != 0 {
 				t.Fatal("initialization retry checked non-catalog entries", catalogs.Load(), playback.Load())
 			}
 			for _, row := range connectivitySnapshot(c).Results {
@@ -375,7 +367,7 @@ func TestManualConnectivityItemSharesResultsWithoutDelayingAutomaticCheck(t *tes
 		}
 		synctest.Wait()
 		previous := connectivitySnapshot(c)
-		if previous.Running || previous.Initializing || len(previous.Results) != 6 {
+		if previous.Running || previous.Initializing || len(previous.Results) != 3 {
 			t.Fatal(previous)
 		}
 		deadline := previous.NextCheck
@@ -383,7 +375,7 @@ func TestManualConnectivityItemSharesResultsWithoutDelayingAutomaticCheck(t *tes
 			operation                     upstreamcheck.Operation
 			catalogs, playback, resources int32
 		}{
-			{upstreamcheck.Catalog, 4, 0, 0},
+			{upstreamcheck.Catalog, 1, 0, 0},
 			{upstreamcheck.PlaybackURL, 0, 1, 0},
 			{upstreamcheck.Resource, 0, 0, 1},
 		} {
@@ -401,9 +393,6 @@ func TestManualConnectivityItemSharesResultsWithoutDelayingAutomaticCheck(t *tes
 			synctest.Wait()
 			state := connectivitySnapshot(c)
 			catalogCallsOK := catalog.Load() == tc.catalogs
-			if tc.operation == upstreamcheck.Catalog {
-				catalogCallsOK = catalog.Load() >= 1 && catalog.Load() <= tc.catalogs
-			}
 			if state.Running || state.Operation != tc.operation || !state.NextCheck.Equal(deadline) || !catalogCallsOK || playback.Load() != tc.playback || resource.Load() != tc.resources {
 				t.Fatal(tc.operation, state, catalog.Load(), playback.Load(), resource.Load())
 			}

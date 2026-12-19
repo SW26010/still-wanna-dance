@@ -37,6 +37,9 @@ func TestCoverageRecomputesFromDatabaseWhenRemoteFails(t *testing.T) {
 			}
 		}
 	}
+	if err := c.seedTestMappings(t.Context(), []cacheproxy.CatalogSong{{ID: 1, MD5: strings.Repeat("a", 32)}, {ID: 2, MD5: strings.Repeat("a", 32)}, {ID: 3, MD5: strings.Repeat("e", 32)}, {ID: 4, MD5: strings.Repeat("c", 32)}, {ID: 5, MD5: strings.Repeat("d", 32)}}); err != nil {
+		t.Fatal(err)
+	}
 	var calls atomic.Int32
 	var fail atomic.Bool
 	var timeout atomic.Bool
@@ -50,10 +53,10 @@ func TestCoverageRecomputesFromDatabaseWhenRemoteFails(t *testing.T) {
 			http.Error(w, "offline", 503)
 			return
 		}
-		fmt.Fprintf(w, `{"code":200,"data":{"time":"20261001000000","groups":[{"entries":[{"id":1,"checksum":%q},{"id":2,"checksum":%q,"disablePublic":true},{"id":3,"checksum":%q},{"id":4,"checksum":%q},{"id":5,"checksum":%q}]}]}}`, strings.Repeat("a", 32), strings.Repeat("a", 32), strings.Repeat("e", 32), strings.Repeat("c", 32), strings.Repeat("d", 32))
+		fmt.Fprint(w, `{"time":"20261001000000","groups":{"contents":[{"songInfos":[{"id":1},{"id":2,"disable_public":true},{"id":3},{"id":4},{"id":5}]}]}}`)
 	}))
 	defer api.Close()
-	c.checksumURL, c.client.Transport = api.URL, http.DefaultTransport
+	c.catalogURL, c.client.Transport = api.URL, http.DefaultTransport
 	c.startInventoryScan()
 	v := waitInventory(t, c)
 	if v.Error != "" || !v.CoverageKnown || v.TotalSongs != 5 || v.CoveredSongs != 3 || calls.Load() != 1 {
@@ -109,10 +112,10 @@ func TestCoverageOnlineStillUsesDatabaseSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprintf(w, `{"code":200,"data":{"time":"20261001000000","groups":[{"entries":[{"id":1,"checksum":%q}]}]}}`, key)
+		fmt.Fprint(w, `{"time":"20261001000000","groups":{"contents":[{"songInfos":[{"id":1}]}]}}`)
 	}))
 	defer api.Close()
-	c.checksumURL, c.client.Transport = api.URL, http.DefaultTransport
+	c.catalogURL, c.client.Transport = api.URL, http.DefaultTransport
 	c.startInventoryScan()
 	v := waitInventory(t, c)
 	// ID 2 remains in the library but no longer belongs to the accepted catalog.
@@ -132,17 +135,17 @@ func TestCoverageSeedIsUnknownAndUnresolvedMembersStayInDenominator(t *testing.T
 	c.service = engine
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "offline", 503) }))
 	defer api.Close()
-	c.checksumURL, c.client.Transport = api.URL, http.DefaultTransport
+	c.catalogURL, c.client.Transport = api.URL, http.DefaultTransport
 	var seeded Inventory
 	c.addInventoryCoverage(t.Context(), &seeded)
 	if seeded.CoverageKnown || seeded.TotalSongs != 0 || seeded.Error == "" || !strings.Contains(c.metadata.CatalogError(), "503") {
 		t.Fatal(seeded)
 	}
 	key := strings.Repeat("a", 32)
-	if err := engine.Store.SyncCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261028000000", Source: "fixture", Songs: []cacheproxy.CatalogSong{{ID: 9000001, MD5: key}, {ID: 9000002, MD5: key}}}); err != nil {
+	if err := c.seedTestCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261028000000", Songs: []cacheproxy.CatalogSong{{ID: 9000001, MD5: key}, {ID: 9000002, MD5: key}}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := engine.Store.SyncCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261029000000", Source: cacheproxy.UdonCatalogURL, Songs: []cacheproxy.CatalogSong{{ID: 9000002}, {ID: 9000003}, {ID: 9000004}}}); err != nil {
+	if err := engine.Store.SyncCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261029000000", Songs: []cacheproxy.CatalogSong{{ID: 9000002}, {ID: 9000003}, {ID: 9000004}}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(cfg.VideoDir, key+".mp4"), []byte("local"), 0600); err != nil {

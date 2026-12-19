@@ -214,8 +214,7 @@ func TestRoomLogAppliesPlaybackAndQueueAndClearsBothOnStop(t *testing.T) {
 		end := 100.0
 		const md5 = "00000000000000000000000000000001"
 		if err := engine.Store.SyncCatalog(t.Context(), cacheproxy.Catalog{
-			Revision: "20261119000000", Source: cacheproxy.UdonCatalogURL,
-			Songs: []cacheproxy.CatalogSong{{ID: 1, MD5: md5, End: &end}},
+			Revision: "20261119000000", Songs: []cacheproxy.CatalogSong{{ID: 1, End: &end}},
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -329,8 +328,7 @@ func TestRoomLogLeaveFreezesQueueHeadBeforeClearingPlayback(t *testing.T) {
 		engine := newQueueTestEngine(t, cfg)
 		end := 300.0
 		if err := engine.Store.SyncCatalog(t.Context(), cacheproxy.Catalog{
-			Revision: "20261119000000", Source: cacheproxy.UdonCatalogURL,
-			Songs: []cacheproxy.CatalogSong{{ID: 1, MD5: playingKey, End: &end}, {ID: 42, MD5: queueKey}},
+			Revision: "20261119000000", Songs: []cacheproxy.CatalogSong{{ID: 1, End: &end}, {ID: 42}},
 		}); err != nil {
 			t.Fatal(err)
 		}

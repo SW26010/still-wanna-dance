@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"still-wanna-dance/internal/catalogmeta"
 )
 
 type countingBody struct{ read atomic.Int64 }
@@ -31,7 +33,7 @@ func TestMonitorPlaybackResolvesRelativeLocation(t *testing.T) {
 
 func TestCatalogSamplesOnlyValidSongs(t *testing.T) {
 	client := requestClient(transportFunc(func(*http.Request) (*http.Response, error) {
-		return response(200, `{"groups":{"contents":[{"songInfos":[{"id":-1},{"id":0},{"id":42},{"id":42}]},{"songInfos":[{"id":73},{"id":99}]}]}}`), nil
+		return response(200, `{"time":"20260101000000","groups":{"contents":[{"songInfos":[{"id":42}]},{"songInfos":[{"id":73},{"id":99}]}]}}`), nil
 	}))
 	for range 64 {
 		o, id := probeCatalog(context.Background(), client, DefaultPolicy())
@@ -186,4 +188,9 @@ func TestSmallResourceAndPermittedRedirect(t *testing.T) {
 	if o.stage != "body" || o.latency < 25*time.Millisecond || o.duration-o.latency < 25*time.Millisecond {
 		t.Fatal("resource timing must include redirects and separate body time", o)
 	}
+}
+
+func probeCatalog(ctx context.Context, client *http.Client, p Policy) (observation, int64) {
+	o, id, _ := readCatalogData(ctx, []*http.Client{client}, p, catalogmeta.UdonURL)
+	return o, id
 }

@@ -94,7 +94,7 @@ func TestOfflineSongFavoritePrecedesStartupRetention(t *testing.T) {
 	t.Cleanup(func() { engine.Close() })
 	const body = "previously saved ordinary video"
 	key := fmt.Sprintf("%x", md5.Sum([]byte(body)))
-	if err := engine.Store.SyncCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261021000000", Source: "test", Songs: []cacheproxy.CatalogSong{{ID: 42, MD5: key}}}); err != nil {
+	if err := c.seedTestCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261021000000", Songs: []cacheproxy.CatalogSong{{ID: 42, MD5: key}}}); err != nil {
 		t.Fatal(err)
 	}
 	file := filepath.Join(cfg.VideoDir, key+".mp4")
@@ -270,9 +270,10 @@ func testBatchFavoriteRetention(t *testing.T, mode string, retain bool, limit in
 		}
 	}))
 	defer origin.Close()
+	seedTestMedia(t, c, bodies)
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/catalog" {
-			writeTestMD5Catalog(w, bodies)
+			writeTestCatalog(w, bodies)
 			return
 		}
 		id, _ := strconv.Atoi(r.URL.Query().Get("id"))
@@ -284,7 +285,7 @@ func testBatchFavoriteRetention(t *testing.T, mode string, retain bool, limit in
 		w.WriteHeader(302)
 	}))
 	defer api.Close()
-	c.apiBase, c.checksumURL, c.client.Transport = api.URL, api.URL+"/catalog", http.DefaultTransport
+	c.apiBase, c.catalogURL, c.client.Transport = api.URL, api.URL+"/catalog", http.DefaultTransport
 	cfg := fixtureCacheConfig()
 	cfg.Store, cfg.Work, cfg.VideoDir = c.store, c.work, libraryPaths(c.settings).VideoDir
 	cfg.ResolvePlayback = c.resolvePlayback

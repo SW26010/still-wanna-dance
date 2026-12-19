@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -32,8 +33,8 @@ func (f catalogTransport) Current(target string) []upstreamrequest.Candidate {
 	return []upstreamrequest.Candidate{{ID: "direct/" + u.Hostname() + "/192.0.2.1", Host: u.Hostname(), Mode: "direct", IP: "192.0.2.1", Transport: f}}
 }
 
-func TestProxyPrimaryCatalogReportsOversizedResponse(t *testing.T) {
-	c := &Console{checksumURL: catalogmeta.UdonURL}
+func TestProxyCatalogReportsOversizedResponse(t *testing.T) {
+	c := &Console{catalogURL: catalogmeta.UdonURL}
 	c.settings.UpstreamMode = "proxy"
 	c.client = &http.Client{Transport: catalogTransport(func(r *http.Request) (*http.Response, error) {
 		if r.URL.String() != catalogmeta.UdonURL {
@@ -47,43 +48,56 @@ func TestProxyPrimaryCatalogReportsOversizedResponse(t *testing.T) {
 	}
 }
 
-func TestCatalogFailureStagesAcrossSources(t *testing.T) {
-	for _, source := range []string{catalogmeta.UdonURL, catalogmeta.SourceURL("kiva")} {
-		for _, stage := range []string{"validate", "body", "headers"} {
-			t.Run(source+"/"+stage, func(t *testing.T) {
-				c := &Console{settings: Settings{UpstreamMode: "proxy"}}
-				c.client = &http.Client{Transport: catalogTransport(func(r *http.Request) (*http.Response, error) {
-					resp := &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("invalid catalog")), Request: r}
-					switch stage {
-					case "body":
-						resp.Body = truncatedCatalogBody{}
-					case "headers":
-						resp.StatusCode = http.StatusServiceUnavailable
-					}
-					return resp, nil
-				})}
-				_, err := c.fetchCatalogSource(t.Context(), source)
-				var logs bytes.Buffer
-				applog.New(&logs, applog.Info).Warn("清单读取失败", upstreamrequest.FailureFields("external-socks5", err))
-				if !strings.Contains(logs.String(), "upstream_stage="+stage) {
-					t.Fatalf("unexpected failure stage for %v: %s", err, logs.String())
+func TestCatalogFailureStages(t *testing.T) {
+	for _, tc := range []struct{ name, stage string }{
+		{"503", "headers"}, {"truncated", "body"}, {"oversized", "validate"}, {"malformed", "validate"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := automaticTestConsole(t)
+			c.catalogURL = catalogmeta.UdonURL
+			c.settings.ProxyBackend = "external-socks5"
+			good := monitorSong("20261101000000", "local")
+			if _, err := c.syncCatalog(t.Context(), good); err != nil {
+				t.Fatal(err)
+			}
+			c.client.Transport = noCandidatesTransport{catalogTransport(func(r *http.Request) (*http.Response, error) {
+				resp := &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("invalid catalog")), Request: r}
+				switch tc.name {
+				case "503":
+					resp.StatusCode = http.StatusServiceUnavailable
+				case "truncated":
+					resp.Body = truncatedCatalogBody{}
+				case "oversized":
+					resp.Body = io.NopCloser(strings.NewReader(strings.Repeat(" ", int(upstreamcheck.MaxCatalogBytes)+1)))
 				}
-			})
-		}
-	}
-}
+				return resp, nil
+			})}
+			var logs bytes.Buffer
+			previous := slog.Default()
+			slog.SetDefault(applog.New(&logs, applog.Info))
+			defer slog.SetDefault(previous)
 
-func TestBackupCatalogUsesHTTPS(t *testing.T) {
-	c := testConsole(t)
-	c.checksumURL = "https://x.kiva.moe/api/v2/wanna/songs"
-	c.client.Transport = catalogTransport(func(r *http.Request) (*http.Response, error) {
-		if r.URL.String() != "https://x.kiva.moe/api/v2/wanna/songs" {
-			t.Fatalf("unexpected catalog URL: %s", r.URL)
-		}
-		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(testMD5CatalogBody("20261004235822", map[int]string{1: "body"})))}, nil
-	})
-	if _, err := c.fetchCatalogSnapshot(context.Background()); err != nil {
-		t.Fatal(err)
+			if err := c.controlNetworkConnectivityOperation(false, upstreamcheck.Catalog); err != nil {
+				t.Fatal(err)
+			}
+			<-connectivityDoneForTest(c.networkDiagnostics)
+			rows := connectivitySnapshot(c).Results
+			warning := c.metadata.CatalogError()
+			if len(rows) != 1 || rows[0].State != "failed" || warning == "" {
+				t.Fatalf("diagnostics=%+v catalog error=%q", rows, warning)
+			}
+			if err := c.refreshLocalCatalog(t.Context(), c.store); err == nil || warning != err.Error() {
+				t.Fatalf("diagnostics=%q manual=%v", warning, err)
+			}
+			for _, field := range []string{"event_name=catalog_source_failed", "upstream_mode=external-socks5", "upstream_stage=" + tc.stage, "upstream_reason=failed"} {
+				if strings.Count(logs.String(), field) != 2 {
+					t.Fatalf("expected %s once per check: %s", field, logs.String())
+				}
+			}
+			if status, err := c.store.CatalogStatus(t.Context()); err != nil || status.Revision != good.Catalog.Revision {
+				t.Fatal("failed checks changed local catalog", status, err)
+			}
+		})
 	}
 }
 
@@ -92,12 +106,12 @@ type truncatedCatalogBody struct{}
 func (truncatedCatalogBody) Read([]byte) (int, error) { return 0, io.ErrUnexpectedEOF }
 func (truncatedCatalogBody) Close() error             { return nil }
 
-func TestBackupCatalogTruncatedBodyDoesNotDowngrade(t *testing.T) {
+func TestCatalogTruncatedBodyDoesNotDowngrade(t *testing.T) {
 	var schemes []string
-	c := &Console{checksumURL: "https://x.kiva.moe/api/v2/wanna/songs"}
+	c := &Console{settings: Settings{UpstreamMode: "proxy"}, catalogURL: catalogmeta.UdonURL}
 	c.client = &http.Client{Transport: catalogTransport(func(r *http.Request) (*http.Response, error) {
 		schemes = append(schemes, r.URL.Scheme)
-		body := io.ReadCloser(io.NopCloser(strings.NewReader(testMD5CatalogBody("20261004235822", map[int]string{1: "body"}))))
+		body := io.ReadCloser(io.NopCloser(strings.NewReader(testCatalogBody("20261004235822", map[int]string{1: "body"}))))
 		if r.URL.Scheme == "https" {
 			body = truncatedCatalogBody{}
 		}
@@ -109,16 +123,16 @@ func TestBackupCatalogTruncatedBodyDoesNotDowngrade(t *testing.T) {
 	}
 }
 
-func TestMD5CatalogBodyRespectsTimeout(t *testing.T) {
+func TestCatalogBodyRespectsTimeout(t *testing.T) {
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"code":200,`)
+		fmt.Fprint(w, `{"time":`)
 		w.(http.Flusher).Flush()
 		time.Sleep(60 * time.Millisecond)
-		fmt.Fprint(w, strings.TrimPrefix(testMD5CatalogBody("20261004235822", map[int]string{1: "body"}), `{"code":200,`))
+		fmt.Fprint(w, strings.TrimPrefix(testCatalogBody("20261004235822", map[int]string{1: "body"}), `{"time":`))
 	}))
 	defer s.Close()
 	c := testConsole(t)
-	c.checksumURL = s.URL
+	c.catalogURL = s.URL
 	c.client = s.Client()
 	c.client.Timeout = 20 * time.Millisecond
 	catalog, err := c.fetchCatalogSnapshot(context.Background())
@@ -134,14 +148,14 @@ func TestCatalogBodyCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"code":200,`)
+		fmt.Fprint(w, `{"time":`)
 		w.(http.Flusher).Flush()
 		cancel()
 		<-r.Context().Done()
 	}))
 	defer s.Close()
 	c := testConsole(t)
-	c.checksumURL = s.URL
+	c.catalogURL = s.URL
 	c.client = s.Client()
 	_, err := c.fetchCatalogSnapshot(ctx)
 	if !errors.Is(err, context.Canceled) {
@@ -152,11 +166,11 @@ func TestCatalogBodyCancellation(t *testing.T) {
 func TestCatalogTruncatedBodyIsNotFormatError(t *testing.T) {
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Length", "1000")
-		fmt.Fprint(w, `{"code":200,`)
+		fmt.Fprint(w, `{"time":`)
 	}))
 	defer s.Close()
 	c := testConsole(t)
-	c.checksumURL = s.URL
+	c.catalogURL = s.URL
 	c.client = s.Client()
 	_, err := c.fetchCatalogSnapshot(context.Background())
 	if err == nil || !errors.Is(err, io.ErrUnexpectedEOF) {
@@ -169,7 +183,7 @@ func TestLiveCatalogCompleteBody(t *testing.T) {
 		t.Skip("opt-in live catalog request")
 	}
 	c := testConsole(t)
-	c.checksumURL = "https://x.kiva.moe/api/v2/wanna/songs"
+	c.catalogURL = catalogmeta.UdonURL
 	started := time.Now()
 	catalog, err := c.fetchCatalogSnapshot(context.Background())
 	if err != nil {

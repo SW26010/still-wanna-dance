@@ -40,8 +40,16 @@ func TestStoreCatalogInspectionKeepsConcurrentSnapshotsCoherent(t *testing.T) {
 	s, cfg := setup(t, nil)
 	key := strings.Repeat("a", 32)
 	writeTestFile(t, cfg.videoFile(key), "existing video")
+	for id := 1; id <= 30; id++ {
+		if err := s.Store.recordMediaSize(t.Context(), key, 0); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Store.recordSongMapping(t.Context(), fmt.Sprint(id), key, s.Store.log); err != nil {
+			t.Fatal(err)
+		}
+	}
 	candidate := func(id int64) Catalog {
-		return testCandidate(fmt.Sprintf("202610290000%02d", id), CatalogSong{ID: id, MD5: key})
+		return testCandidate(fmt.Sprintf("202610290000%02d", id), CatalogSong{ID: id})
 	}
 	if err := s.Store.SyncCatalog(t.Context(), candidate(1)); err != nil {
 		t.Fatal(err)
@@ -76,7 +84,7 @@ func TestStoreCatalogInspectionKeepsConcurrentSnapshotsCoherent(t *testing.T) {
 func TestStoreCatalogSyncSurvivesActiveEngineVideoFailure(t *testing.T) {
 	s, cfg := setup(t, nil)
 	s.storageError(os.ErrNotExist) // Inject a video I/O fault without damaging the database.
-	candidate := testCandidate("20261029000000", CatalogSong{ID: 1, MD5: strings.Repeat("a", 32)})
+	candidate := testCandidate("20261029000000", CatalogSong{ID: 1})
 	if err := s.Store.SyncCatalog(t.Context(), candidate); err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +110,7 @@ func TestStoreCatalogSyncSurvivesActiveEngineVideoFailure(t *testing.T) {
 func TestCatalogVersionAndMembersSurviveRestart(t *testing.T) {
 	s, cfg := setup(t, nil)
 	ctx := context.Background()
-	if err := s.Store.SyncCatalog(ctx, testCandidate("20261001000000", CatalogSong{ID: 1, MD5: strings.Repeat("a", 32)})); err != nil {
+	if err := s.Store.SyncCatalog(ctx, testCandidate("20261001000000", CatalogSong{ID: 1})); err != nil {
 		t.Fatal(err)
 	}
 	before, err := s.Store.CatalogStatus(ctx)
@@ -132,7 +140,7 @@ func TestCatalogVersionAndMembersSurviveRestart(t *testing.T) {
 func TestLoadCatalogStatusRejectsMissingTrackingSchema(t *testing.T) {
 	s, cfg := setup(t, nil)
 	ctx := context.Background()
-	c := testCandidate("20261001000000", CatalogSong{ID: 1, MD5: strings.Repeat("a", 32)})
+	c := testCandidate("20261001000000", CatalogSong{ID: 1})
 	if err := s.Store.SyncCatalog(ctx, c); err != nil {
 		t.Fatal(err)
 	}

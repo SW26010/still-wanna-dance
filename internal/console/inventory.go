@@ -118,7 +118,7 @@ func (c *Console) startInventory(refreshCatalog bool) {
 	}
 	s := c.settings
 	c.mu.Unlock()
-	if c.checksumURL != "" {
+	if c.catalogURL != "" {
 		if _, err := c.businessStore(); err != nil {
 			c.inventoryMu.Lock()
 			c.inventory.Error = err.Error()
@@ -149,7 +149,7 @@ func (c *Console) startInventory(refreshCatalog bool) {
 		result := scanInventory(ctx, s)
 		if !refreshCatalog {
 			c.readInventoryCoverage(ctx, &result)
-		} else if c.checksumURL != "" {
+		} else if c.catalogURL != "" {
 			c.addInventoryCoverage(ctx, &result)
 		}
 		c.inventoryMu.Lock()

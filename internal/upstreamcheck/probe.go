@@ -3,7 +3,6 @@ package upstreamcheck
 import (
 	"context"
 	"crypto/tls"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -12,7 +11,6 @@ import (
 	"net/http"
 	"net/http/httptrace"
 	"net/url"
-	"strconv"
 	"sync"
 	"time"
 
@@ -77,8 +75,7 @@ func (o *observation) finishTiming(started time.Time, s timingSnapshot) {
 	}
 }
 func doProbeRequest(ctx context.Context, client *http.Client, target, byteRange string) (*http.Response, *timing, error) {
-	u, _ := url.Parse(target)
-	t := &timing{stage: "connect", scheme: u.Scheme}
+	t := &timing{stage: "connect"}
 	trace := &httptrace.ClientTrace{TLSHandshakeStart: func() { t.set("tls") }, TLSHandshakeDone: func(_ tls.ConnectionState, err error) {
 		if err == nil {
 			t.set("headers")
@@ -92,6 +89,7 @@ func doProbeRequest(ctx context.Context, client *http.Client, target, byteRange 
 	if err != nil {
 		return nil, t, err
 	}
+	t.scheme = r.URL.Scheme
 	if byteRange != "" {
 		r.Header.Set("Range", byteRange)
 		r.Header.Set("Accept-Encoding", "identity")
@@ -143,9 +141,6 @@ func probeRequests(parent context.Context, clients []*http.Client, timeout time.
 	return last
 }
 func errorState(err error) string {
-	if errors.Is(err, ErrCatalogTooLarge) {
-		return "invalid"
-	}
 	if errors.Is(err, upstreamrequest.ErrCapacity) {
 		return "local_capacity"
 	}
@@ -181,58 +176,30 @@ func httpState(code int) string {
 	return "http_error"
 }
 
-func probeCatalog(parent context.Context, client *http.Client, p Policy) (o observation, id int64) {
-	return probeCatalogRoute(parent, client, p, catalogmeta.PrimarySourceID)
-}
-
-func probeCatalogRoute(parent context.Context, client *http.Client, p Policy, route string) (o observation, id int64) {
-	o, id, _ = probeCatalogData(parent, []*http.Client{client}, p, route)
-	return
-}
-
-// The diagnostic can select several IDs from this one validated response.
-// Business consumers validate full song metadata before accepting it.
-func probeCatalogData(parent context.Context, clients []*http.Client, p Policy, route string) (o observation, id int64, result CatalogResponse) {
-	return readCatalogData(parent, clients, p, route, false)
-}
-
-func readCatalogData(parent context.Context, clients []*http.Client, p Policy, route string, validate bool) (o observation, id int64, result CatalogResponse) {
+func readCatalogData(parent context.Context, clients []*http.Client, p Policy, target string) (o observation, id int64, result CatalogResponse) {
 	var invalid CatalogResponse
 	var invalidObservation observation
-	o = probeRequests(parent, clients, p.RequestTimeout, entry(Catalog, route), func(ctx context.Context, client *http.Client, target string) observation {
+	o = probeRequests(parent, clients, p.RequestTimeout, target, func(ctx context.Context, client *http.Client, target string) observation {
 		var current observation
-		current, id, result = probeCatalogDataAt(ctx, client, p, route, target)
-		if validate && current.state == "available" {
-			if _, err := result.Parse(); err != nil {
-				current.state, id = "invalid", 0
-				invalid, invalidObservation = result, current
-			}
+		current, id, result = probeCatalogDataAt(ctx, client, p, target)
+		if result.Err != nil {
+			invalid, invalidObservation = result, current
 		}
 		return current
 	})
-	// Report the complete response that explains the rejection, retaining
-	// the overall retry duration when a later path has no usable body.
-	if len(result.Body) == 0 && invalid.parseErr != nil && parent.Err() == nil && !localObservation(o.state) {
+	// Keep the validation error and total retry duration if later paths fail.
+	if !result.Received() && invalid.Err != nil && parent.Err() == nil && !localObservation(o.state) {
 		invalidObservation.duration = o.duration
 		o, result = invalidObservation, invalid
 	}
-	if validate && o.state == "invalid" && o.err == nil {
-		o.err = result.parseErr
-		if o.err == nil {
-			o.err = errors.New("清单格式无效")
-		}
+	if result.Err != nil {
+		o.err = result.Err
 	}
-	o.op, o.route = Catalog, route
+	o.op, o.route = Catalog, catalogmeta.UdonRoute
 	return
 }
 
-func probeCatalogDataAt(parent context.Context, client *http.Client, p Policy, route, target string) (o observation, id int64, result CatalogResponse) {
-	defer func() {
-		if o.state != "available" {
-			result = CatalogResponse{}
-		}
-	}()
-	o = observation{op: Catalog, route: route}
+func probeCatalogDataAt(parent context.Context, client *http.Client, p Policy, target string) (o observation, id int64, result CatalogResponse) {
 	ctx, cancel := context.WithTimeout(parent, p.RequestTimeout)
 	defer cancel()
 	started := time.Now()
@@ -254,65 +221,22 @@ func probeCatalogDataAt(parent context.Context, client *http.Client, p Policy, r
 		o.state, o.err = errorState(err), err
 		return
 	}
-	if int64(len(body)) > MaxCatalogBytes {
-		o.state, o.err = "invalid", ErrCatalogTooLarge
-		return
+	o.bytes = int64(len(body))
+	if o.bytes > MaxCatalogBytes {
+		result.Err = ErrCatalogTooLarge
+	} else {
+		result, o.catalogTime = ParseCatalogResponse(body)
 	}
-	result = CatalogResponse{Route: route, Source: entry(Catalog, route), Body: body}
-	if route == "kiva" || route == "wanna" {
-		id, o.catalogTime = kivaSongSample(body)
-		if id == 0 {
-			o.state = "invalid"
-			return
-		}
-		o.state, o.bytes = "available", int64(len(body))
-		return
-	}
-	var v struct {
-		Time   string `json:"time"`
-		Groups struct {
-			Contents []struct {
-				SongInfos []struct {
-					ID int64 `json:"id"`
-				} `json:"songInfos"`
-			} `json:"contents"`
-		} `json:"groups"`
-	}
-	if json.Unmarshal(body, &v) != nil {
-		o.state = "invalid"
-		return
-	}
-	o.catalogTime = v.Time
-	seen := make(map[int64]bool)
-	for _, g := range v.Groups.Contents {
-		for _, s := range g.SongInfos {
-			if s.ID > 0 && !seen[s.ID] {
-				seen[s.ID] = true
-				// Reservoir sampling is uniform over distinct valid song IDs.
-				if rand.IntN(len(seen)) == 0 {
-					id = s.ID
-				}
-			}
-		}
-	}
-	if id == 0 {
+	if result.Err != nil {
 		o.state = "invalid"
 		return
 	}
 	o.state = "available"
-	o.bytes = int64(len(body))
+	songs := result.Catalog.Songs
+	id = songs[rand.IntN(len(songs))].ID
 	return
 }
 
-// Kiva supplies a versioned catalog with resource MD5s, unlike Udon's list.
-// Reject invalid or conflicting mappings before using the list as a sample.
-func kivaSongSample(body []byte) (int64, string) {
-	c, err := catalogmeta.Parse(body)
-	if err != nil || c.Udon {
-		return 0, c.Revision
-	}
-	return c.Entries[rand.IntN(len(c.Entries))].ID, c.Revision
-}
 func probePlayback(parent context.Context, client *http.Client, p Policy, id int64, r route, alternatives ...*http.Client) (o observation, sample *videoSample) {
 	o, sample, _ = probePlaybackResponse(parent, client, p, id, r, alternatives...)
 	return
@@ -397,7 +321,7 @@ func probePlaybackAt(ctx context.Context, client *http.Client, id int64, r route
 	s := videoSample{resourceURL.String(), u.Host, meta.Checksum, meta.Size}
 	o.state = "available"
 	o.resourceHost = s.host
-	o.resourceSource = upstreamrequest.ResourceSource{API: entry(PlaybackURL, r.ID) + "&id=" + strconv.FormatInt(id, 10), Node: r.Node, SongID: id, ResourceURL: u.String(), Domain: u.Host, Path: u.Path}
+	o.resourceSource = upstreamrequest.ResourceSource{API: target, Node: r.Node, SongID: id, ResourceURL: u.String(), Domain: u.Host, Path: u.Path}
 	result = PlaybackURLResponse{SongID: id, URL: u.String(), API: apiBase + "/Api/Songs/play", Node: r.Node}
 	return o, &s, result
 }

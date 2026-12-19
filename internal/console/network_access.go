@@ -81,21 +81,25 @@ func (c *Console) cachedResourceForHost(ctx context.Context, host string, after 
 	return cacheproxy.MediaURL{}
 }
 
-// readPrimaryCatalog returns one fully validated response and its observation
+// readCatalog returns one fully validated response and its observation
 // within the caller's deadline. Direct mode can share an in-flight sample.
-func (c *Console) readPrimaryCatalog(ctx context.Context) (upstreamcheck.Result, int64, upstreamcheck.CatalogResponse) {
+func (c *Console) readCatalog(ctx context.Context) (upstreamcheck.Result, int64, upstreamcheck.CatalogResponse) {
 	p := upstreamcheck.DefaultPolicy()
 	ctx, cancel := context.WithTimeout(ctx, p.RequestTimeout)
 	defer cancel()
-	monitor, err := c.directCatalogMonitor()
-	if err != nil {
-		return upstreamcheck.CatalogFailure(catalogmeta.PrimarySourceID, err), 0, upstreamcheck.CatalogResponse{}
+	target := c.catalogURL
+	if target == "" || target == catalogmeta.UdonURL {
+		target = catalogmeta.UdonURL
+		monitor, err := c.directCatalogMonitor()
+		if err != nil {
+			return upstreamcheck.CatalogFailure(err), 0, upstreamcheck.CatalogResponse{}
+		}
+		if monitor != nil {
+			return monitor.ReadCatalog(ctx)
+		}
 	}
-	if monitor != nil {
-		return monitor.ReadCatalog(ctx)
-	}
-	clients := c.operationClients(ctx, upstreamstate.Catalog, upstreamstate.Constraints{Entry: catalogmeta.UdonURL})
-	return upstreamcheck.ReadValidatedCatalog(ctx, clients, p, catalogmeta.PrimarySourceID)
+	clients := c.operationClients(ctx, upstreamstate.Catalog, upstreamstate.Constraints{Entry: target})
+	return upstreamcheck.ReadValidatedCatalog(ctx, clients, p, target)
 }
 
 // Both triggers receive the same active access policy. Direct paths retain the
@@ -103,16 +107,8 @@ func (c *Console) readPrimaryCatalog(ctx context.Context) (upstreamcheck.Result,
 func (c *Console) connectivityAccess() upstreamcheck.ConnectivityAccess {
 	p := upstreamcheck.DefaultPolicy()
 	return upstreamcheck.ConnectivityAccess{
-		Catalog: func(ctx context.Context, route string) (upstreamcheck.Result, int64, upstreamcheck.CatalogResponse) {
-			if route == catalogmeta.PrimarySourceID {
-				return c.readPrimaryCatalog(ctx)
-			}
-			ctx, cancel := context.WithTimeout(ctx, p.RequestTimeout)
-			defer cancel()
-			source := catalogmeta.SourceURL(route)
-			clients := c.operationClients(ctx, upstreamstate.Catalog, upstreamstate.Constraints{Entry: source})
-			return upstreamcheck.ProbeCatalog(ctx, clients, p, route)
-		},
+		UpstreamMode: c.settings.effectiveUpstream(),
+		Catalog:      c.readCatalog,
 		Playback: func(ctx context.Context, id int64, route playbacksource.Entry) (upstreamcheck.Result, *upstreamcheck.Sample, upstreamcheck.PlaybackURLResponse) {
 			ctx, cancel := context.WithTimeout(ctx, p.RequestTimeout)
 			defer cancel()

@@ -15,10 +15,10 @@ func TestConnectivityUsesMonitorRoutesCallbacksAndOneByteProbes(t *testing.T) {
 			var calls atomic.Int32
 			var m *Monitor
 			var f *candidateFixture
-			wantRequests, wantCatalogs, wantURLs := 3, 1, 1
+			wantRequests, wantURLs := 3, 1
 			if mode == "candidates" {
 				m, f = candidateMonitor(t)
-				wantRequests, wantCatalogs, wantURLs = 6, 2, 2
+				wantRequests, wantURLs = 6, 2
 			} else {
 				m = testMonitor(t, func(r *http.Request) (*http.Response, error) {
 					calls.Add(1)
@@ -31,13 +31,11 @@ func TestConnectivityUsesMonitorRoutesCallbacksAndOneByteProbes(t *testing.T) {
 			var phases []Operation
 			catalogs := 0
 			var urls atomic.Int32
-			m.onCatalog = func(ctx context.Context, responses []CatalogResponse) {
+			m.onCatalog = func(ctx context.Context, response CatalogResponse) {
 				m.Snapshot() // Callbacks run outside the Monitor lock.
-				catalogs += len(responses)
-				for _, response := range responses {
-					if len(response.Body) == 0 {
-						t.Error("unexpected business catalog", response.Route)
-					}
+				catalogs++
+				if len(response.Catalog.Songs) == 0 {
+					t.Error("unexpected business catalog", response.Err)
 				}
 			}
 			m.onPlaybackURL = func(context.Context, PlaybackURLResponse) { urls.Add(1) }
@@ -45,7 +43,7 @@ func TestConnectivityUsesMonitorRoutesCallbacksAndOneByteProbes(t *testing.T) {
 				m.Snapshot()
 				phases = append(phases, p.Operation)
 			}
-			// A second run must check the primary catalog even with a cached song sample.
+			// A second run must check the catalog even with a cached song sample.
 			for round := 1; round <= 2; round++ {
 				phases = nil
 				if err := m.CheckSelected(context.Background(), CheckConnectivity); err != nil {
@@ -60,7 +58,7 @@ func TestConnectivityUsesMonitorRoutesCallbacksAndOneByteProbes(t *testing.T) {
 					requests = f.calls
 					f.mu.Unlock()
 				}
-				if requests != round*wantRequests || catalogs != round*wantCatalogs || int(urls.Load()) != round*wantURLs {
+				if requests != round*wantRequests || catalogs != round || int(urls.Load()) != round*wantURLs {
 					t.Fatalf("requests=%d catalogs=%d urls=%d", requests, catalogs, urls.Load())
 				}
 				for _, r := range m.Snapshot().Results {

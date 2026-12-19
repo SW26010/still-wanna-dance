@@ -35,8 +35,8 @@ func (r *catalogRound) observe(result upstreamcheck.Result, id int64, response C
 	if r.done {
 		return
 	}
-	// A later remote failure without a body cannot explain the rejected fields.
-	if len(r.response.Body) > 0 && len(response.Body) == 0 && !localObservation(result.State) {
+	// Keep the validation error if a later path only reports a remote failure.
+	if r.response.Received() && !response.Received() && !localObservation(result.State) {
 		return
 	}
 	r.result, r.id, r.response = result, id, response
@@ -51,18 +51,18 @@ func (r *catalogRound) finish(err error) {
 			if err == nil {
 				err = upstreamrequest.ErrUnavailable
 			}
-			r.result = upstreamcheck.CatalogFailure(catalogmeta.PrimarySourceID, err)
+			r.result = upstreamcheck.CatalogFailure(err)
 		}
 		r.done = true
 		close(r.ready)
 	}
 }
 
-// ReadCatalog reads the HTTPS primary through measured paths. A reader with
+// ReadCatalog reads HTTPS Udon through measured paths. A reader with
 // no recent success joins a catalog check; only the monitor owns its probes.
 func (m *Monitor) ReadCatalog(ctx context.Context) (upstreamcheck.Result, int64, CatalogResponse) {
 	failure := func(err error) (upstreamcheck.Result, int64, CatalogResponse) {
-		return upstreamcheck.CatalogFailure(catalogmeta.PrimarySourceID, err), 0, CatalogResponse{}
+		return upstreamcheck.CatalogFailure(err), 0, CatalogResponse{}
 	}
 	for {
 		if err := ctx.Err(); err != nil {
@@ -81,7 +81,7 @@ func (m *Monitor) ReadCatalog(ctx context.Context) (upstreamcheck.Result, int64,
 			for _, path := range paths[:min(len(paths), catalogReadPaths)] {
 				clients = append(clients, requestClient(path.Channel.Transport))
 			}
-			return upstreamcheck.ReadValidatedCatalog(ctx, clients, probePolicy(m.policy), catalogmeta.PrimarySourceID)
+			return upstreamcheck.ReadValidatedCatalog(ctx, clients, probePolicy(m.policy), catalogmeta.UdonURL)
 		}
 		if m.active == nil && m.manual == nil {
 			kind := CheckCatalog

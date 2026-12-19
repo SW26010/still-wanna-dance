@@ -51,7 +51,7 @@ func TestStorageRepairBrowser(t *testing.T) {
 			}
 			t.Cleanup(func() { c.Close() })
 			c.editor.hosts, _ = fixtureHostsController(t, hostsBaseline)
-			c.checksumURL = ""
+			c.catalogURL = ""
 			if err := c.acceptTerms(); err != nil {
 				t.Fatal(err)
 			}

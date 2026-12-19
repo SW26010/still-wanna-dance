@@ -8,7 +8,6 @@ import (
 
 	"still-wanna-dance/internal/applog"
 	"still-wanna-dance/internal/playbacksource"
-	"still-wanna-dance/internal/upstreamcheck"
 )
 
 // Uses production DoH, candidate selection, validation and storage in an
@@ -21,16 +20,16 @@ func TestLiveFixedUpstreamProtocols(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
 	access := c.connectivityAccess()
-	catalog, _, response := access.Catalog(ctx, "api")
+	catalog, _, response := access.Catalog(ctx)
 	if catalog.State != "available" || catalog.Scheme != "https" {
 		t.Fatalf("catalog: state=%s scheme=%s error=%v", catalog.State, catalog.Scheme, applog.SafeError(catalog.Err))
 	}
-	c.syncCatalogs(ctx, []upstreamcheck.CatalogResponse{response})
+	c.syncCatalog(ctx, response)
 	status, err := c.store.CatalogStatus(ctx)
 	if err != nil || status.Revision != catalog.CatalogTime {
 		t.Fatal("catalog not stored", status, err)
 	}
-	t.Logf("Udon HTTPS catalog: status=%d bytes=%d revision=%s", catalog.HTTP, len(response.Body), catalog.CatalogTime)
+	t.Logf("Udon HTTPS catalog: status=%d bytes=%d revision=%s", catalog.HTTP, catalog.Bytes, catalog.CatalogTime)
 	const song = 6254
 	playback, sample, address := access.Playback(ctx, song, playbacksource.Entries()[0])
 	if playback.State != "available" || playback.Scheme != "http" || sample == nil || address.API != playbacksource.DefaultAPI {

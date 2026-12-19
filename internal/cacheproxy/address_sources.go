@@ -356,5 +356,5 @@ func (p *resourceAddresses) search(ctx context.Context, s *Server, yield func(vi
 		// A valid URL for a newer version remains valid evidence. It is simply
 		// not eligible for this pinned resource; never reject or switch to it.
 	}
-	return fmt.Errorf("%w: 当前资源没有可用地址或可解析的歌曲关联，请更新曲库后重试", errPlaybackUpstream)
+	return fmt.Errorf("%w: 当前资源没有可用地址，也无法通过歌曲获取此版本", errPlaybackUpstream)
 }

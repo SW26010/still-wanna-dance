@@ -52,12 +52,13 @@ func TestInventoryCoverageDoesNotRecreateMissingVideoDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	var requests atomic.Int32
+	seedTestMedia(t, c, map[int]string{1: "video"})
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
-		fmt.Fprint(w, testMD5CatalogBody("20261029000000", map[int]string{1: "video"}))
+		fmt.Fprint(w, testCatalogBody("20261029000000", map[int]string{1: "video"}))
 	}))
 	defer api.Close()
-	c.checksumURL, c.client.Transport = api.URL, http.DefaultTransport
+	c.catalogURL, c.client.Transport = api.URL, http.DefaultTransport
 	c.startInventoryScan()
 	after := waitInventory(t, c)
 	if after.Error == "" || after.Scanning {
@@ -236,7 +237,7 @@ func TestInventoryLifecycleCancelsCoverage(t *testing.T) {
 			}))
 			defer server.Close()
 			defer close(release)
-			c.checksumURL = server.URL
+			c.catalogURL = server.URL
 			c.startInventoryScan()
 			select {
 			case <-started:
@@ -305,7 +306,7 @@ func TestInventoryLifecycleCancelsCoverage(t *testing.T) {
 				if got := c.localInventory(); !got.Updated.IsZero() || got.CoverageKnown {
 					t.Fatalf("old scan changed new library inventory: %+v", got)
 				}
-				c.checksumURL = ""
+				c.catalogURL = ""
 				if err := os.MkdirAll(libraryPaths(c.settings).VideoDir, 0o755); err != nil {
 					t.Fatal(err)
 				}

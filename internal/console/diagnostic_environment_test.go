@@ -39,7 +39,7 @@ func TestDiagnosticEnvironmentArchive(t *testing.T) {
 	c.editor.hosts.authorizationID.Store(&private)
 	c.mu.Unlock()
 	n := newNetworkDiagnostics(networkDiagnosticsOptions{})
-	n.connectivity = networkConnectivityStatus{Run: 5, Running: true, LastResult: &networkConnectivityRecord{Finished: first, Results: []networkConnectivityResult{{Operation: upstreamcheck.Catalog, Entry: "fixture", Selected: true, State: "available", ObservedAt: first}}}}
+	n.connectivity = networkConnectivityStatus{Run: 5, Running: true, LastResult: &networkConnectivityRecord{Finished: first, Results: []networkConnectivityResult{{Operation: upstreamcheck.Catalog, Entry: "fixture", State: "available", ObservedAt: first}}}}
 	c.mu.Lock()
 	c.networkDiagnostics = n
 	c.mu.Unlock()
@@ -92,7 +92,7 @@ func TestDiagnosticEnvironmentArchive(t *testing.T) {
 	if env.Gateway["http"] != c.videoListener.Addr().String() || env.Gateway["https"] != c.https.listener.Addr().String() || env.Activation["firstRequest"] != first.Format(time.RFC3339Nano) || env.CurrentGETs == nil || env.Queue["desired"] != true {
 		t.Fatal("missing runtime observations")
 	}
-	if env.Connectivity == nil || env.Connectivity.Run != 5 || !env.Connectivity.Running || env.Connectivity.LastResult == nil || !env.Connectivity.LastResult.Results[0].Selected || !env.Connectivity.LastResult.Finished.Equal(first) {
+	if env.Connectivity == nil || env.Connectivity.Run != 5 || !env.Connectivity.Running || env.Connectivity.LastResult == nil || env.Connectivity.LastResult.Results[0].State != "available" || !env.Connectivity.LastResult.Finished.Equal(first) {
 		t.Fatal("existing measurement lost")
 	}
 	if env.Probes["hosts"].Status != "unavailable" || env.Probes["hosts"].Code == nil || !bytes.Contains(read("manifest.json"), []byte("hosts: unavailable")) {

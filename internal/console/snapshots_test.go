@@ -64,10 +64,10 @@ func TestBatchWriteFailurePublishesSuccessWithoutReplacingSavedResult(t *testing
 		if n == 2 {
 			songs[2] = "video"
 		}
-		fmt.Fprint(w, testMD5CatalogBody(fmt.Sprintf("2026102600000%d", n), songs))
+		fmt.Fprint(w, testCatalogBody(fmt.Sprintf("2026102600000%d", n), songs))
 	}))
 	defer api.Close()
-	c.checksumURL, c.client.Transport = api.URL, http.DefaultTransport
+	c.catalogURL, c.client.Transport = api.URL, http.DefaultTransport
 	waitMD5Batch(t, c, true)
 	if c.lastBatch.Total != 1 || c.lastBatch.Failed != 0 {
 		t.Fatal(c.lastBatch)
@@ -185,6 +185,7 @@ func TestScanOnlyPersistsSuccessAcrossFailureAndCancellation(t *testing.T) {
 	}
 	var mode atomic.Int32
 	started := make(chan struct{})
+	seedTestMedia(t, c, map[int]string{1: body, 2: body})
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if mode.Load() == 1 {
 			http.Error(w, "offline", 503)
@@ -196,7 +197,7 @@ func TestScanOnlyPersistsSuccessAcrossFailureAndCancellation(t *testing.T) {
 			return
 		}
 		if r.URL.Path == "/catalog" {
-			writeTestMD5Catalog(w, map[int]string{1: body, 2: body})
+			writeTestCatalog(w, map[int]string{1: body, 2: body})
 			return
 		}
 		w.Header().Set("Location", fmt.Sprintf("http://nya.xin.moe/files/2403/%s-abc.mp4?e=%x&s=%d", r.URL.Query().Get("id"), md5.Sum([]byte(body)), len(body)))
@@ -205,7 +206,7 @@ func TestScanOnlyPersistsSuccessAcrossFailureAndCancellation(t *testing.T) {
 	defer api.Close()
 	defer c.Close()
 	c.apiBase = api.URL
-	c.checksumURL = api.URL + "/catalog"
+	c.catalogURL = api.URL + "/catalog"
 	c.client.Transport = http.DefaultTransport
 	wait := func() {
 		t.Helper()
@@ -275,7 +276,7 @@ func TestScanCanRunAlongsideQueue(t *testing.T) {
 	defer api.Close()
 	defer c.Close()
 	c.apiBase = api.URL
-	c.checksumURL = api.URL + "/catalog"
+	c.catalogURL = api.URL + "/catalog"
 	c.client.Transport = http.DefaultTransport
 	if err := c.start(); err != nil {
 		t.Fatal(err)

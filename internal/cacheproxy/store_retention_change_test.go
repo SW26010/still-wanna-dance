@@ -174,21 +174,8 @@ func TestBusinessWritesNotifyRetentionAndQueue(t *testing.T) {
 		{
 			name: "catalog",
 			write: func(s *Server) error {
-				return s.Store.SyncCatalog(context.Background(), testCandidate("20261002000000", CatalogSong{ID: 1, MD5: key}))
+				return s.Store.SyncCatalog(context.Background(), testCandidate("20261002000000", CatalogSong{ID: 1}))
 			},
-		},
-		{
-			name: "older catalog still commits a mapping",
-			prepare: func(t *testing.T, s *Server) {
-				if err := s.Store.SyncCatalog(t.Context(), testCandidate("20261002000000", CatalogSong{ID: 1})); err != nil {
-					t.Fatal(err)
-				}
-			},
-			write: func(s *Server) error {
-				return s.Store.SyncCatalog(context.Background(), testCandidate("20261001000000", CatalogSong{ID: 2, MD5: key}))
-			},
-			wantErr: ErrCatalogOlder,
-			verify:  func(t *testing.T, s *Server) { assertSongResource(t, s, "2", key) },
 		},
 		{
 			name: "observed URL",
@@ -243,9 +230,9 @@ func TestFailedBusinessWritesDoNotNotify(t *testing.T) {
 		write   func(*Server) error
 	}{
 		{
-			name: "catalog",
+			name: "catalog", table: "catalog_members",
 			write: func(s *Server) error {
-				return s.Store.SyncCatalog(context.Background(), testCandidate("20261002000000", CatalogSong{ID: 1, MD5: key}))
+				return s.Store.SyncCatalog(context.Background(), testCandidate("20261002000000", CatalogSong{ID: 1}))
 			},
 		},
 		{

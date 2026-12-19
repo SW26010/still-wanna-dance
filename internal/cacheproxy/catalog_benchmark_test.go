@@ -2,7 +2,6 @@ package cacheproxy
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"path/filepath"
 	"runtime"
@@ -21,9 +20,9 @@ func completeCatalogStore(b *testing.B) (*Store, Catalog) {
 			b.Error(err)
 		}
 	})
-	c := Catalog{Source: KivaCatalogURL, Revision: "20261115000000", Songs: make([]CatalogSong, 10575)}
+	c := Catalog{Revision: "20261115000000", Songs: make([]CatalogSong, 10575)}
 	for i := range c.Songs {
-		c.Songs[i] = CatalogSong{ID: int64(i + 1), MD5: fmt.Sprintf("%032x", i+1)}
+		c.Songs[i] = CatalogSong{ID: int64(i + 1)}
 	}
 	if err := store.SyncCatalog(b.Context(), c); err != nil {
 		b.Fatal(err)
@@ -35,14 +34,13 @@ func BenchmarkSyncCatalogComplete(b *testing.B) {
 	for _, older := range []bool{false, true} {
 		b.Run(fmt.Sprintf("older_%t", older), func(b *testing.B) {
 			store, c := completeCatalogStore(b)
-			var wantErr error
 			if older {
-				c.Revision, wantErr = "20261114000000", ErrCatalogOlder
+				c.Revision = "20261114000000"
 			}
 			b.ReportAllocs()
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
-				if err := store.SyncCatalog(b.Context(), c); !errors.Is(err, wantErr) {
+				if err := store.SyncCatalog(b.Context(), c); err != nil {
 					b.Fatal(err)
 				}
 			}

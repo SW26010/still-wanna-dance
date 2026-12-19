@@ -17,7 +17,7 @@ func restartTestConsole(t *testing.T, c *Console) *Console {
 	}
 	next := newGatewayTestConsole(t, c.configPath, c.address, readHostsFixture(t, c.editor.hosts.path))
 	next.videoPort, next.httpsPort = c.videoPort, c.httpsPort
-	next.checksumURL, next.apiBase = c.checksumURL, c.apiBase
+	next.catalogURL, next.apiBase = c.catalogURL, c.apiBase
 	return next
 }
 

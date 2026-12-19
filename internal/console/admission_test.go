@@ -23,9 +23,10 @@ func TestOrderedPreparationStopsResolutionAtUsageCapacity(t *testing.T) {
 			resolved := make(chan string, 8)
 			origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
 			defer origin.Close()
+			seedTestMedia(t, c, map[int]string{100001: "100001", 100002: "100002", 100003: "100003", 100004: "100004"})
 			api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path == "/catalog" {
-					writeTestMD5Catalog(w, map[int]string{100001: "100001", 100002: "100002", 100003: "100003", 100004: "100004"})
+					writeTestCatalog(w, map[int]string{100001: "100001", 100002: "100002", 100003: "100003", 100004: "100004"})
 					return
 				}
 				id := r.URL.Query().Get("id")
@@ -36,7 +37,7 @@ func TestOrderedPreparationStopsResolutionAtUsageCapacity(t *testing.T) {
 				w.WriteHeader(http.StatusFound)
 			}))
 			defer api.Close()
-			c.apiBase, c.checksumURL, c.client.Transport = api.URL, api.URL+"/catalog", http.DefaultTransport
+			c.apiBase, c.catalogURL, c.client.Transport = api.URL, api.URL+"/catalog", http.DefaultTransport
 			cfg := fixtureCacheConfig()
 			cfg.Store, cfg.Work, cfg.VideoDir = c.store, c.work, libraryPaths(c.settings).VideoDir
 			cfg.Origins["nya.xin.moe"] = strings.TrimPrefix(origin.URL, "http://")

@@ -2,66 +2,54 @@ package console
 
 import (
 	"context"
-	"crypto/sha256"
-	"errors"
+	"fmt"
 	"log/slog"
-	"sort"
 
 	"still-wanna-dance/internal/cacheproxy"
-	"still-wanna-dance/internal/catalogmeta"
 	"still-wanna-dance/internal/upstreamcheck"
 )
 
-// Reuse validated probe results; parsing raw responses from other callers also
-// happens outside storage lifecycle locks.
-func (c *Console) syncCatalogs(ctx context.Context, responses []upstreamcheck.CatalogResponse) (usable bool, resultErr error) {
+// Fetching only feeds synchronization. Business operations read the database
+// after this attempt, including when the remote endpoint is unavailable.
+func (c *Console) refreshLocalCatalog(ctx context.Context, store *cacheproxy.Store) (resultErr error) {
+	defer func() {
+		if ctx.Err() == nil {
+			c.catalogChecked(resultErr)
+		}
+	}()
+	catalog, err := c.fetchCatalogSnapshot(ctx)
+	if err != nil {
+		return fmt.Errorf("在线曲库更新失败：%w", err)
+	}
+	return store.SyncCatalog(ctx, catalog)
+}
+
+func (c *Console) fetchCatalogSnapshot(ctx context.Context) (cacheproxy.Catalog, error) {
+	r, _, response := c.readCatalog(ctx)
+	if err := ctx.Err(); err != nil {
+		return cacheproxy.Catalog{}, err
+	}
+	if r.State != "available" {
+		c.mu.Lock()
+		mode := c.settings.effectiveUpstream()
+		c.mu.Unlock()
+		return cacheproxy.Catalog{}, r.LogCatalogFailure(mode)
+	}
+	return response.Catalog, nil
+}
+
+func (c *Console) syncCatalog(ctx context.Context, response upstreamcheck.CatalogResponse) (usable bool, resultErr error) {
+	if ctx.Err() != nil || !response.Received() {
+		return false, ctx.Err()
+	}
 	defer func() {
 		if ctx.Err() == nil && (usable || resultErr != nil) {
 			c.catalogChecked(resultErr)
 		}
 	}()
-	type candidate struct {
-		full             *cacheproxy.Catalog
-		revision, source string
+	if response.Err != nil {
+		return false, fmt.Errorf("在线曲库更新失败：%w", response.Err)
 	}
-	var candidates []candidate
-	var failures []error
-	seen := make(map[[32]byte]bool)
-	for _, response := range responses {
-		if ctx.Err() != nil {
-			return usable, ctx.Err()
-		}
-		// Deduplicate identical bodies; semantic duplicates are handled by storage.
-		key := sha256.Sum256(append([]byte(response.Route+"\x00"), response.Body...))
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
-		var v candidate
-		var err error
-		switch response.Route {
-		case catalogmeta.PrimarySourceID, "api-http", "kiva", "wanna":
-			var full cacheproxy.Catalog
-			full, err = response.Parse()
-			v.full, v.revision = &full, full.Revision
-		default:
-			continue
-		}
-		if err != nil {
-			slog.Warn("曲库清单内容无效", "event_name", "catalog_sync_invalid", "source", response.Source, "error", err)
-			failures = append(failures, catalogSourceError(response.Source, err))
-			continue
-		}
-		v.source = response.Source
-		candidates = append(candidates, v)
-	}
-	if (len(candidates) == 0 && len(failures) == 0) || ctx.Err() != nil {
-		return usable, ctx.Err()
-	}
-	// Offer newer versions first, preferring HTTPS Udon at the same version.
-	sort.SliceStable(candidates, func(i, j int) bool {
-		return cacheproxy.CatalogPrecedes(*candidates[i].full, *candidates[j].full)
-	})
 	c.lifecycleMu.Lock()
 	defer c.lifecycleMu.Unlock()
 	c.mu.Lock()
@@ -71,27 +59,12 @@ func (c *Console) syncCatalogs(ctx context.Context, responses []upstreamcheck.Ca
 	}
 	store, err := c.businessStore()
 	c.mu.Unlock()
+	if err == nil {
+		err = store.SyncCatalog(ctx, response.Catalog)
+	}
 	if err != nil {
-		slog.Warn("曲库清单保存失败", "event_name", "catalog_sync_sync_failed", "error", err)
+		slog.Warn("曲库清单保存失败", "event_name", "catalog_sync_sync_failed", "revision", response.Catalog.Revision, "error", err)
 		return false, err
 	}
-	for _, v := range candidates {
-		if ctx.Err() != nil {
-			return usable, ctx.Err()
-		}
-		err = store.SyncCatalog(ctx, *v.full)
-		if err != nil && !errors.Is(err, cacheproxy.ErrCatalogOlder) {
-			slog.Warn("曲库清单保存失败", "event_name", "catalog_sync_sync_failed", "source", v.source, "revision", v.revision, "error", err)
-			if errors.Is(err, cacheproxy.ErrLocalStorage) {
-				return false, err
-			}
-			failures = append(failures, catalogSourceError(v.source, err))
-		} else {
-			usable = true
-		}
-	}
-	if usable {
-		return usable, ctx.Err()
-	}
-	return false, errors.Join(catalogRefreshError(failures), ctx.Err())
+	return true, ctx.Err()
 }

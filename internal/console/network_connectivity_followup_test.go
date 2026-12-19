@@ -35,10 +35,10 @@ func TestConnectivityCompleteCatalogRotatesPlaybackSamples(t *testing.T) {
 	ctx := t.Context()
 	ids := []int64{900001, 900002}
 	const historical int64 = 900003
-	if err := c.store.SyncCatalog(ctx, cacheproxy.Catalog{Source: cacheproxy.UdonCatalogURL, Revision: "20261029000000", Songs: []cacheproxy.CatalogSong{{ID: historical}}}); err != nil {
+	if err := c.store.SyncCatalog(ctx, cacheproxy.Catalog{Revision: "20261029000000", Songs: []cacheproxy.CatalogSong{{ID: historical}}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.store.SyncCatalog(ctx, cacheproxy.Catalog{Source: cacheproxy.UdonCatalogURL, Revision: "20261030000000", Songs: []cacheproxy.CatalogSong{{ID: ids[0]}, {ID: ids[1]}}}); err != nil {
+	if err := c.store.SyncCatalog(ctx, cacheproxy.Catalog{Revision: "20261030000000", Songs: []cacheproxy.CatalogSong{{ID: ids[0]}, {ID: ids[1]}}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range ids {
@@ -118,7 +118,7 @@ func TestConnectivityRetryCanceledByStorageFailureKeepsCurrentResourceObservatio
 	c := testConsole(t)
 	c.settings.UpstreamMode = "proxy"
 	ctx := t.Context()
-	if err := c.store.SyncCatalog(ctx, cacheproxy.Catalog{Source: cacheproxy.UdonCatalogURL, Revision: "20261030000000", Songs: []cacheproxy.CatalogSong{{ID: 900001}}}); err != nil {
+	if err := c.store.SyncCatalog(ctx, cacheproxy.Catalog{Revision: "20261030000000", Songs: []cacheproxy.CatalogSong{{ID: 900001}}}); err != nil {
 		t.Fatal(err)
 	}
 	const oldMD5 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -213,7 +213,7 @@ func TestConnectivitySkipsOversizedCachedResourceAndUsesNext(t *testing.T) {
 	c := testConsole(t)
 	c.settings.UpstreamMode = "proxy"
 	ctx := t.Context()
-	if err := c.store.SyncCatalog(ctx, cacheproxy.Catalog{Source: cacheproxy.UdonCatalogURL, Revision: "20261030000000", Songs: []cacheproxy.CatalogSong{{ID: 900001}, {ID: 900002}}}); err != nil {
+	if err := c.store.SyncCatalog(ctx, cacheproxy.Catalog{Revision: "20261030000000", Songs: []cacheproxy.CatalogSong{{ID: 900001}, {ID: 900002}}}); err != nil {
 		t.Fatal(err)
 	}
 	const bigMD5, smallMD5 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"

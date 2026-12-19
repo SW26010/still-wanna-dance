@@ -51,9 +51,10 @@ func TestBatchStopsAtBudget(t *testing.T) {
 				serveTestVideo(w, r, strings.Repeat("x", 10))
 			}))
 			defer origin.Close()
+			seedTestMedia(t, c, map[int]string{1: strings.Repeat("x", 10), 2: strings.Repeat("x", 10), 3: strings.Repeat("x", 10), 4: strings.Repeat("x", 10)})
 			api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path == "/catalog" {
-					writeTestMD5Catalog(w, map[int]string{1: strings.Repeat("x", 10), 2: strings.Repeat("x", 10), 3: strings.Repeat("x", 10), 4: strings.Repeat("x", 10)})
+					writeTestCatalog(w, map[int]string{1: strings.Repeat("x", 10), 2: strings.Repeat("x", 10), 3: strings.Repeat("x", 10), 4: strings.Repeat("x", 10)})
 					return
 				}
 				host := "play.udon.dance"
@@ -64,7 +65,7 @@ func TestBatchStopsAtBudget(t *testing.T) {
 				w.WriteHeader(302)
 			}))
 			defer api.Close()
-			c.apiBase, c.checksumURL, c.client.Transport = api.URL, api.URL+"/catalog", http.DefaultTransport
+			c.apiBase, c.catalogURL, c.client.Transport = api.URL, api.URL+"/catalog", http.DefaultTransport
 			cfg := fixtureCacheConfig()
 			cfg.VideoBudgetBytes = limit
 			cfg.Store, cfg.Work, cfg.VideoDir = c.store, c.work, libraryPaths(c.settings).VideoDir

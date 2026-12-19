@@ -18,7 +18,7 @@ func existingLibraryVideo(t *testing.T, c *Console, running bool) (string, strin
 	t.Helper()
 	body := "existing library video"
 	key := fmt.Sprintf("%x", md5.Sum([]byte(body)))
-	if err := c.store.SyncCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261028000000", Source: cacheproxy.KivaCatalogURL, Songs: []cacheproxy.CatalogSong{{ID: 1, MD5: key}}}); err != nil {
+	if err := c.seedTestCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261028000000", Songs: []cacheproxy.CatalogSong{{ID: 1, MD5: key}}}); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(c.settings.VideoDir, key+".mp4")
@@ -76,10 +76,10 @@ func TestCatalogRefreshPreservesExistingVideo(t *testing.T) {
 			path, body := existingLibraryVideo(t, c, running)
 			engine := c.service
 			api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				fmt.Fprint(w, testMD5CatalogBody("20261029000000", map[int]string{1: body}))
+				fmt.Fprint(w, testCatalogBody("20261029000000", map[int]string{1: body}))
 			}))
 			t.Cleanup(api.Close)
-			c.checksumURL, c.client.Transport = api.URL, http.DefaultTransport
+			c.catalogURL, c.client.Transport = api.URL, http.DefaultTransport
 			c.startInventoryScan()
 			v := waitInventory(t, c)
 			if c.service != engine {
@@ -104,10 +104,10 @@ func TestCatalogRefreshUpdatesMetadataWhenVideoDirectoryLost(t *testing.T) {
 		if requests.Add(1) > 1 {
 			revision = "20261029000001"
 		}
-		fmt.Fprint(w, testMD5CatalogBody(revision, map[int]string{1: body}))
+		fmt.Fprint(w, testCatalogBody(revision, map[int]string{1: body}))
 	}))
 	t.Cleanup(api.Close)
-	c.checksumURL, c.client.Transport = api.URL, http.DefaultTransport
+	c.catalogURL, c.client.Transport = api.URL, http.DefaultTransport
 	c.startInventoryScan()
 	before := waitInventory(t, c)
 	if before.Error != "" || !before.CoverageKnown {

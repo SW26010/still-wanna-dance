@@ -44,7 +44,7 @@ func TestCanonicalPublicationMetadataRestartAndEviction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Store.SyncCatalog(context.Background(), testCandidate("20000101000000", CatalogSong{ID: 1344, MD5: v.key, Name: &name})); err != nil {
+	if err := s.Store.seedTestCatalog(context.Background(), testCandidate("20000101000000", CatalogSong{ID: 1344, MD5: v.key, Name: &name})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Store.usage.db.Exec(`UPDATE songs SET volume=0.8 WHERE id='1344'`); err != nil {

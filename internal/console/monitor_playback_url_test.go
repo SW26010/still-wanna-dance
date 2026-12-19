@@ -39,7 +39,10 @@ func TestMonitorPlaybackURLPersistsMetadataWithoutDownload(t *testing.T) {
 		return nil, errors.New("unexpected request")
 	})
 	ctx := context.Background()
-	c.syncCatalogs(ctx, []upstreamcheck.CatalogResponse{monitorFull("kiva", "20261015000000", "original", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")})
+	if err := c.seedTestMappings(ctx, []cacheproxy.CatalogSong{{ID: 1, MD5: strings.Repeat("a", 32)}}); err != nil {
+		t.Fatal(err)
+	}
+	c.syncCatalog(ctx, monitorSong("20261015000000", "original"))
 	old := monitorPlaybackResponse()
 	c.syncPlaybackURL(ctx, old)
 	newer := old
@@ -141,10 +144,10 @@ func TestMonitorPlaybackURLStorageFailureRollsBack(t *testing.T) {
 	}
 }
 
-func TestMetadataBackfillIncludesUdonOnlySongWithConcurrentCatalogs(t *testing.T) {
+func TestMetadataBackfillIncludesUnmappedUdonSong(t *testing.T) {
 	c := testConsole(t)
 	keys := map[int64]string{1981: strings.Repeat("a", 32), 5404: strings.Repeat("b", 32)}
-	if err := c.store.SyncCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261014000000", Source: cacheproxy.KivaCatalogURL, Songs: []cacheproxy.CatalogSong{{ID: 1981, MD5: keys[1981]}, {ID: 5404, MD5: keys[5404]}}}); err != nil {
+	if err := c.seedTestCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261014000000", Songs: []cacheproxy.CatalogSong{{ID: 1981, MD5: keys[1981]}, {ID: 5404, MD5: keys[5404]}}}); err != nil {
 		t.Fatal(err)
 	}
 	var mu sync.Mutex
@@ -158,8 +161,6 @@ func TestMetadataBackfillIncludesUdonOnlySongWithConcurrentCatalogs(t *testing.T
 		mu.Unlock()
 		resp := &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader("")), Request: r}
 		switch r.URL.Path {
-		case "/api/v2/wanna/songs", "/api/wannaInfo":
-			resp.Body = io.NopCloser(strings.NewReader(fmt.Sprintf(`{"code":200,"data":{"time":"20261015000000","groups":[{"entries":[{"id":1981,"checksum":%q},{"id":5404,"checksum":%q}]}]}}`, keys[1981], keys[5404])))
 		case "/Api/Songs/list":
 			// The ordinary sample is deliberately absent from the local MD5 list.
 			select {
@@ -208,12 +209,11 @@ func TestMetadataBackfillIncludesUdonOnlySongWithConcurrentCatalogs(t *testing.T
 		t.Helper()
 		roundCalls := calls - previousCalls
 		previousCalls = calls
-		if !slices.Equal(requested, []int64{want}) || roundCalls < 3 || roundCalls > 6 || resourceCalls != wantResources {
+		if !slices.Equal(requested, []int64{want}) || roundCalls != 3 || resourceCalls != wantResources {
 			t.Fatalf("requested=%v calls=%d resources=%d", requested, calls, resourceCalls)
 		}
 	}
-	// Each round fetches one to four catalogs, one playback URL and one resource;
-	// primary success may cancel backups before they reach the transport.
+	// Each round fetches one catalog, one playback URL and one resource.
 	assertRequests(1981, 1)
 	if pending := c.metadataSongCandidates(context.Background()); !slices.Equal(pending, []int64{5404, 42}) {
 		t.Fatal("completed song stayed pending", pending)
@@ -243,7 +243,7 @@ func TestMonitorMetadataCandidatesDoNotOpenOrReviveStorage(t *testing.T) {
 	if got := c.metadataSongCandidates(context.Background()); len(got) != 0 || c.service != nil {
 		t.Fatal("selection initialized an empty library", got)
 	}
-	c.syncCatalogs(context.Background(), []upstreamcheck.CatalogResponse{monitorFull("kiva", "20261015000000", "song", strings.Repeat("a", 32))})
+	c.syncCatalog(context.Background(), monitorSong("20261015000000", "song"))
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if got := c.metadataSongCandidates(ctx); len(got) != 0 {

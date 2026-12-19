@@ -47,7 +47,7 @@ func TestSongCoverBrowser(t *testing.T) {
 	for i := range 3 {
 		songs = append(songs, cacheproxy.CatalogSong{ID: int64(i + 1), Name: &names[i], Artist: &artist, Dancer: &dancer, GroupName: &groups[i], MD5: key})
 	}
-	if err := c.store.SyncCatalog(t.Context(), cacheproxy.Catalog{Source: "test", Revision: "20261111000000", Songs: songs}); err != nil {
+	if err := c.seedTestCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261111000000", Songs: songs}); err != nil {
 		t.Fatal(err)
 	}
 	ui := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -115,7 +115,7 @@ func TestSongCoverPaginationBrowser(t *testing.T) {
 		}
 		c.covers.checked[id] = struct{}{}
 	}
-	if err := c.store.SyncCatalog(t.Context(), cacheproxy.Catalog{Source: "test", Revision: "20261113000000", Songs: songs}); err != nil {
+	if err := c.seedTestCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261113000000", Songs: songs}); err != nil {
 		t.Fatal(err)
 	}
 	c.client.Transport = catalogTransport(func(r *http.Request) (*http.Response, error) {

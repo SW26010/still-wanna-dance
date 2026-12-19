@@ -211,7 +211,7 @@ func (r *relay) serve(ctx context.Context, client net.Conn) {
 	id := r.seq.Add(1)
 	r.active.Add(1)
 	defer r.active.Add(-1)
-	limited := host != "api.udon.dance" && host != "x.kiva.moe"
+	limited := host != "api.udon.dance"
 	pace := r.connectionPacer()
 	stream := &liveStream{limited: limited}
 	r.streams.Store(id, stream)

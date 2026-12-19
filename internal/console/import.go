@@ -263,7 +263,7 @@ func (c *Console) runImport(ctx context.Context, engine *cacheproxy.Server, task
 		return err
 	}
 	if len(allowed) == 0 {
-		return rejectRequest(errors.New("本地尚无已知资源，未开始导入，请先更新曲库"))
+		return rejectRequest(errors.New("本地尚无已知资源，未开始导入。请先在曲库下载相关歌曲，或开启加速后在游戏中播放"))
 	}
 	if !task.Enumerated {
 		c.setImportPhase("正在枚举视频文件")

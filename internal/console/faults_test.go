@@ -181,7 +181,7 @@ func TestManagementRetainsStorageFailureAcrossSources(t *testing.T) {
 	defer func() { cancelWatch(); <-watchDone }()
 
 	failDatabaseWrites(t, c.settings.DatabasePath)
-	err := c.store.SyncCatalog(t.Context(), cacheproxy.Catalog{Source: "test", Revision: "20261031000000", Songs: []cacheproxy.CatalogSong{{ID: 42}}})
+	err := c.store.SyncCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261031000000", Songs: []cacheproxy.CatalogSong{{ID: 42}}})
 	if !errors.Is(err, cacheproxy.ErrLocalStorage) {
 		t.Fatal("database failure was not retained", err)
 	}

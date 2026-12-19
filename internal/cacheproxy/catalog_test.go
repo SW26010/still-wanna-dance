@@ -14,7 +14,7 @@ import (
 )
 
 func TestCatalogProtocolSampleAndAtomicRoundTrip(t *testing.T) {
-	c, err := ParseCatalog([]byte(catalogSample), "authoritative")
+	c, err := ParseCatalog([]byte(catalogSample))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestCatalogProtocolSampleAndAtomicRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	formatted, _ := json.MarshalIndent(generic, "", "  ")
-	duplicate, err := ParseCatalog(formatted, "authoritative")
+	duplicate, err := ParseCatalog(formatted)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestCatalogProtocolSampleAndAtomicRoundTrip(t *testing.T) {
 }
 
 func testCandidate(revision string, songs ...CatalogSong) Catalog {
-	return Catalog{Source: "test", Revision: revision, Songs: songs}
+	return Catalog{Revision: revision, Songs: songs}
 }
 
 func TestCatalogUpdatesPreserveUsageResourcesAndAbsentSongs(t *testing.T) {
@@ -61,7 +61,7 @@ func TestCatalogUpdatesPreserveUsageResourcesAndAbsentSongs(t *testing.T) {
 	a, b := strings.Repeat("a", 32), strings.Repeat("b", 32)
 	name := "old"
 	c := testCandidate("20261001000000", CatalogSong{ID: 1, MD5: a, Name: &name}, CatalogSong{ID: 2, MD5: a})
-	if err := s.Store.SyncCatalog(ctx, c); err != nil {
+	if err := s.Store.seedTestCatalog(ctx, c); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.recordVideo(ctx, video{key: a, size: 100, path: "/known"}); err != nil {
@@ -105,39 +105,43 @@ func TestCatalogUpdatesPreserveUsageResourcesAndAbsentSongs(t *testing.T) {
 func TestCatalogRollbackAndWatermark(t *testing.T) {
 	s, _ := setup(t, nil)
 	ctx := context.Background()
-	a, b := strings.Repeat("a", 32), strings.Repeat("b", 32)
-	first := testCandidate("20261001000000", CatalogSong{ID: 1, MD5: a})
-	if err := s.Store.SyncCatalog(ctx, first); err != nil {
+	md5 := strings.Repeat("a", 32)
+	before, after := "original", "updated"
+	first := testCandidate("20261001000000", CatalogSong{ID: 1, MD5: md5, Name: &before})
+	next := testCandidate("20261002000000", CatalogSong{ID: 1, Name: &after}, CatalogSong{ID: 2})
+	if err := s.Store.seedTestCatalog(ctx, first); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Store.usage.db.Exec("CREATE TRIGGER reject_second BEFORE INSERT ON songs WHEN NEW.id=2 BEGIN SELECT RAISE(ABORT,'injected failure'); END"); err != nil {
+	db := s.Store.usage.db
+	check := func(want Catalog) {
+		t.Helper()
+		var name, revision string
+		var members int
+		err := db.QueryRow(`SELECT name, (SELECT revision FROM catalog_state WHERE catalog_key='songs_list'),
+			(SELECT count(*) FROM catalog_members) FROM songs WHERE id=1`).Scan(&name, &revision, &members)
+		if err != nil || name != *want.Songs[0].Name || revision != want.Revision || members != len(want.Songs) {
+			t.Fatalf("name=%q revision=%q members=%d err=%v", name, revision, members, err)
+		}
+		assertSongResource(t, s, "1", md5)
+	}
+	if _, err := db.Exec("CREATE TRIGGER reject_second BEFORE INSERT ON songs WHEN NEW.id=2 BEGIN SELECT RAISE(ABORT,'injected failure'); END"); err != nil {
 		t.Fatal(err)
 	}
-	next := testCandidate("20261002000000", CatalogSong{ID: 1, MD5: b}, CatalogSong{ID: 2, MD5: b})
-	if err := s.Store.SyncCatalog(ctx, next); err == nil {
-		t.Fatal("injected transaction committed")
+	if err := s.Store.SyncCatalog(ctx, next); err == nil || !strings.Contains(err.Error(), "injected failure") {
+		t.Fatalf("expected second song to abort the transaction, got %v", err)
 	}
-	assertSongResource(t, s, "1", a)
-	var revision string
-	var n int
-	if err := s.Store.usage.db.QueryRow("SELECT revision FROM catalog_state").Scan(&revision); err != nil || revision != first.Revision {
-		t.Fatal(revision, err)
-	}
-	if err := s.Store.usage.db.QueryRow("SELECT count(*) FROM media WHERE md5=?", b).Scan(&n); err != nil || n != 0 {
-		t.Fatal(n, err)
-	}
-	if _, err := s.Store.usage.db.Exec("DROP TRIGGER reject_second"); err != nil {
+	check(first)
+	if _, err := db.Exec("DROP TRIGGER reject_second"); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Store.SyncCatalog(ctx, next); err != nil {
 		t.Fatal(err)
 	}
-	for _, bad := range []Catalog{first} {
-		if err := s.Store.SyncCatalog(ctx, bad); err == nil {
-			t.Fatal("stale/conflicting candidate accepted")
-		}
+	check(next)
+	if err := s.Store.SyncCatalog(ctx, first); err != nil {
+		t.Fatal(err)
 	}
-	assertSongResource(t, s, "1", a)
+	check(next)
 }
 
 func TestCatalogConcurrentOrderingAndPlaybackFill(t *testing.T) {
@@ -171,8 +175,11 @@ func TestCatalogConcurrentOrderingAndPlaybackFill(t *testing.T) {
 	wg.Wait()
 	assertSongResource(t, s, "1", a)
 	// Simulate an older fetch finishing after the new version has committed.
-	if err := s.Store.SyncCatalog(ctx, old); err == nil {
-		t.Fatal("late older candidate accepted")
+	if err := s.Store.SyncCatalog(ctx, old); err != nil {
+		t.Fatal(err)
+	}
+	if status, err := s.Store.CatalogStatus(ctx); err != nil || status.Revision != newer.Revision {
+		t.Fatal(status, err)
 	}
 	wg.Add(2)
 	go func() {
@@ -189,50 +196,6 @@ func TestCatalogConcurrentOrderingAndPlaybackFill(t *testing.T) {
 	}()
 	wg.Wait()
 	assertSongResource(t, s, "1", a)
-}
-
-func TestCatalogTimesAcrossMD5SourcesIgnoreLegacyUdonWatermark(t *testing.T) {
-	s, _ := setup(t, nil)
-	ctx := context.Background()
-	a, b := strings.Repeat("a", 32), strings.Repeat("b", 32)
-	name := "old"
-	first := Catalog{Revision: "20260215004959", Source: "https://wanna.kiva.moe/api/wannaInfo", Songs: []CatalogSong{{ID: 1, MD5: a, Name: &name}}}
-	if err := s.Store.SyncCatalog(ctx, first); err != nil {
-		t.Fatal(err)
-	}
-	var count int
-	if err := s.Store.usage.db.QueryRow("SELECT count(*) FROM catalog_state").Scan(&count); err != nil || count != 1 {
-		t.Fatal(count, err)
-	}
-	// Existing obsolete rows must never gate, advance, or be rewritten by MD5 sync.
-	if _, err := s.Store.usage.db.Exec("INSERT INTO catalog_state VALUES ('song_names','20990101000000','udon')"); err != nil {
-		t.Fatal(err)
-	}
-	name = "new"
-	next := Catalog{Revision: "20261004235822", Source: "https://x.kiva.moe/api/v2/wanna/songs", Songs: []CatalogSong{{ID: 1, MD5: b, Name: &name}}}
-	if err := s.Store.SyncCatalog(ctx, next); err != nil {
-		t.Fatal("obsolete Udon watermark blocked update", err)
-	}
-	assertSongResource(t, s, "1", a)
-	if err := s.Store.SyncCatalog(ctx, first); err == nil {
-		t.Fatal("old mirror accepted")
-	}
-	if _, err := s.Store.usage.db.Exec("CREATE TRIGGER forbid_update BEFORE UPDATE ON songs BEGIN SELECT RAISE(ABORT,'duplicate wrote'); END"); err != nil {
-		t.Fatal(err)
-	}
-	next.Source = first.Source
-	if err := s.Store.SyncCatalog(ctx, next); err != nil {
-		t.Fatal("same-version mirror rewrote data", err)
-	}
-	conflictName := "conflict"
-	next.Songs[0].Name = &conflictName
-	if err := s.Store.SyncCatalog(ctx, next); err != nil {
-		t.Fatal("same-version content must be ignored", err)
-	}
-	var revision string
-	if err := s.Store.usage.db.QueryRow("SELECT revision FROM catalog_state WHERE catalog_key='song_names'").Scan(&revision); err != nil || revision != "20990101000000" {
-		t.Fatal(revision, err)
-	}
 }
 
 func TestOldStoreRejectedWithoutAnyFileChanges(t *testing.T) {

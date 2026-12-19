@@ -32,7 +32,7 @@ func TestImportWithoutKnownMediaDoesNotNotifyFault(t *testing.T) {
 				t.Fatal(err)
 			}
 			status := waitImport(t, c)
-			if status.Running || !status.Paused || status.Error != "本地尚无已知资源，未开始导入，请先更新曲库" || status.Checked != 0 {
+			if status.Running || !status.Paused || status.Error != "本地尚无已知资源，未开始导入。请先在曲库下载相关歌曲，或开启加速后在游戏中播放" || status.Checked != 0 {
 				t.Fatalf("empty catalog changed the import result: %+v", status)
 			}
 			if open, cause := center.Take(); open {
@@ -161,11 +161,11 @@ func TestImportUsesAllKnownMediaWithoutNetworkOrMapping(t *testing.T) {
 		t.Error("import contacted network")
 		return nil, errors.New("offline")
 	})
-	c.checksumURL = cacheproxy.UdonCatalogURL
+	c.catalogURL = cacheproxy.UdonCatalogURL
 	digest := func(body string) string { return fmt.Sprintf("%x", md5.Sum([]byte(body))) }
 	// Accumulated metadata retains the historical song, then accepts a new member.
 	for i, body := range []string{"historical", "current"} {
-		if err := c.store.SyncCatalog(t.Context(), cacheproxy.Catalog{Revision: fmt.Sprintf("2026100%d000000", i+1), Source: cacheproxy.KivaCatalogURL, Songs: []cacheproxy.CatalogSong{{ID: int64(i + 1), MD5: digest(body)}}}); err != nil {
+		if err := c.seedTestCatalog(t.Context(), cacheproxy.Catalog{Revision: fmt.Sprintf("2026100%d000000", i+1), Songs: []cacheproxy.CatalogSong{{ID: int64(i + 1), MD5: digest(body)}}}); err != nil {
 			t.Fatal(err)
 		}
 	}

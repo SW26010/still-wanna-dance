@@ -25,14 +25,14 @@ func TestNetworkConnectivityFullRunsThreeRequestsTogether(t *testing.T) {
 			c := testConsole(t)
 			c.settings.UpstreamMode = "proxy"
 			ctx := t.Context()
-			if err := c.store.SyncCatalog(ctx, cacheproxy.Catalog{Source: cacheproxy.UdonCatalogURL, Revision: "20261030000000", Songs: []cacheproxy.CatalogSong{{ID: 900001}}}); err != nil {
+			if err := c.store.SyncCatalog(ctx, cacheproxy.Catalog{Revision: "20261030000000", Songs: []cacheproxy.CatalogSong{{ID: 900001}}}); err != nil {
 				t.Fatal(err)
 			}
 			const cached = "http://play.udon.dance/files/1/900001-video.mp4?e=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&s=1234"
 			if err := c.store.ObserveSongURL(ctx, cacheproxy.PlaybackObservation{SongID: 900001, Node: "cf", URL: cached}); err != nil {
 				t.Fatal(err)
 			}
-			started, canceled := make(chan upstreamcheck.Operation, 6), make(chan upstreamcheck.Operation, 6)
+			started, canceled := make(chan upstreamcheck.Operation, 3), make(chan upstreamcheck.Operation, 3)
 			release := make(chan struct{})
 			var releaseOnce sync.Once
 			defer releaseOnce.Do(func() { close(release) })
@@ -56,7 +56,7 @@ func TestNetworkConnectivityFullRunsThreeRequestsTogether(t *testing.T) {
 				t.Fatal(err)
 			}
 			seen := make(map[upstreamcheck.Operation]bool)
-			for range 6 {
+			for range 3 {
 				select {
 				case op := <-started:
 					seen[op] = true
@@ -87,7 +87,7 @@ func TestNetworkConnectivityFullRunsThreeRequestsTogether(t *testing.T) {
 			}
 			state = connectivitySnapshot(c)
 			if cancelRun {
-				if state.Phase != "canceled" || len(state.Results) != 0 || len(canceled) != 6 {
+				if state.Phase != "canceled" || len(state.Results) != 0 || len(canceled) != 3 {
 					t.Fatal("cancel did not drain every request", state, len(canceled))
 				}
 				return
@@ -109,7 +109,7 @@ func TestNetworkConnectivityRetriesStaleResourceAfterPlaybackUpdate(t *testing.T
 	c := testConsole(t)
 	c.settings.UpstreamMode = "proxy"
 	ctx := t.Context()
-	if err := c.store.SyncCatalog(ctx, cacheproxy.Catalog{Source: cacheproxy.UdonCatalogURL, Revision: "20261030000000", Songs: []cacheproxy.CatalogSong{{ID: 900001}}}); err != nil {
+	if err := c.store.SyncCatalog(ctx, cacheproxy.Catalog{Revision: "20261030000000", Songs: []cacheproxy.CatalogSong{{ID: 900001}}}); err != nil {
 		t.Fatal(err)
 	}
 	const oldMD5 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"

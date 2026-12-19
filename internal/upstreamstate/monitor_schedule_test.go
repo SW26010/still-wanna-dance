@@ -15,7 +15,7 @@ func TestShortDNSLeaseDoesNotRepeatHealthyChecks(t *testing.T) {
 				m, candidates := candidateMonitor(t)
 				candidates.expires = time.Now().Add(lease)
 				var catalogs, playback atomic.Int32
-				m.onCatalog = func(context.Context, []CatalogResponse) { catalogs.Add(1) }
+				m.onCatalog = func(context.Context, CatalogResponse) { catalogs.Add(1) }
 				m.onPlaybackURL = func(context.Context, PlaybackURLResponse) { playback.Add(1) }
 				if err := m.Start(); err != nil {
 					t.Fatal(err)

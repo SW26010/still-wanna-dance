@@ -41,8 +41,8 @@ func TestDirectPresetIPsFromFile(t *testing.T) {
 						t.Fatalf("%s candidates = %v", target, ips)
 					}
 				}
-				if candidates := pool.Current(catalogmeta.UdonHTTPURL); len(candidates) != 0 {
-					t.Fatal("presets leaked to the HTTP backup catalog", candidates)
+				if candidates := pool.Current("http://api.udon.dance/Api/Songs/list"); len(candidates) != 0 {
+					t.Fatal("presets leaked to a non-playback HTTP path", candidates)
 				}
 			} else if c.dns != nil || pool != nil {
 				t.Fatal("proxy created a direct candidate pool")

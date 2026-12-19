@@ -62,7 +62,7 @@ func TestLibraryAPIReadOnlyAndValidation(t *testing.T) {
 func TestLibraryPageChoosesCoversLocally(t *testing.T) {
 	c := testConsole(t)
 	createReaderLibrary(t, c)
-	if err := c.store.SyncCatalog(t.Context(), cacheproxy.Catalog{Source: "test", Revision: "20261113000000", Songs: []cacheproxy.CatalogSong{{ID: 1, MD5: strings.Repeat("a", 32)}, {ID: 2, MD5: strings.Repeat("a", 32)}, {ID: 3, MD5: strings.Repeat("a", 32)}}}); err != nil {
+	if err := c.seedTestCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261113000000", Songs: []cacheproxy.CatalogSong{{ID: 1, MD5: strings.Repeat("a", 32)}, {ID: 2, MD5: strings.Repeat("a", 32)}, {ID: 3, MD5: strings.Repeat("a", 32)}}}); err != nil {
 		t.Fatal(err)
 	}
 	dir := filepath.Join(c.files().Root, "data", "covers")

@@ -27,7 +27,7 @@ func TestSongMetadataCandidatesUseSongPriority(t *testing.T) {
 	s, _ := setup(t, nil)
 	const a, b, c = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "cccccccccccccccccccccccccccccccc"
 	ctx := context.Background()
-	if err := s.Store.SyncCatalog(ctx, testCandidate("20261015000000",
+	if err := s.Store.seedTestCatalog(ctx, testCandidate("20261015000000",
 		CatalogSong{ID: 101, MD5: a}, CatalogSong{ID: 102, MD5: a}, CatalogSong{ID: 103, MD5: b}, CatalogSong{ID: 104, MD5: c})); err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestSongMetadataCandidatesUsePriorAndDecayedDemand(t *testing.T) {
 	s, _ := setup(t, nil)
 	const a, b = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	ctx := context.Background()
-	if err := s.Store.SyncCatalog(ctx, testCandidate("20261015000000", CatalogSong{ID: 1981, MD5: a}, CatalogSong{ID: 5404, MD5: b})); err != nil {
+	if err := s.Store.seedTestCatalog(ctx, testCandidate("20261015000000", CatalogSong{ID: 1981, MD5: a}, CatalogSong{ID: 5404, MD5: b})); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.Store.SongMetadataCandidates(ctx)
@@ -92,7 +92,7 @@ func TestSongMetadataCandidatesDetectMissingCurrentMetadata(t *testing.T) {
 			s, _ := setup(t, nil)
 			ctx := context.Background()
 			const key = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-			if err := s.Store.SyncCatalog(ctx, testCandidate("20261015000000", CatalogSong{ID: 42, MD5: key})); err != nil {
+			if err := s.Store.seedTestCatalog(ctx, testCandidate("20261015000000", CatalogSong{ID: 42, MD5: key})); err != nil {
 				t.Fatal(err)
 			}
 			completeSongMetadata(t, s, 42, key)

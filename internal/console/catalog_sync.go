@@ -2,39 +2,10 @@ package console
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"time"
 
-	"still-wanna-dance/internal/cacheproxy"
-	"still-wanna-dance/internal/catalogmeta"
 	"still-wanna-dance/internal/catalogsync"
 )
-
-func catalogSourceError(source string, err error) error {
-	name := "清单来源"
-	switch {
-	case source == catalogmeta.UdonHTTPURL:
-		name = "备用来源 Udon HTTP"
-	case cacheproxy.IsPrimaryCatalog(source):
-		name = "主来源 Udon"
-	case source == cacheproxy.KivaCatalogURL:
-		name = "备用来源 Kiva"
-	case source == cacheproxy.WannaCatalogURL:
-		name = "备用来源 WannaInfo"
-	}
-	return fmt.Errorf("%s：%w", name, err)
-}
-
-// Report source errors only when the round has no usable response. Successful
-// fallback is silent; each failed source still has its diagnostic log.
-func catalogRefreshError(failures []error) error {
-	err := errors.Join(failures...)
-	if err == nil {
-		return nil
-	}
-	return fmt.Errorf("在线曲库更新失败：%w", err)
-}
 
 // Caller holds c.mu. Business progress is shared by both detection triggers.
 func (c *Console) metadataLocked() *catalogsync.Sync {

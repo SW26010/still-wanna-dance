@@ -31,18 +31,17 @@ type Store struct {
 
 	// Every mapping/preference commit and engine eviction/publication use the
 	// same locks. No post-commit callback substitutes for this exclusion.
-	retentionRunMu      sync.Mutex
-	mappingMu           sync.Mutex
-	catalogObservations map[string]catalogObservation // Protected by mappingMu; diagnostic only.
-	binding             *retentionBinding             // guarded by retentionRunMu
-	mu                  sync.Mutex
-	wg                  sync.WaitGroup
-	closed              bool
-	done                chan struct{}
-	closeErr            error
-	failure             error
-	failed              chan struct{}
-	metadataUpdated     time.Time // Committed metadata changes in this Store session; guarded by mu.
+	retentionRunMu  sync.Mutex
+	mappingMu       sync.Mutex
+	binding         *retentionBinding // guarded by retentionRunMu
+	mu              sync.Mutex
+	wg              sync.WaitGroup
+	closed          bool
+	done            chan struct{}
+	closeErr        error
+	failure         error
+	failed          chan struct{}
+	metadataUpdated time.Time // Committed metadata changes in this Store session; guarded by mu.
 
 	// One shared wakeup channel coalesces changes without retaining subscribers.
 	historyRevision uint64

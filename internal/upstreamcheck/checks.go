@@ -11,7 +11,6 @@ import (
 	"still-wanna-dance/internal/catalogmeta"
 	"still-wanna-dance/internal/playbacksource"
 	"still-wanna-dance/internal/upstreamrequest"
-	"still-wanna-dance/internal/videometa"
 )
 
 type Operation string
@@ -30,23 +29,28 @@ type Policy struct {
 
 func DefaultPolicy() Policy { return Policy{30 * time.Second, 16 << 20, 3 * time.Second} }
 
+// CatalogResponse carries a validated catalog or an error. Individual probes
+// report read failures via Result until all retry candidates are exhausted.
+// The raw body is discarded after parsing, including for multi-IP probes.
 type CatalogResponse struct {
-	Route, Source string
-	Body          []byte
-	parsed        *cacheproxy.Catalog
-	parseErr      error
+	Catalog cacheproxy.Catalog
+	Err     error
 }
 
-// Parse validates and converts the complete response once, including failures.
-// The response is owned by one check until delivery; after parsing, its body,
-// source and returned songs must be treated as immutable by all consumers.
-func (r *CatalogResponse) Parse() (cacheproxy.Catalog, error) {
-	if r.parsed == nil {
-		catalog, err := cacheproxy.ParseCatalog(r.Body, r.Source)
-		r.parsed, r.parseErr = &catalog, err
+// ParseCatalogResponse separates the observed time from the usable catalog.
+// A valid timestamp can help diagnose a rejected response, never rank it.
+func ParseCatalogResponse(body []byte) (CatalogResponse, string) {
+	c, err := cacheproxy.ParseCatalog(body)
+	if err != nil {
+		if _, timeErr := catalogmeta.ParseTime(c.Revision); timeErr != nil {
+			c.Revision = ""
+		}
+		return CatalogResponse{Err: err}, c.Revision
 	}
-	return *r.parsed, r.parseErr
+	return CatalogResponse{Catalog: c}, c.Revision
 }
+
+func (r CatalogResponse) Received() bool { return r.Err != nil || r.Catalog.Revision != "" }
 
 type PlaybackURLResponse struct {
 	SongID                     int64
@@ -64,9 +68,7 @@ type Sample struct {
 }
 
 // Result describes this request, including bounded candidate retries.
-// Selected marks the catalog accepted by the enclosing connectivity check.
 type Result struct {
-	Selected                            bool
 	Operation                           Operation
 	Route, State, Stage, Scheme         string
 	Err                                 error
@@ -92,21 +94,15 @@ func ValidResourceSampleURL(target string) bool {
 	return err == nil
 }
 
-// ProbeCatalog uses the supplied paths within one request budget.
-func ProbeCatalog(ctx context.Context, clients []*http.Client, p Policy, route string) (Result, int64, CatalogResponse) {
-	o, id, response := probeCatalogData(ctx, clients, p, route)
-	return o.result(), id, response
-}
-
 // ReadValidatedCatalog accepts a path only after full song metadata validation.
-func ReadValidatedCatalog(ctx context.Context, clients []*http.Client, p Policy, route string) (Result, int64, CatalogResponse) {
-	o, id, response := readCatalogData(ctx, clients, p, route, true)
+func ReadValidatedCatalog(ctx context.Context, clients []*http.Client, p Policy, target string) (Result, int64, CatalogResponse) {
+	o, id, response := readCatalogData(ctx, clients, p, target)
 	return o.result(), id, response
 }
 
 // CatalogFailure describes a request that ended before a candidate supplied a response.
-func CatalogFailure(route string, err error) Result {
-	return Result{Operation: Catalog, Route: route, State: errorState(err), Err: err, ObservedAt: time.Now()}
+func CatalogFailure(err error) Result {
+	return Result{Operation: Catalog, Route: catalogmeta.UdonRoute, State: errorState(err), Err: err, ObservedAt: time.Now()}
 }
 
 func ProbePlayback(ctx context.Context, clients []*http.Client, p Policy, id int64, r playbacksource.Entry) (Result, *Sample, PlaybackURLResponse) {
@@ -148,34 +144,4 @@ type observation struct {
 	transferDuration    time.Duration
 	bytes               int64
 	songID              int64
-}
-
-func routeIDs(op Operation) []string {
-	if op == Catalog {
-		return catalogmeta.SourceIDs()
-	}
-	if op == PlaybackURL {
-		ids := make([]string, len(playbackRoutes))
-		for i, r := range playbackRoutes {
-			ids[i] = r.ID
-		}
-		return ids
-	}
-	return nil
-}
-func entry(op Operation, id string) string {
-	if op == Catalog {
-		return catalogmeta.SourceURL(id)
-	}
-	if op == Resource && videometa.ValidHost(id) {
-		return upstreamrequest.ResourceScheme + "://" + id
-	}
-	for _, r := range playbackRoutes {
-		if r.ID == id {
-			if op == PlaybackURL {
-				return r.Endpoint(apiBase)
-			}
-		}
-	}
-	return ""
 }

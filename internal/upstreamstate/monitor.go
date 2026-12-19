@@ -19,10 +19,10 @@ type Options struct {
 	// Optional sample override retained for direct-path experiments. Business
 	// metadata traversal belongs to catalogsync and never calls this hook.
 	PlaybackSongCandidates func(context.Context) []int64
-	// OnCatalog receives complete catalog responses with their full validation
-	// results (including field errors) once per batch, outside monitor locks.
+	// OnCatalog receives the newest valid catalog or a validation error
+	// once per batch, outside monitor locks.
 	// It must respect cancellation; Close waits for it to return.
-	OnCatalog func(context.Context, []CatalogResponse)
+	OnCatalog func(context.Context, CatalogResponse)
 	// OnPlaybackURL receives each valid API response outside monitor locks,
 	// before resource probing. Calls may overlap across nodes/channels; the
 	// consumer must respect cancellation. Close waits for callbacks to return.
@@ -52,7 +52,7 @@ type Monitor struct {
 	playbackSongCandidates func(context.Context) []int64
 	diagnostics            map[string]observation
 	resourceSources        map[string]observation
-	onCatalog              func(context.Context, []CatalogResponse)
+	onCatalog              func(context.Context, CatalogResponse)
 	onPlaybackURL          func(context.Context, PlaybackURLResponse)
 	onProgress             func(context.Context, CheckProgress)
 	batchKind              CheckKind

@@ -20,9 +20,9 @@ import (
 
 func seedCalibrationSong(t *testing.T, c *Console) {
 	t.Helper()
-	if err := c.store.SyncCatalog(t.Context(), cacheproxy.Catalog{
-		Source: cacheproxy.UdonCatalogURL, Revision: "20261031000000",
-		Songs: []cacheproxy.CatalogSong{{ID: 42}},
+	if err := c.seedTestCatalog(t.Context(), cacheproxy.Catalog{
+		Revision: "20261031000000",
+		Songs:    []cacheproxy.CatalogSong{{ID: 42}},
 	}); err != nil {
 		t.Fatal(err)
 	}

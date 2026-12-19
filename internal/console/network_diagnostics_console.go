@@ -23,7 +23,7 @@ func (c *Console) networkDiagnosticsLocked() (*networkDiagnostics, error) {
 		options := networkDiagnosticsOptions{
 			Client: c.client, Upstream: s.UpstreamMode, Access: c.connectivityAccess(),
 			Business: upstreamcheck.ConnectivityBusiness{
-				OnCatalog: c.syncCatalogs,
+				OnCatalog: c.syncCatalog,
 				RememberSample: func(ctx context.Context, id int64) {
 					if c.connectivityCatalogHasSong(ctx, id) {
 						metadata.RememberSample(ctx, id)

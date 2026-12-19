@@ -33,7 +33,7 @@ func TestMonitorCatalogFieldErrorReachesSyncStatus(t *testing.T) {
 	if _, ok := m.Recommended(upstreamstate.Catalog); ok {
 		t.Fatal("invalid response supplied a recommendation")
 	}
-	if status := c.catalogSyncSnapshotLocked(); !strings.Contains(status.Error, "主来源 Udon") {
+	if status := c.catalogSyncSnapshotLocked(); !strings.Contains(status.Error, "清单资料格式无效") {
 		t.Fatalf("missing catalog validation error: %q", status.Error)
 	}
 }
@@ -44,7 +44,7 @@ func TestCatalogSyncDirectFallbackPreservesMissingSong(t *testing.T) {
 		t.Run(failure, func(t *testing.T) {
 			c := testConsole(t)
 			ctx := t.Context()
-			if err := c.store.SyncCatalog(ctx, cacheproxy.Catalog{Revision: "20251031000000", Source: cacheproxy.UdonCatalogURL, Songs: []cacheproxy.CatalogSong{{ID: 42}, {ID: missing}}}); err != nil {
+			if err := c.store.SyncCatalog(ctx, cacheproxy.Catalog{Revision: "20251031000000", Songs: []cacheproxy.CatalogSong{{ID: 42}, {ID: missing}}}); err != nil {
 				t.Fatal(err)
 			}
 			address := func(id int64) string {
@@ -66,9 +66,6 @@ func TestCatalogSyncDirectFallbackPreservesMissingSong(t *testing.T) {
 				case "/Api/Songs/list":
 					catalogs.Add(1)
 					io.WriteString(w, `{"time":"20261031000000","groups":{"contents":[{"songInfos":[{"id":42}]}]}}`)
-				case "/api/v2/wanna/songs", "/api/wannaInfo":
-					catalogs.Add(1)
-					io.WriteString(w, `{"code":200,"data":{"time":"20261031000000","groups":[{"entries":[{"id":42,"checksum":"0000000000000000000000000000002a"}]}]}}`)
 				default:
 					resources.Add(1)
 					if r.Header.Get("Range") != "bytes=0-0" {
@@ -143,7 +140,7 @@ func TestCatalogSyncDirectFallbackPreservesMissingSong(t *testing.T) {
 				{ID: "direct/fixture/127.0.0.1", Mode: "direct", Transport: healthy},
 			}}
 			c.requestRevision = c.requestChannel.Publish(c.client.Transport.(upstreamrequest.Candidates))
-			// Only the primary catalog may sample. No periodic checks or playback probes.
+			// Only the catalog may sample. No periodic checks or playback probes.
 			c.mu.Lock()
 			n, err := c.networkDiagnosticsLocked()
 			if err == nil {
@@ -159,9 +156,8 @@ func TestCatalogSyncDirectFallbackPreservesMissingSong(t *testing.T) {
 				t.Fatalf("missing metadata was not stored: urls=%v err=%v", urls, err)
 			}
 			status, err := c.store.CatalogStatus(ctx)
-			// Primary catalog, playback and resource each retry the failed path;
-			// backup catalogs may be canceled before reaching either candidate.
-			if err != nil || status.Source != cacheproxy.UdonCatalogURL || status.Revision != "20261031000000" || catalogs.Load() < 1 || catalogs.Load() > 4 || playback.Load() != 1 || rejected.Load() < 3 || rejected.Load() > 6 {
+			// Catalog, playback and resource each retry the failed path.
+			if err != nil || status.Source != cacheproxy.UdonCatalogURL || status.Revision != "20261031000000" || catalogs.Load() != 1 || playback.Load() != 1 || rejected.Load() != 3 {
 				t.Fatalf("catalog=%+v err=%v catalog requests=%d playback=%d rejected=%d", status, err, catalogs.Load(), playback.Load(), rejected.Load())
 			}
 			if resources.Load() != 1 {

@@ -22,16 +22,17 @@ func TestInventoryRejectsMissingStorageWithRestoredBatchEvidence(t *testing.T) {
 					t.Fatal(err)
 				}
 				var requests atomic.Int32
+				seedTestMedia(t, c, map[int]string{1: "video"})
 				upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					requests.Add(1)
 					if failed {
 						http.Error(w, "unavailable", http.StatusServiceUnavailable)
 						return
 					}
-					writeTestMD5Catalog(w, map[int]string{1: "video"})
+					writeTestCatalog(w, map[int]string{1: "video"})
 				}))
 				defer upstream.Close()
-				c.checksumURL, c.client.Transport = upstream.URL, http.DefaultTransport
+				c.catalogURL, c.client.Transport = upstream.URL, http.DefaultTransport
 				waitMD5Batch(t, c, true)
 				if c.batch.Finished.IsZero() || (!failed && c.lastBatch.Total != 1) {
 					t.Fatal("batch did not produce usage evidence", c.batch)
@@ -53,7 +54,7 @@ func TestInventoryRejectsMissingStorageWithRestoredBatchEvidence(t *testing.T) {
 					t.Fatal("test requires restored task evidence without inventory or engine")
 				}
 				if !coverage {
-					c.checksumURL = ""
+					c.catalogURL = ""
 				}
 				c.client.Transport = http.DefaultTransport
 				beforeBatch, beforeLast := c.batch, c.lastBatch

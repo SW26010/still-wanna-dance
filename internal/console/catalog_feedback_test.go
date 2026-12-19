@@ -13,27 +13,25 @@ import (
 	"still-wanna-dance/internal/upstreamstate"
 )
 
-func TestCatalogFallbackCompletesSilently(t *testing.T) {
+func TestUdonRecoveryClearsPreviousFailure(t *testing.T) {
 	for _, entry := range []string{"inventory", "batch", "background"} {
 		t.Run(entry, func(t *testing.T) {
 			c := testConsole(t)
-			if usable, err := c.syncCatalogs(t.Context(), []upstreamstate.CatalogResponse{monitorNames("20261031000000", "local")}); !usable || err != nil {
+			if usable, err := c.syncCatalog(t.Context(), monitorNames("20261031000000", "local")); !usable || err != nil {
 				t.Fatal("could not establish existing catalog", usable, err)
 			}
-			bad := monitorNames("20261102000000", "invalid")
-			bad.Body = []byte(`{"invalid":true}`)
-			if usable, err := c.syncCatalogs(t.Context(), []upstreamstate.CatalogResponse{bad}); usable || err == nil {
+			bad := upstreamstate.CatalogResponse{Err: errors.New("invalid catalog")}
+			if usable, err := c.syncCatalog(t.Context(), bad); usable || err == nil {
 				t.Fatal("failed check was not reported", usable, err)
 			}
 			c.settings.UpstreamMode = "proxy"
-			c.checksumURL = cacheproxy.UdonCatalogURL
-			backup := monitorFull("kiva", "20261101000000", "backup", strings.Repeat("a", 32))
-			backup.Source = cacheproxy.KivaCatalogURL
+			c.catalogURL = cacheproxy.UdonCatalogURL
+			recovered := monitorSong("20261101000000", "recovered")
 			c.client.Transport = noCandidatesTransport{catalogTransport(func(r *http.Request) (*http.Response, error) {
-				code, body := http.StatusServiceUnavailable, ""
-				if r.URL.Host == "x.kiva.moe" {
-					code, body = http.StatusOK, string(backup.Body)
+				if r.URL.String() != cacheproxy.UdonCatalogURL {
+					t.Error(r.URL)
 				}
+				code, body := http.StatusOK, monitorSongBody("20261101000000", "recovered")
 				return &http.Response{StatusCode: code, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
 			})}
 			var warning string
@@ -42,27 +40,27 @@ func TestCatalogFallbackCompletesSilently(t *testing.T) {
 				c.startInventoryScan()
 				v := waitInventory(t, c)
 				if !v.CoverageKnown || v.TotalSongs != 1 || v.Error != "" {
-					t.Fatal("backup did not become usable", v)
+					t.Fatal("recovered did not become usable", v)
 				}
 				warning = c.metadata.CatalogError()
 			case "batch":
 				waitMD5Batch(t, c, true)
 				if c.batch.Total != 1 || c.batch.Checked != 1 {
-					t.Fatal("batch did not use backup", c.batch)
+					t.Fatal("batch did not use recovered", c.batch)
 				}
 				warning = c.batch.CatalogWarning
 			case "background":
-				if usable, err := c.syncCatalogs(t.Context(), []upstreamstate.CatalogResponse{bad, backup}); !usable || err != nil {
-					t.Fatal("usable backup did not complete successfully", usable, err)
+				if usable, err := c.syncCatalog(t.Context(), recovered); !usable || err != nil {
+					t.Fatal("recovered catalog did not complete successfully", usable, err)
 				}
 				warning = c.metadata.CatalogError()
 			}
 			status, err := c.store.CatalogStatus(t.Context())
-			if err != nil || status.Revision != "20261101000000" || status.Source != backup.Source {
-				t.Fatal("backup was not accepted", status, err)
+			if err != nil || status.Revision != "20261101000000" || status.Source != cacheproxy.UdonCatalogURL {
+				t.Fatal("recovered was not accepted", status, err)
 			}
 			if warning != "" || c.metadata.CatalogError() != "" {
-				t.Fatalf("usable backup should clear previous errors and finish silently: %q / %q", warning, c.metadata.CatalogError())
+				t.Fatalf("recovered catalog should clear previous errors and finish silently: %q / %q", warning, c.metadata.CatalogError())
 			}
 		})
 	}
@@ -70,19 +68,14 @@ func TestCatalogFallbackCompletesSilently(t *testing.T) {
 
 func TestCatalogSuccessDoesNotHideStorageFailure(t *testing.T) {
 	c := testConsole(t)
-	primary := monitorNames("20261102000000", "primary")
-	if usable, err := c.syncCatalogs(t.Context(), []upstreamstate.CatalogResponse{primary}); !usable || err != nil {
-		t.Fatal("could not establish existing primary catalog", usable, err)
+	current := monitorNames("20261102000000", "current")
+	if usable, err := c.syncCatalog(t.Context(), current); !usable || err != nil {
+		t.Fatal("could not establish existing catalog", usable, err)
 	}
-	// The unchanged primary succeeds without a write; the older backup then
-	// encounters a real storage fault while filling media.
 	failDatabaseWrites(t, c.settings.DatabasePath)
-	usable, err := c.syncCatalogs(t.Context(), []upstreamstate.CatalogResponse{
-		primary,
-		monitorFull("kiva", "20261101000000", "backup", strings.Repeat("a", 32)),
-	})
+	usable, err := c.syncCatalog(t.Context(), monitorSong("20261103000000", "newer"))
 	if usable || !errors.Is(err, cacheproxy.ErrLocalStorage) || c.metadata.CatalogError() == "" {
-		t.Fatal("an earlier successful source hid the storage failure", usable, err, c.metadata.CatalogError())
+		t.Fatal("missing storage failure", usable, err, c.metadata.CatalogError())
 	}
 }
 
@@ -94,8 +87,8 @@ func TestBackgroundCatalogRecoveryClearsManualRefreshError(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			c := testConsole(t)
-			good := monitorFull("kiva", "20261101000000", "local", strings.Repeat("a", 32))
-			if usable, err := c.syncCatalogs(t.Context(), []upstreamstate.CatalogResponse{good}); !usable || err != nil {
+			good := monitorSong("20261101000000", "local")
+			if usable, err := c.syncCatalog(t.Context(), good); !usable || err != nil {
 				t.Fatal(usable, err)
 			}
 			if fileError {
@@ -104,7 +97,7 @@ func TestBackgroundCatalogRecoveryClearsManualRefreshError(t *testing.T) {
 				}
 			}
 			c.settings.UpstreamMode = "proxy"
-			c.checksumURL = cacheproxy.UdonCatalogURL
+			c.catalogURL = cacheproxy.UdonCatalogURL
 			c.client.Transport = noCandidatesTransport{catalogTransport(func(r *http.Request) (*http.Response, error) {
 				return &http.Response{StatusCode: http.StatusServiceUnavailable, Header: make(http.Header), Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
 			})}
@@ -116,15 +109,15 @@ func TestBackgroundCatalogRecoveryClearsManualRefreshError(t *testing.T) {
 			}
 			canceled, cancel := context.WithCancel(t.Context())
 			cancel()
-			c.syncCatalogs(canceled, []upstreamstate.CatalogResponse{good})
+			c.syncCatalog(canceled, good)
 			if c.metadata.CatalogError() != warning {
 				t.Fatal("cancellation cleared the failed check")
 			}
-			c.syncCatalogs(t.Context(), nil)
+			c.syncCatalog(t.Context(), upstreamstate.CatalogResponse{})
 			if c.metadata.CatalogError() != warning {
 				t.Fatal("a check without catalog responses cleared the failed check")
 			}
-			if usable, err := c.syncCatalogs(t.Context(), []upstreamstate.CatalogResponse{good}); !usable || err != nil {
+			if usable, err := c.syncCatalog(t.Context(), good); !usable || err != nil {
 				t.Fatal(usable, err)
 			}
 			after := c.localInventory()

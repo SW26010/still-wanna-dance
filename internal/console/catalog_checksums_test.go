@@ -67,9 +67,9 @@ func TestMD5BatchTriesSharedSongIDs(t *testing.T) {
 				if r.URL.Path == "/catalog" {
 					var entries []string
 					for _, id := range tc.current {
-						entries = append(entries, fmt.Sprintf(`{"id":%d,"checksum":%q}`, id, key))
+						entries = append(entries, fmt.Sprintf(`{"id":%d}`, id))
 					}
-					fmt.Fprintf(w, `{"code":200,"data":{"time":"20261001000000","groups":[{"entries":[%s]}]}}`, strings.Join(entries, ","))
+					fmt.Fprintf(w, `{"time":"20261001000000","groups":{"contents":[{"songInfos":[%s]}]}}`, strings.Join(entries, ","))
 					return
 				}
 				id := r.URL.Query().Get("id")
@@ -85,7 +85,7 @@ func TestMD5BatchTriesSharedSongIDs(t *testing.T) {
 				w.WriteHeader(http.StatusFound)
 			}))
 			defer api.Close()
-			c.apiBase, c.checksumURL, c.client.Transport = api.URL, api.URL+"/catalog", http.DefaultTransport
+			c.apiBase, c.catalogURL, c.client.Transport = api.URL, api.URL+"/catalog", http.DefaultTransport
 			cfg := fixtureCacheConfig()
 			cfg.Store, cfg.Work, cfg.VideoDir = c.store, c.work, libraryPaths(c.settings).VideoDir
 			cfg.ResolvePlayback = c.resolvePlayback
@@ -97,7 +97,7 @@ func TestMD5BatchTriesSharedSongIDs(t *testing.T) {
 				t.Fatal(err)
 			}
 			c.service = engine
-			if err := syncTestCatalog(c, engine, context.Background(), map[string]string{"99": key}); err != nil {
+			if err := syncTestCatalog(c, engine, context.Background(), map[string]string{"1": key, "2": key, "99": key}); err != nil {
 				t.Fatal(err)
 			}
 			if err := c.startBatchMode(false); err != nil {
@@ -153,7 +153,7 @@ func TestMD5BatchTriesSharedSongIDs(t *testing.T) {
 	}
 }
 
-func TestMD5CatalogScanAndFillUseSinglePresenceSnapshot(t *testing.T) {
+func TestCatalogScanAndFillUseSinglePresenceSnapshot(t *testing.T) {
 	c := testConsole(t)
 	defer c.Close()
 	const a = "existing content"
@@ -162,6 +162,7 @@ func TestMD5CatalogScanAndFillUseSinglePresenceSnapshot(t *testing.T) {
 	var resolves, downloads, lists atomic.Int32
 	var mu sync.Mutex
 	mapping := map[int]string{1: a, 2: a, 3: b}
+	seedTestMedia(t, c, map[int]string{1: a, 2: a, 3: b, 4: b})
 	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		downloads.Add(1)
 		if r.URL.Query().Get("e") == digest(b) {
@@ -177,10 +178,10 @@ func TestMD5CatalogScanAndFillUseSinglePresenceSnapshot(t *testing.T) {
 		if r.URL.Path == "/catalog" {
 			lists.Add(1)
 			var entries []string
-			for id, body := range mapping {
-				entries = append(entries, fmt.Sprintf(`{"id":%d,"name":"song","checksum":%q}`, id, digest(body)))
+			for id := range mapping {
+				entries = append(entries, fmt.Sprintf(`{"id":%d,"name":"song"}`, id))
 			}
-			fmt.Fprintf(w, `{"code":200,"data":{"time":"202610010000%02d","groups":[{"entries":[%s]}]}}`, lists.Load(), strings.Join(entries, ","))
+			fmt.Fprintf(w, `{"time":"202610010000%02d","groups":{"contents":[{"songInfos":[%s]}]}}`, lists.Load(), strings.Join(entries, ","))
 			return
 		}
 		resolves.Add(1)
@@ -189,7 +190,7 @@ func TestMD5CatalogScanAndFillUseSinglePresenceSnapshot(t *testing.T) {
 		w.WriteHeader(302)
 	}))
 	defer api.Close()
-	c.apiBase, c.checksumURL, c.client.Transport = api.URL, api.URL+"/catalog", http.DefaultTransport
+	c.apiBase, c.catalogURL, c.client.Transport = api.URL, api.URL+"/catalog", http.DefaultTransport
 	cfg := fixtureCacheConfig()
 	cfg.Store, cfg.Work, cfg.VideoDir = c.store, c.work, libraryPaths(c.settings).VideoDir
 	cfg.ResolvePlayback = c.resolvePlayback
@@ -208,7 +209,7 @@ func TestMD5CatalogScanAndFillUseSinglePresenceSnapshot(t *testing.T) {
 	if c.batch.Total != 3 || c.batch.Hits != 2 || c.batch.Missing != 1 || resolves.Load() != 0 || downloads.Load() != 0 {
 		t.Fatalf("batch=%+v resolves=%d downloads=%d", c.batch, resolves.Load(), downloads.Load())
 	}
-	// A fresh backup retains old records but replaces the current task scope.
+	// A fresh catalog retains old records but replaces the current task scope.
 	mu.Lock()
 	mapping = map[int]string{2: b, 4: b}
 	mu.Unlock()
@@ -230,17 +231,17 @@ func TestMD5CatalogScanAndFillUseSinglePresenceSnapshot(t *testing.T) {
 	}
 }
 
-func TestMD5CatalogInvalidChecksumDoesNotChangeMappings(t *testing.T) {
+func TestCatalogInvalidSongIDFailsScan(t *testing.T) {
 	c := testConsole(t)
 	if err := c.editor.save(c.settings); err != nil {
 		t.Fatal(err)
 	}
 	defer c.Close()
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"code":200,"data":{"time":"20261001000000","groups":[{"entries":[{"id":1,"checksum":"bad"}]}]}}`)
+		fmt.Fprint(w, `{"time":"20261001000000","groups":{"contents":[{"songInfos":[{"id":0}]}]}}`)
 	}))
 	defer api.Close()
-	c.checksumURL, c.client.Transport = api.URL, http.DefaultTransport
+	c.catalogURL, c.client.Transport = api.URL, http.DefaultTransport
 	if err := c.startBatchMode(true); err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +272,7 @@ func TestCatalogRedirectErrorPrivacy(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer engine.Close()
-	c.checksumURL, c.client = origin.URL+"/catalog", client
+	c.catalogURL, c.client = origin.URL+"/catalog", client
 	c.settings.UpstreamMode = "direct"
 	c.batch = Batch{Running: true, ScanOnly: true}
 	err = c.refreshLocalCatalog(context.Background(), engine.Store)
@@ -304,8 +305,8 @@ func TestCatalogRedirectErrorPrivacy(t *testing.T) {
 }
 
 func TestCatalogRequestConstructionErrorPrivacy(t *testing.T) {
-	c := &Console{checksumURL: "https://example.invalid/%zz?token=synthetic-catalog-secret"}
-	_, err := c.fetchCatalogWithClient(context.Background(), &http.Client{}, c.checksumURL)
+	c := &Console{client: &http.Client{}, catalogURL: "https://example.invalid/%zz?token=synthetic-catalog-secret"}
+	_, err := c.fetchCatalogSnapshot(context.Background())
 	if err == nil {
 		t.Fatal("expected request construction error")
 	}
@@ -336,13 +337,13 @@ func TestCatalogFailureUsesOnlyLocalFallback(t *testing.T) {
 						case "truncated":
 							fmt.Fprint(w, `{"code":200,`)
 						case "mapping":
-							fmt.Fprint(w, `{"code":200,"data":{"time":"20261001000000","groups":[{"entries":[{"id":1,"checksum":"bad"}]}]}}`)
+							fmt.Fprint(w, `{"time":"20261001000000","groups":{"contents":[{"songInfos":[{"id":0}]}]}}`)
 						case "metadata":
-							fmt.Fprint(w, `{"code":200,"data":{"time":"20261001000000","groups":[{"entries":[{"id":1,"checksum":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","flip":2}]}]}}`)
+							fmt.Fprint(w, `{"time":"20261001000000","groups":{"contents":[{"songInfos":[{"id":1,"flip":2}]}]}}`)
 						}
 					}))
 					defer api.Close()
-					c.apiBase, c.checksumURL, c.client.Transport = api.URL, api.URL+"/catalog", http.DefaultTransport
+					c.apiBase, c.catalogURL, c.client.Transport = api.URL, api.URL+"/catalog", http.DefaultTransport
 					if cached {
 						cfg := fixtureCacheConfig()
 						cfg.Store, cfg.Work, cfg.VideoDir = c.store, c.work, libraryPaths(c.settings).VideoDir
@@ -399,10 +400,10 @@ func TestCatalogRetryReplacesFallbackWarning(t *testing.T) {
 			http.Error(w, "offline", http.StatusServiceUnavailable)
 			return
 		}
-		writeTestMD5Catalog(w, map[int]string{1: "old song", 2: "new song"})
+		writeTestCatalog(w, map[int]string{1: "old song", 2: "new song"})
 	}))
 	defer api.Close()
-	c.checksumURL, c.client.Transport = api.URL, http.DefaultTransport
+	c.catalogURL, c.client.Transport = api.URL, http.DefaultTransport
 	cfg := fixtureCacheConfig()
 	cfg.Store, cfg.Work, cfg.VideoDir = c.store, c.work, libraryPaths(c.settings).VideoDir
 	cfg.ResolvePlayback = c.resolvePlayback
@@ -421,7 +422,7 @@ func TestCatalogRetryReplacesFallbackWarning(t *testing.T) {
 	previous := c.lastBatch.Updated
 	online.Store(true)
 	waitMD5Batch(t, c, true)
-	if c.batch.CatalogWarning != "" || c.batch.Total != 2 || c.batch.Missing != 2 ||
+	if c.batch.CatalogWarning != "" || c.batch.Total != 2 || c.batch.Missing != 1 || c.batch.Unresolved != 1 ||
 		c.lastBatch.CatalogWarning != "" || !c.lastBatch.Updated.After(previous) || c.batch.Downloaded != 0 {
 		t.Fatal("retry did not replace fallback result with fresh catalog check", c.batch)
 	}

@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"still-wanna-dance/internal/cacheproxy"
-	"still-wanna-dance/internal/upstreamstate"
+	"still-wanna-dance/internal/upstreamcheck"
 )
 
 func copyV8LibraryForUpgrade(t *testing.T, path string) {
@@ -127,15 +127,14 @@ func TestV8SelectedLibraryUpgradesOnlyAfterRestart(t *testing.T) {
 
 func TestV9StatusAndCatalogErrorsAreCurrentOnly(t *testing.T) {
 	c := testConsole(t)
-	good := monitorFull("kiva", "20261002000000", "good", strings.Repeat("a", 32))
-	if usable, err := c.syncCatalogs(t.Context(), []upstreamstate.CatalogResponse{good}); !usable || err != nil {
+	good := monitorSong("20261002000000", "good")
+	if usable, err := c.syncCatalog(t.Context(), good); !usable || err != nil {
 		t.Fatal("could not establish existing catalog", usable, err)
 	}
-	// Valid IDs can pass network sampling while full business parsing fails.
-	// Without a usable response, the current error must accompany retained data.
-	bad := monitorNames("20261003000000", "invalid")
-	bad.Body = bytes.Replace(bad.Body, []byte(`"id":1`), []byte(`"id":1,"playerCount":"wrong"`), 1)
-	usable, err := c.syncCatalogs(t.Context(), []upstreamstate.CatalogResponse{bad})
+	// A field error must accompany retained data.
+	body := strings.Replace(monitorSongBody("20261003000000", "invalid"), `"id":1`, `"id":1,"playerCount":"wrong"`, 1)
+	bad, _ := upstreamcheck.ParseCatalogResponse([]byte(body))
+	usable, err := c.syncCatalog(t.Context(), bad)
 	if usable || err == nil || c.metadata.CatalogError() == "" {
 		t.Fatal("failed check lost its error", usable, err)
 	}

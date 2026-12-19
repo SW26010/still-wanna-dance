@@ -37,7 +37,7 @@ func TestTargetDownloadUsesSharedPublicationAndBudget(t *testing.T) {
 				w.WriteHeader(302)
 			}))
 			defer api.Close()
-			c.apiBase, c.checksumURL, c.client.Transport = api.URL, api.URL+"/catalog", http.DefaultTransport
+			c.apiBase, c.catalogURL, c.client.Transport = api.URL, api.URL+"/catalog", http.DefaultTransport
 			cfg := fixtureCacheConfig()
 			cfg.CacheUnlimited = mode != "budget"
 			cfg.Store, cfg.Work, cfg.VideoDir = c.store, c.work, libraryPaths(c.settings).VideoDir
@@ -57,7 +57,7 @@ func TestTargetDownloadUsesSharedPublicationAndBudget(t *testing.T) {
 					t.Fatal(err)
 				}
 			} else {
-				if err := engine.Store.SyncCatalog(ctx, cacheproxy.Catalog{Revision: "20261024000000", Source: "test", Songs: []cacheproxy.CatalogSong{{ID: 1, MD5: key}, {ID: 2, MD5: key}}}); err != nil {
+				if err := c.seedTestCatalog(ctx, cacheproxy.Catalog{Revision: "20261024000000", Songs: []cacheproxy.CatalogSong{{ID: 1, MD5: key}, {ID: 2, MD5: key}}}); err != nil {
 					t.Fatal(err)
 				}
 			}

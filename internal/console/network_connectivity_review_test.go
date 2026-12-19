@@ -157,7 +157,7 @@ func TestConnectivityReviewCatalogSampleAndBusinessUpdates(t *testing.T) {
 	const oldMD5 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	const freshMD5 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	ids := []int64{900001, 900002}
-	if err := c.store.SyncCatalog(ctx, cacheproxy.Catalog{Source: cacheproxy.UdonCatalogURL, Revision: "20261030000000", Songs: []cacheproxy.CatalogSong{{ID: ids[0]}, {ID: ids[1]}}}); err != nil {
+	if err := c.store.SyncCatalog(ctx, cacheproxy.Catalog{Revision: "20261030000000", Songs: []cacheproxy.CatalogSong{{ID: ids[0]}, {ID: ids[1]}}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range ids {
@@ -218,7 +218,7 @@ func TestConnectivityReviewCatalogSampleAndBusinessUpdates(t *testing.T) {
 	if err != nil || status.Revision != "20261031000000" || playback.Load() != 1 {
 		t.Fatal("catalog-only check did not update the business catalog independently", status, err)
 	}
-	// A valid but older primary can return a song outside the accepted catalog.
+	// A valid but older catalog can include a song outside the accepted catalog.
 	staleCatalog.Store(true)
 	run(upstreamcheck.Catalog)
 	run(upstreamcheck.PlaybackURL)

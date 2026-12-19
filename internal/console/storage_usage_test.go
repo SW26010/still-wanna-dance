@@ -71,12 +71,12 @@ func TestStorageEntryPointsRejectLostLibrary(t *testing.T) {
 					http.Error(w, "unexpected request", http.StatusServiceUnavailable)
 				}))
 				defer upstream.Close()
-				c.checksumURL, c.client.Transport = upstream.URL, http.DefaultTransport
+				c.catalogURL, c.client.Transport = upstream.URL, http.DefaultTransport
 				switch entry {
 				case "gateway":
 					err = c.start()
 				case "monitor_catalog":
-					c.syncCatalogs(context.Background(), []upstreamstate.CatalogResponse{monitorFull("kiva", "20261001000000", "song", strings.Repeat("a", 32))})
+					c.syncCatalog(context.Background(), monitorSong("20261001000000", "song"))
 				case "monitor_playback":
 					c.syncPlaybackURL(context.Background(), upstreamstate.PlaybackURLResponse{
 						SongID: 1, URL: "https://play.udon.dance/files/1/1-test.mp4?e=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&s=1",
@@ -86,7 +86,7 @@ func TestStorageEntryPointsRejectLostLibrary(t *testing.T) {
 					err = c.startBatchMode(true)
 				default:
 					if entry == "inventory_without_coverage" {
-						c.checksumURL = ""
+						c.catalogURL = ""
 					}
 					c.startInventoryScan()
 					if got := waitInventory(t, c); got.Error == "" {

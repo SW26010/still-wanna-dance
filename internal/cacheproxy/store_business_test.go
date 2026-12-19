@@ -26,7 +26,7 @@ func TestStoreBusinessOperationsWithoutVideoEngine(t *testing.T) {
 	defer store.Close()
 	ctx := t.Context()
 	key := strings.Repeat("a", 32)
-	if err := store.SyncCatalog(ctx, testCandidate("20261001000000", CatalogSong{ID: 19, MD5: key})); err != nil {
+	if err := store.seedTestCatalog(ctx, testCandidate("20261001000000", CatalogSong{ID: 19, MD5: key})); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.SetSongPolicy(ctx, 19, SongFavorite); err != nil {

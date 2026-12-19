@@ -34,7 +34,7 @@ func prepareImportRecovery(t *testing.T, names ...string) (*Console, videoImport
 		}
 		songs = append(songs, cacheproxy.CatalogSong{ID: int64(i + 1), MD5: fmt.Sprintf("%x", md5.Sum(body))})
 	}
-	if err := c.store.SyncCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261030000000", Source: cacheproxy.KivaCatalogURL, Songs: songs}); err != nil {
+	if err := c.seedTestCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261030000000", Songs: songs}); err != nil {
 		t.Fatal(err)
 	}
 	files, err := enumerateImport(t.Context(), root, c.settings.VideoDir)
@@ -379,7 +379,7 @@ func TestImportCrashRecovery(t *testing.T) {
 					}
 					songs = append(songs, cacheproxy.CatalogSong{ID: int64(i + 1), MD5: fmt.Sprintf("%x", md5.Sum(body))})
 				}
-				if err := c.store.SyncCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261030000001", Source: cacheproxy.KivaCatalogURL, Songs: songs}); err != nil {
+				if err := c.seedTestCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261030000001", Songs: songs}); err != nil {
 					t.Fatal(err)
 				}
 				task.Source = source

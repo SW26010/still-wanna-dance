@@ -23,7 +23,7 @@ func TestNetworkDiagnosticsRunAndCancelIndependently(t *testing.T) {
 						<-ctx.Done()
 					}
 					options := diagnosticTestOptions()
-					options.Access.Catalog = func(ctx context.Context, _ string) (upstreamcheck.Result, int64, upstreamcheck.CatalogResponse) {
+					options.Access.Catalog = func(ctx context.Context) (upstreamcheck.Result, int64, upstreamcheck.CatalogResponse) {
 						probe(ctx)
 						return upstreamcheck.Result{}, 0, upstreamcheck.CatalogResponse{}
 					}
@@ -85,13 +85,13 @@ func diagnosticTestOptions() networkDiagnosticsOptions {
 		CatalogReady: func(context.Context) bool { return true },
 		CachedSong:   func(context.Context, int64) int64 { return 0 },
 		Access: upstreamcheck.ConnectivityAccess{
-			Catalog: func(_ context.Context, route string) (upstreamcheck.Result, int64, upstreamcheck.CatalogResponse) {
-				return upstreamcheck.Result{Operation: upstreamcheck.Catalog, Route: route, State: "available"}, 1,
-					upstreamcheck.CatalogResponse{Route: route, Body: monitorNames("20261107000000", "fixture").Body}
+			Catalog: func(_ context.Context) (upstreamcheck.Result, int64, upstreamcheck.CatalogResponse) {
+				return upstreamcheck.Result{Operation: upstreamcheck.Catalog, Route: "api", State: "available"}, 1,
+					monitorNames("20261107000000", "fixture")
 			},
 		},
 		Business: upstreamcheck.ConnectivityBusiness{
-			OnCatalog:  func(context.Context, []upstreamcheck.CatalogResponse) (bool, error) { return true, nil },
+			OnCatalog:  func(context.Context, upstreamcheck.CatalogResponse) (bool, error) { return true, nil },
 			SelectSong: func(context.Context, int64) int64 { return 0 },
 		},
 	}
@@ -161,9 +161,9 @@ func TestNetworkDiagnosticsManualDeadlineIsExact(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		options := diagnosticTestOptions()
 		catalog := options.Access.Catalog
-		options.Access.Catalog = func(ctx context.Context, route string) (upstreamcheck.Result, int64, upstreamcheck.CatalogResponse) {
+		options.Access.Catalog = func(ctx context.Context) (upstreamcheck.Result, int64, upstreamcheck.CatalogResponse) {
 			time.Sleep(time.Second)
-			return catalog(ctx, route)
+			return catalog(ctx)
 		}
 		n := newNetworkDiagnostics(options)
 		defer n.close()
@@ -193,13 +193,13 @@ func TestNetworkDiagnosticsManualDeadlineIsExact(t *testing.T) {
 func TestNetworkDiagnosticsShutdownSignalsBeforeCleanup(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		options := diagnosticTestOptions()
-		started, release := make(chan struct{}, 5), make(chan struct{})
+		started, release := make(chan struct{}, 2), make(chan struct{})
 		probe := func(ctx context.Context) {
 			started <- struct{}{}
 			<-ctx.Done()
 			<-release
 		}
-		options.Access.Catalog = func(ctx context.Context, _ string) (upstreamcheck.Result, int64, upstreamcheck.CatalogResponse) {
+		options.Access.Catalog = func(ctx context.Context) (upstreamcheck.Result, int64, upstreamcheck.CatalogResponse) {
 			probe(ctx)
 			return upstreamcheck.Result{}, 0, upstreamcheck.CatalogResponse{}
 		}
@@ -208,7 +208,7 @@ func TestNetworkDiagnosticsShutdownSignalsBeforeCleanup(t *testing.T) {
 		if err := n.startAutomatic(); err != nil {
 			t.Fatal(err)
 		}
-		for range 5 { // Four catalogs and the independent SOCKS5 probe.
+		for range 2 { // HTTPS Udon and the independent SOCKS5 probe.
 			<-started
 		}
 		state, changed := n.connectivitySnapshot()

@@ -67,7 +67,7 @@ func TestPreviewBrowser(t *testing.T) {
 	}
 	c.service = engine
 	name := "合成预览"
-	if err := c.store.SyncCatalog(t.Context(), cacheproxy.Catalog{Source: "test", Revision: "20261027000000", Songs: []cacheproxy.CatalogSong{{ID: 1, Name: &name, MD5: key}, {ID: 2, Name: &name, MD5: key}}}); err != nil {
+	if err := c.seedTestCatalog(t.Context(), cacheproxy.Catalog{Revision: "20261027000000", Songs: []cacheproxy.CatalogSong{{ID: 1, Name: &name, MD5: key}, {ID: 2, Name: &name, MD5: key}}}); err != nil {
 		t.Fatal(err)
 	}
 	ui := httptest.NewUnstartedServer(c)

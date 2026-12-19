@@ -26,7 +26,7 @@ func waitConnectivitySignal[T any](t *testing.T, ctx context.Context, ch <-chan 
 func TestConnectivityFullStartsThreeChecksTogetherWithCachedSamples(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	started := make(chan Operation, 6)
+	started := make(chan Operation, 3)
 	release, done := make(chan struct{}), make(chan struct{})
 	defer func() {
 		select {
@@ -41,14 +41,15 @@ func TestConnectivityFullStartsThreeChecksTogetherWithCachedSamples(t *testing.T
 	}
 	var catalogWrites, playbackWrites, resourceRequests atomic.Int32
 	access := ConnectivityAccess{
-		Catalog: func(ctx context.Context, route string) (Result, int64, CatalogResponse) {
+		Catalog: func(ctx context.Context) (Result, int64, CatalogResponse) {
 			started <- Catalog
 			select {
 			case <-release:
 			case <-ctx.Done():
 				return Result{}, 0, CatalogResponse{}
 			}
-			return Result{Operation: Catalog, Route: route, State: "available"}, 42, CatalogResponse{Route: route, Body: []byte(catalogFixture)}
+			response, _ := ParseCatalogResponse([]byte(catalogFixture))
+			return Result{Operation: Catalog, Route: "api", State: "available"}, 42, response
 		},
 		Playback: func(ctx context.Context, id int64, route playbacksource.Entry) (Result, *Sample, PlaybackURLResponse) {
 			started <- PlaybackURL
@@ -74,7 +75,7 @@ func TestConnectivityFullStartsThreeChecksTogetherWithCachedSamples(t *testing.T
 	business := ConnectivityBusiness{
 		CachedSong: func(context.Context) int64 { return 42 }, CachedResource: func(context.Context) string { return connectivityCachedURL },
 		SelectSong:    func(_ context.Context, fallback int64) int64 { return fallback },
-		OnCatalog:     func(context.Context, []CatalogResponse) (bool, error) { catalogWrites.Add(1); return true, nil },
+		OnCatalog:     func(context.Context, CatalogResponse) (bool, error) { catalogWrites.Add(1); return true, nil },
 		OnPlaybackURL: func(context.Context, PlaybackURLResponse) { playbackWrites.Add(1) },
 	}
 	var results []Result
@@ -83,7 +84,7 @@ func TestConnectivityFullStartsThreeChecksTogetherWithCachedSamples(t *testing.T
 		CheckConnectivity(ctx, access, business, "", func(r Result) { results = append(results, r) })
 	}()
 	seen := map[Operation]bool{}
-	for range 6 {
+	for range 3 {
 		seen[waitConnectivitySignal(t, ctx, started)] = true
 	}
 	if !seen[Catalog] || !seen[PlaybackURL] || !seen[Resource] {
@@ -108,29 +109,22 @@ func TestConnectivityFullStartsThreeChecksTogetherWithCachedSamples(t *testing.T
 func TestConnectivityFullWaitsForMissingSamples(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	catalogStarted, playbackStarted, resourceStarted := make(chan struct{}, 4), make(chan struct{}, 1), make(chan struct{}, 1)
-	releaseCatalog, releaseBackups, releasePlayback, done := make(chan struct{}), make(chan struct{}), make(chan struct{}), make(chan struct{})
-	var canceledBackups atomic.Int32
+	catalogStarted, playbackStarted, resourceStarted := make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1)
+	releaseCatalog, releasePlayback, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	sample, err := parseSample(connectivityCachedURL)
 	if err != nil {
 		t.Fatal(err)
 	}
 	access := ConnectivityAccess{
-		Catalog: func(ctx context.Context, route string) (Result, int64, CatalogResponse) {
+		Catalog: func(ctx context.Context) (Result, int64, CatalogResponse) {
 			catalogStarted <- struct{}{}
-			release := releaseCatalog
-			if route != "api" {
-				release = releaseBackups
-			}
 			select {
-			case <-release:
+			case <-releaseCatalog:
 			case <-ctx.Done():
-				if route != "api" {
-					canceledBackups.Add(1)
-				}
 				return Result{}, 0, CatalogResponse{}
 			}
-			return Result{Operation: Catalog, Route: route, State: "available"}, 42, CatalogResponse{Route: route, Body: []byte(catalogFixture)}
+			response, _ := ParseCatalogResponse([]byte(catalogFixture))
+			return Result{Operation: Catalog, Route: "api", State: "available"}, 42, response
 		},
 		Playback: func(ctx context.Context, id int64, route playbacksource.Entry) (Result, *Sample, PlaybackURLResponse) {
 			playbackStarted <- struct{}{}
@@ -149,13 +143,11 @@ func TestConnectivityFullWaitsForMissingSamples(t *testing.T) {
 	}
 	business := ConnectivityBusiness{
 		SelectSong:    func(_ context.Context, fallback int64) int64 { return fallback },
-		OnCatalog:     func(context.Context, []CatalogResponse) (bool, error) { return true, nil },
+		OnCatalog:     func(context.Context, CatalogResponse) (bool, error) { return true, nil },
 		OnPlaybackURL: func(context.Context, PlaybackURLResponse) {},
 	}
 	go func() { defer close(done); CheckConnectivity(ctx, access, business, "", func(Result) {}) }()
-	for range 4 {
-		waitConnectivitySignal(t, ctx, catalogStarted)
-	}
+	waitConnectivitySignal(t, ctx, catalogStarted)
 	select {
 	case <-playbackStarted:
 		t.Fatal("playback started without a song")
@@ -176,9 +168,6 @@ func TestConnectivityFullWaitsForMissingSamples(t *testing.T) {
 	close(releasePlayback)
 	waitConnectivitySignal(t, ctx, resourceStarted)
 	waitConnectivitySignal(t, ctx, done)
-	if canceledBackups.Load() != 3 {
-		t.Fatal("primary did not cancel backups", canceledBackups.Load())
-	}
 }
 
 func TestConnectivityFullRetriesFailedCachedResourceWithFreshAddress(t *testing.T) {
@@ -192,8 +181,9 @@ func TestConnectivityFullRetriesFailedCachedResourceWithFreshAddress(t *testing.
 	oldChecked := make(chan struct{})
 	var urls []string
 	access := ConnectivityAccess{
-		Catalog: func(_ context.Context, route string) (Result, int64, CatalogResponse) {
-			return Result{Operation: Catalog, Route: route, State: "available"}, 42, CatalogResponse{Route: route, Body: []byte(catalogFixture)}
+		Catalog: func(_ context.Context) (Result, int64, CatalogResponse) {
+			response, _ := ParseCatalogResponse([]byte(catalogFixture))
+			return Result{Operation: Catalog, Route: "api", State: "available"}, 42, response
 		},
 		Playback: func(ctx context.Context, id int64, route playbacksource.Entry) (Result, *Sample, PlaybackURLResponse) {
 			select {
@@ -216,7 +206,7 @@ func TestConnectivityFullRetriesFailedCachedResourceWithFreshAddress(t *testing.
 	business := ConnectivityBusiness{
 		CachedSong: func(context.Context) int64 { return 42 }, CachedResource: func(context.Context) string { return connectivityCachedURL },
 		SelectSong:    func(_ context.Context, fallback int64) int64 { return fallback },
-		OnCatalog:     func(context.Context, []CatalogResponse) (bool, error) { return true, nil },
+		OnCatalog:     func(context.Context, CatalogResponse) (bool, error) { return true, nil },
 		OnPlaybackURL: func(context.Context, PlaybackURLResponse) {},
 	}
 	var resourceStates []string

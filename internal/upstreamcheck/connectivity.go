@@ -2,27 +2,35 @@ package upstreamcheck
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
 	"sync"
 
+	"still-wanna-dance/internal/applog"
+	"still-wanna-dance/internal/cacheproxy"
+	"still-wanna-dance/internal/catalogmeta"
 	"still-wanna-dance/internal/playbacksource"
+	"still-wanna-dance/internal/upstreamrequest"
 )
 
 // ConnectivityAccess is assembled by the application. Each operation owns its
 // bounded candidate retries; the check never discovers channels.
 type ConnectivityAccess struct {
-	Catalog  func(context.Context, string) (Result, int64, CatalogResponse)
-	Playback func(context.Context, int64, playbacksource.Entry) (Result, *Sample, PlaybackURLResponse)
-	Resource func(context.Context, int64, Sample) Result
+	UpstreamMode string
+	Catalog      func(context.Context) (Result, int64, CatalogResponse)
+	Playback     func(context.Context, int64, playbacksource.Entry) (Result, *Sample, PlaybackURLResponse)
+	Resource     func(context.Context, int64, Sample) Result
 }
 
 // ConnectivityBusiness consumes the same responses that produced observations.
 // Selection and persistence are business decisions, not network health signals.
 type ConnectivityBusiness struct {
 	// OnCatalog reports acceptance separately from a local execution failure.
-	// It receives the selected validated response, or cached validation failures
-	// for error feedback. Parse reuses the validation result in either case.
+	// It receives the validated catalog or the final read or validation error.
 	// Storage/cancellation errors stop the run.
-	OnCatalog      func(context.Context, []CatalogResponse) (bool, error)
+	OnCatalog      func(context.Context, CatalogResponse) (bool, error)
 	RememberSample func(context.Context, int64)
 	SelectSong     func(context.Context, int64) int64
 	OnPlaybackURL  func(context.Context, PlaybackURLResponse)
@@ -45,7 +53,7 @@ func CheckConnectivity(ctx context.Context, access ConnectivityAccess, business 
 		}
 	}
 	checking := func(op Operation, route string) { emit(Result{Operation: op, Route: route, State: "checking"}) }
-	checkCatalog := func() (int64, error) { return checkCatalogs(ctx, access, business, emit) }
+	checkCatalog := func() (int64, error) { return checkUdon(ctx, access, business, emit) }
 	if operation == Catalog {
 		_, _ = checkCatalog()
 		return
@@ -176,4 +184,51 @@ func CheckConnectivity(ctx context.Context, access ConnectivityAccess, business 
 		}
 	})
 	workers.Wait()
+}
+
+// LogCatalogFailure reports the final outcome after all candidate retries.
+// The caller also uses the classified error for catalog sync feedback.
+func (r Result) LogCatalogFailure(mode string) error {
+	stage, err := r.Stage, applog.SafeError(r.Err)
+	if r.State == "invalid" {
+		stage = "validate"
+	}
+	if err == nil {
+		if r.HTTP != 0 && r.HTTP != http.StatusOK {
+			stage, err = "headers", fmt.Errorf("清单接口返回 %d", r.HTTP)
+		} else {
+			err = fmt.Errorf("清单读取失败（%s）", r.State)
+		}
+	}
+	err = upstreamrequest.AtStage(stage, nil, err)
+	slog.Warn("曲库清单读取失败", "event_name", "catalog_source_failed", "source", catalogmeta.UdonURL,
+		"state", r.State, "http", r.HTTP, "error", err, upstreamrequest.FailureFields(mode, err))
+	return err
+}
+
+// Network failures leave independent playback checks running.
+func checkUdon(ctx context.Context, access ConnectivityAccess, business ConnectivityBusiness, publish func(Result)) (int64, error) {
+	publish(Result{Operation: Catalog, Route: catalogmeta.UdonRoute, State: "checking"})
+	result, id, response := access.Catalog(ctx)
+	if ctx.Err() != nil {
+		return 0, ctx.Err()
+	}
+	publish(result)
+	if result.State == "" || result.State == "canceled" || result.State == "runtime_retired" {
+		return 0, nil
+	}
+	if result.State != "available" {
+		response = CatalogResponse{Err: result.LogCatalogFailure(access.UpstreamMode)}
+	}
+	accepted, err := business.OnCatalog(ctx, response)
+	if ctx.Err() != nil || errors.Is(err, cacheproxy.ErrLocalStorage) {
+		return 0, errors.Join(err, ctx.Err())
+	}
+	if err != nil || !accepted || result.State != "available" {
+		return 0, nil
+	}
+	if id > 0 && business.RememberSample != nil {
+		business.RememberSample(ctx, id)
+	}
+	return id, nil
 }

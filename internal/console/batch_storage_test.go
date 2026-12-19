@@ -70,7 +70,7 @@ func TestBatchScanRejectsMissingUsedStorageAfterRestart(t *testing.T) {
 				http.Error(w, "unexpected request", http.StatusServiceUnavailable)
 			}))
 			defer upstream.Close()
-			c.checksumURL, c.client.Transport = upstream.URL, http.DefaultTransport
+			c.catalogURL, c.client.Transport = upstream.URL, http.DefaultTransport
 			err = c.startBatchMode(true)
 			if err == nil {
 				_, statErr := os.Stat(filepath.Join(filepath.Dir(cfg.VideoDir), "storage.sqlite"))

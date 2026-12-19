@@ -11,8 +11,8 @@ import (
 
 // Direct Monitor responses may feed the independent business synchronization.
 func (c *Console) newUpstreamMonitor(o upstreamstate.Options) (*upstreamstate.Monitor, error) {
-	o.OnCatalog = func(ctx context.Context, responses []upstreamstate.CatalogResponse) {
-		c.syncCatalogs(ctx, responses)
+	o.OnCatalog = func(ctx context.Context, response upstreamstate.CatalogResponse) {
+		c.syncCatalog(ctx, response)
 	}
 	o.OnPlaybackURL = c.syncPlaybackURL
 	o.Channel = c.requestChannel
@@ -53,7 +53,7 @@ func (c *Console) startUpstreamServicesLocked() (resultErr error) {
 	return m.Start()
 }
 
-// A primary catalog read can use the shared monitor before the scheduler starts.
+// A catalog read can use the shared monitor before the scheduler starts.
 func (c *Console) directCatalogMonitor() (*upstreamstate.Monitor, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

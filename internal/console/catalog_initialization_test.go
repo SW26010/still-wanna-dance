@@ -19,12 +19,8 @@ func TestCatalogInitializationPublishesFirstCoverage(t *testing.T) {
 	c := testConsole(t)
 	var catalogCalls atomic.Int32
 	transport := catalogTransport(func(r *http.Request) (*http.Response, error) {
-		body := `{"code":200,"data":{"time":"20261029000000","groups":[{"entries":[{"id":42,"checksum":"0123456789abcdef0123456789abcdef"}]}]}}`
-		switch r.URL.Path {
-		case "/Api/Songs/list":
-			body = `{"time":"20261029000000","groups":{"contents":[{"songInfos":[{"id":42}]}]}}`
-		case "/api/v2/wanna/songs", "/api/wannaInfo":
-		default:
+		body := `{"time":"20261029000000","groups":{"contents":[{"songInfos":[{"id":42}]}]}}`
+		if r.URL.String() != cacheproxy.UdonCatalogURL {
 			return &http.Response{StatusCode: 503, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(""))}, nil
 		}
 		catalogCalls.Add(1)
@@ -40,7 +36,7 @@ func TestCatalogInitializationPublishesFirstCoverage(t *testing.T) {
 	if !v.CoverageKnown || v.TotalSongs != 1 || v.CoveredSongs != 0 || v.Updated.IsZero() {
 		t.Fatalf("first successful automatic catalog did not publish coverage: %+v", v)
 	}
-	if catalogCalls.Load() < 1 || catalogCalls.Load() > 4 || c.service != nil || c.monitor != nil || testDNS(c).queries.Load() != 0 {
+	if catalogCalls.Load() != 1 || c.service != nil || c.monitor != nil || testDNS(c).queries.Load() != 0 {
 		t.Fatalf("catalog initialization escaped its scope: calls=%d engine=%v monitor=%v DNS=%d", catalogCalls.Load(), c.service != nil, c.monitor != nil, testDNS(c).queries.Load())
 	}
 }
@@ -56,7 +52,7 @@ func TestCatalogInitializationRequiresCompleteCatalogAndRetainsSnapshot(t *testi
 	if started {
 		t.Fatal("seed-only store started a coverage scan")
 	}
-	if err := c.store.SyncCatalog(t.Context(), cacheproxy.Catalog{Revision: "20991029000000", Source: cacheproxy.KivaCatalogURL, Songs: []cacheproxy.CatalogSong{{ID: 9000001, MD5: strings.Repeat("a", 32)}}}); err != nil {
+	if err := c.seedTestCatalog(t.Context(), cacheproxy.Catalog{Revision: "20991029000000", Songs: []cacheproxy.CatalogSong{{ID: 9000001, MD5: strings.Repeat("a", 32)}}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(c.settings.VideoDir, strings.Repeat("a", 32)+".mp4"), []byte("video"), 0600); err != nil {
@@ -95,7 +91,7 @@ func TestCatalogInitializationRequiresCompleteCatalogAndRetainsSnapshot(t *testi
 
 func TestCatalogInitializationVideoFailureDoesNotRetryCatalog(t *testing.T) {
 	c := testConsole(t)
-	if err := c.store.SyncCatalog(t.Context(), cacheproxy.Catalog{Revision: "20991029000000", Source: cacheproxy.UdonCatalogURL, Songs: []cacheproxy.CatalogSong{{ID: 1}}}); err != nil {
+	if err := c.store.SyncCatalog(t.Context(), cacheproxy.Catalog{Revision: "20991029000000", Songs: []cacheproxy.CatalogSong{{ID: 1}}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(c.settings.VideoDir); err != nil {

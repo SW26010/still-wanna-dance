@@ -20,7 +20,7 @@ func TestMetadataNotificationsOnlyFollowCommittedChanges(t *testing.T) {
 		return c.catalogSyncSnapshotLocked().Updated
 	}
 	catalog := monitorNames("20990101000000", "song")
-	if usable, err := c.syncCatalogs(ctx, []upstreamcheck.CatalogResponse{catalog}); err != nil || !usable {
+	if usable, err := c.syncCatalog(ctx, catalog); err != nil || !usable {
 		t.Fatal(usable, err)
 	}
 	previous := updated()
@@ -28,28 +28,18 @@ func TestMetadataNotificationsOnlyFollowCommittedChanges(t *testing.T) {
 		t.Fatal("first catalog did not publish a change")
 	}
 	time.Sleep(time.Millisecond)
-	if _, err := c.syncCatalogs(ctx, []upstreamcheck.CatalogResponse{catalog}); err != nil {
+	if _, err := c.syncCatalog(ctx, catalog); err != nil {
 		t.Fatal(err)
 	}
 	if got := updated(); got != previous {
 		t.Error("identical catalog published another change", previous, got)
 	}
-	// Older backups may still add a missing mapping without replacing names.
-	time.Sleep(time.Millisecond)
-	backup := monitorFull("kiva", "20980101000000", "old name", strings.Repeat("b", 32))
-	if usable, err := c.syncCatalogs(ctx, []upstreamcheck.CatalogResponse{backup}); err != nil || !usable {
+	older := monitorSong("20980101000000", "old name")
+	if usable, err := c.syncCatalog(ctx, older); err != nil || !usable {
 		t.Fatal(usable, err)
 	}
-	if got := updated(); !got.After(previous) {
-		t.Fatal("older backup filled a mapping without publishing a change", previous, got)
-	}
-	previous = updated()
-	time.Sleep(time.Millisecond)
-	if _, err := c.syncCatalogs(ctx, []upstreamcheck.CatalogResponse{backup}); err != nil {
-		t.Fatal(err)
-	}
 	if got := updated(); got != previous {
-		t.Error("duplicate older backup published another change", previous, got)
+		t.Error("older catalog published a change", previous, got)
 	}
 	time.Sleep(time.Millisecond)
 	address := upstreamcheck.PlaybackURLResponse{SongID: 42, Node: "cf", URL: "http://play.udon.dance/files/1/42-video.mp4?e=" + strings.Repeat("a", 32) + "&s=1234", ObservedAt: time.Now()}

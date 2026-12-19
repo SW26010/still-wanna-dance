@@ -20,6 +20,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"still-wanna-dance/internal/cacheproxy"
 	"still-wanna-dance/internal/faults"
 	"still-wanna-dance/internal/upstreamcheck"
 	"still-wanna-dance/internal/upstreamrequest"
@@ -224,7 +225,7 @@ func TestNetworkConnectivityConsentOriginAndToken(t *testing.T) {
 
 func TestNetworkConnectivityUsesActiveSOCKS5AndCancelsConnection(t *testing.T) {
 	c := testConsole(t)
-	connected, closed := make(chan struct{}, 4), make(chan struct{}, 4)
+	connected, closed := make(chan struct{}, 1), make(chan struct{}, 1)
 	address := socksPeerWithAuth(t, "fixture", "secret", func(conn net.Conn, target string) {
 		connected <- struct{}{}
 		socksReply(conn, 0)
@@ -236,22 +237,18 @@ func TestNetworkConnectivityUsesActiveSOCKS5AndCancelsConnection(t *testing.T) {
 	if err := c.controlNetworkConnectivity(false); err != nil {
 		t.Fatal(err)
 	}
-	for range 4 {
-		select {
-		case <-connected:
-		case <-time.After(3 * time.Second):
-			t.Fatal("active proxy not used by every catalog source")
-		}
+	select {
+	case <-connected:
+	case <-time.After(3 * time.Second):
+		t.Fatal("active proxy not used by HTTPS Udon")
 	}
 	if err := c.controlNetworkConnectivity(true); err != nil {
 		t.Fatal(err)
 	}
-	for range 4 {
-		select {
-		case <-closed:
-		case <-time.After(time.Second):
-			t.Fatal("proxy connection retained after cancellation")
-		}
+	select {
+	case <-closed:
+	case <-time.After(time.Second):
+		t.Fatal("proxy connection retained after cancellation")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
@@ -274,7 +271,7 @@ func TestNetworkConnectivityUsesActiveSOCKS5AndCancelsConnection(t *testing.T) {
 func TestNetworkConnectivityCancelRetainsCompletedResults(t *testing.T) {
 	c := testConsole(t)
 	stubNetworkDiagnostics(t, c)
-	started := make(chan struct{}, 4)
+	started := make(chan struct{}, 1)
 	// A failed connectivity conclusion is still a valid completed check.
 	c.client.Transport = catalogTransport(func(r *http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: 503, Body: io.NopCloser(strings.NewReader("")), Header: make(http.Header)}, nil
@@ -288,7 +285,7 @@ func TestNetworkConnectivityCancelRetainsCompletedResults(t *testing.T) {
 	previous := connectivitySnapshot(c).LastResult.Results
 	previousTime := connectivitySnapshot(c).LastResult.Finished
 	c.mu.Unlock()
-	if len(previous) != 6 || previous[0].State != "failed" || previousTime.IsZero() {
+	if len(previous) != 3 || previous[0].State != "failed" || previousTime.IsZero() {
 		t.Fatal("complete result not retained", previous)
 	}
 	c.client.Transport = catalogTransport(func(r *http.Request) (*http.Response, error) {
@@ -308,13 +305,15 @@ func TestNetworkConnectivityCancelRetainsCompletedResults(t *testing.T) {
 	c.mu.Lock()
 	result := connectivitySnapshot(c)
 	c.mu.Unlock()
-	if result.Phase != "canceled" || len(result.Results) != 0 || len(result.LastResult.Results) != 6 || result.LastResult.Results[0].State != "failed" || !result.LastResult.Finished.Equal(previousTime) {
+	if result.Phase != "canceled" || len(result.Results) != 0 || len(result.LastResult.Results) != 3 || result.LastResult.Results[0].State != "failed" || !result.LastResult.Finished.Equal(previousTime) {
 		t.Fatal("cancel lost completed results", result)
 	}
 }
 
 func TestNetworkConnectivityScopedRequestsNeverJoinAnotherRun(t *testing.T) {
 	c := testConsole(t)
+	// A direct monitor can share its still-running probe across canceled checks.
+	c.settings.UpstreamMode = "proxy"
 	started := stubNetworkDiagnostics(t, c)
 	if err := c.controlNetworkConnectivity(false); err != nil {
 		t.Fatal(err)
@@ -360,6 +359,7 @@ func TestNetworkConnectivityReusesResponsesToInitializeStorage(t *testing.T) {
 		c.settings.UpstreamMode = "proxy"
 		var requests atomic.Int32
 		const md5 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+		cover := string(coverJPEG(t))
 		c.client.Transport = catalogTransport(func(r *http.Request) (*http.Response, error) {
 			requests.Add(1)
 			body := ""
@@ -367,13 +367,10 @@ func TestNetworkConnectivityReusesResponsesToInitializeStorage(t *testing.T) {
 			header := make(http.Header)
 			switch r.URL.Path {
 			case "/Api/Songs/list":
-				body = string(monitorNames("20261016000000", "canonical Udon metadata").Body)
-				// Use one ID so the chosen playback sample is deterministic.
-				body = strings.ReplaceAll(body, `,{"id":2,"name":"new song"}`, "")
-			case "/api/v2/wanna/songs":
-				body = string(monitorFull("kiva", "20261016000000", "initialized by monitor", md5).Body)
-			case "/api/wannaInfo":
-				body = string(monitorFull("wanna", "20261015000000", "older mirror", md5).Body)
+				body = monitorSongBody("20261016000000", "canonical Udon metadata")
+			case "/images/small1.jpg":
+				body = cover
+				header.Set("Content-Type", "image/jpeg")
 			case "/Api/Songs/play":
 				status = http.StatusFound
 				header.Set("Location", "https://play.udon.dance/files/1/42-video.mp4?e="+md5+"&s=1234")
@@ -394,23 +391,15 @@ func TestNetworkConnectivityReusesResponsesToInitializeStorage(t *testing.T) {
 		c.mu.Lock()
 		state := connectivitySnapshot(c)
 		c.mu.Unlock()
-		if state.Phase != "completed" || len(state.Results) != 6 || len(state.LastResult.Results) != 6 {
+		if state.Phase != "completed" || len(state.Results) != 3 || len(state.LastResult.Results) != 3 {
 			t.Fatal(state)
 		}
 		for _, row := range state.Results {
-			if row.Operation == upstreamcheck.Catalog && row.State == "skipped" {
-				if row.Entry == "api" || row.LatencyMS != nil || !row.ObservedAt.IsZero() {
-					t.Fatal("canceled backup fabricated a measurement", row)
-				}
-				continue
-			}
 			if row.State != "available" || row.LatencyMS == nil {
 				t.Fatal("missing successful summary", row)
 			}
 		}
-		// One to four lists, the CF playback entry and one resource host. Backups
-		// may be canceled before dispatch; initialization must reuse the responses.
-		if requests.Load() < 3 || requests.Load() > 6 {
+		if requests.Load() != 3 {
 			t.Fatal("unexpected upstream request count", requests.Load())
 		}
 		db, err := sql.Open("sqlite", filepath.Join(testStorageRoot(c.settings), "storage.sqlite"))
@@ -478,17 +467,15 @@ func TestNetworkConnectivityReusesResponsesToInitializeStorage(t *testing.T) {
 
 func TestNetworkConnectivityCanceledCatalogDoesNotInitializeStorage(t *testing.T) {
 	c := testConsole(t)
-	stubNetworkDiagnostics(t, c)
+	c.settings.UpstreamMode = "proxy"
 	entered := make(chan struct{})
-	var enteredOnce sync.Once
 	c.client.Transport = catalogTransport(func(r *http.Request) (*http.Response, error) {
-		if r.URL.Host == "api.udon.dance" {
-			enteredOnce.Do(func() { close(entered) })
-			<-r.Context().Done()
-			return nil, r.Context().Err()
+		if r.URL.String() != cacheproxy.UdonCatalogURL {
+			t.Error(r.URL)
 		}
-		body := monitorFull("kiva", "20261016000000", "must not be delivered", strings.Repeat("a", 32)).Body
-		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(string(body)))}, nil
+		close(entered)
+		<-r.Context().Done()
+		return nil, r.Context().Err()
 	})
 	if err := c.controlNetworkConnectivity(false); err != nil {
 		t.Fatal(err)
@@ -502,7 +489,7 @@ func TestNetworkConnectivityCanceledCatalogDoesNotInitializeStorage(t *testing.T
 		t.Fatal(err)
 	}
 	<-connectivityDoneForTest(c.networkDiagnostics)
-	if c.service != nil {
+	if c.service != nil || c.catalogReady(t.Context()) {
 		t.Fatal("canceled batch initialized storage")
 	}
 }

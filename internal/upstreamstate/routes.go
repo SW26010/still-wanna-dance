@@ -167,7 +167,7 @@ func (m *Monitor) routeIDsLocked(op Operation) []string {
 
 func routeIDs(op Operation) []string {
 	if op == Catalog {
-		return []string{catalogmeta.PrimarySourceID}
+		return []string{catalogmeta.UdonRoute}
 	}
 	if op == PlaybackURL {
 		ids := make([]string, len(playbackRoutes))
@@ -180,7 +180,7 @@ func routeIDs(op Operation) []string {
 }
 func entry(op Operation, id string) string {
 	if op == Catalog {
-		return catalogmeta.SourceURL(id)
+		return catalogmeta.UdonURL
 	}
 	if op == Resource && videometa.ValidHost(id) {
 		return upstreamrequest.ResourceScheme + "://" + id

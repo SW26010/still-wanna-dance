@@ -1,11 +1,9 @@
 package console
 
 import (
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"testing"
 	"time"
 )
@@ -23,7 +21,7 @@ func TestBatchLeavesQueueRunning(t *testing.T) {
 	defer api.Close()
 	defer c.Close()
 	c.apiBase = api.URL
-	c.checksumURL = api.URL
+	c.catalogURL = api.URL
 	c.client.Transport = http.DefaultTransport
 	if err := c.start(); err != nil {
 		t.Fatal(err)
@@ -64,10 +62,17 @@ func TestBatchDoesNotChangeQueueLifecycle(t *testing.T) {
 				if err := os.MkdirAll(c.settings.VRChatLogDir, 0700); err != nil {
 					t.Fatal(err)
 				}
+				const body = "trusted"
+				songs := map[int]string{1: body}
 				requested, release := make(chan struct{}), make(chan struct{})
 				api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					if outcome == "complete" {
-						fmt.Fprint(w, `{"code":200,"data":{"time":"20261001000000","groups":[{"entries":[{"id":1,"checksum":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}]}}`)
+						if r.URL.Path != "/" {
+							t.Errorf("unexpected request for cached song: %s", r.URL.Path)
+							w.WriteHeader(http.StatusNotFound)
+							return
+						}
+						writeTestCatalog(w, songs)
 						return
 					}
 					close(requested)
@@ -80,23 +85,21 @@ func TestBatchDoesNotChangeQueueLifecycle(t *testing.T) {
 				defer api.Close()
 				defer c.Close()
 				c.apiBase = api.URL
-				c.checksumURL = api.URL
+				c.catalogURL = api.URL
 				c.client.Transport = http.DefaultTransport
+				if outcome == "complete" {
+					c.settings.VideoStorageMode = "unlimited"
+					seedTestMedia(t, c, songs)
+					if err := os.WriteFile(fixtureVideoPath(testStorageRoot(c.settings), "1", body), []byte(body), 0600); err != nil {
+						t.Fatal(err)
+					}
+				}
 				if enabled {
 					if err := c.start(); err != nil {
 						t.Fatal(err)
 					}
 				}
 				queueDone := queueDoneForTest(&c.queue)
-				// An already saved resource needs no video download.
-				if outcome == "complete" {
-					c.checksumURL = api.URL
-					if !enabled {
-						initializeTestLibrary(t, c)
-					}
-					os.MkdirAll(filepath.Join(testStorageRoot(c.settings), "videos"), 0700)
-					os.WriteFile(filepath.Join(testStorageRoot(c.settings), "videos", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mp4"), []byte("trusted"), 0600)
-				}
 				if err := c.startBatch(); err != nil {
 					t.Fatal(err)
 				}
@@ -132,6 +135,9 @@ func TestBatchDoesNotChangeQueueLifecycle(t *testing.T) {
 				}
 				c.mu.Lock()
 				defer c.mu.Unlock()
+				if outcome == "complete" && (c.batch.Checked != 1 || c.batch.Hits != 1 || c.batch.Downloaded != 0 || c.batch.Failed != 0) {
+					t.Fatalf("expected one cache hit: %+v", c.batch)
+				}
 				wantRunning := enabled && outcome != "cdn-stop" && outcome != "close"
 				if c.queue.snapshot().Running != wantRunning || c.batch.Running {
 					t.Fatalf("queue running=%v, want %v; batch running=%v", c.queue.snapshot().Running, wantRunning, c.batch.Running)

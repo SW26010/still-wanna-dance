@@ -18,7 +18,7 @@ func firstRunImportConsole(t *testing.T) *Console {
 	}
 	t.Cleanup(func() { c.Close() })
 	c.editor.hosts, _ = fixtureHostsController(t, "127.0.0.1 api.udon.dance # user\r\n")
-	c.videoPort, c.httpsPort, c.checksumURL = 0, 0, ""
+	c.videoPort, c.httpsPort, c.catalogURL = 0, 0, ""
 	if err := c.acceptTerms(); err != nil {
 		t.Fatal(err)
 	}

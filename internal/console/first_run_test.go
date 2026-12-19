@@ -12,7 +12,6 @@ import (
 
 	"still-wanna-dance/internal/cacheproxy"
 	"still-wanna-dance/internal/faults"
-	"still-wanna-dance/internal/upstreamstate"
 )
 
 func TestFirstRunLibraryAvailableWithoutAcceleration(t *testing.T) {
@@ -52,7 +51,7 @@ func TestFirstRunLibraryAvailableWithoutAcceleration(t *testing.T) {
 			// The real monitor callback and ordinary library actions share the
 			// default database before any engine or playback listener exists.
 			call("GET", "/api/songs", "")
-			c.syncCatalogs(t.Context(), []upstreamstate.CatalogResponse{monitorFull("kiva", "20261026000000", "first song", strings.Repeat("a", 32))})
+			c.syncCatalog(t.Context(), monitorSong("20261026000000", "first song"))
 			call("POST", "/api/songs", fmt.Sprintf(`{"storageID":%q,"id":"42","policy":"favorite"}`, cacheproxy.DatabaseID(c.settings.DatabasePath)))
 			var page cacheproxy.SongPage
 			if err := json.Unmarshal(call("GET", "/api/songs?policy=favorite", "").Body.Bytes(), &page); err != nil || page.Total != 1 {

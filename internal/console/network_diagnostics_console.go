@@ -35,7 +35,7 @@ func (c *Console) networkDiagnosticsLocked() (*networkDiagnostics, error) {
 				OnPlaybackURL: c.syncPlaybackURL, CachedResource: c.connectivityCachedResource,
 			},
 			CatalogReady: c.catalogReady, CachedSong: c.connectivityCachedSong,
-			ReportFault: c.reportFault, ReportRetryFault: c.reportRetryFault,
+			ReportFault: c.reportFault,
 			Calibration: upstreamcheck.CalibrationOptions{
 				Candidates: c.calibrationCandidates, SelectSong: metadata.SelectSongExcept,
 				Playback: c.connectivityAccess().Playback, OnPlaybackURL: c.syncPlaybackURL,

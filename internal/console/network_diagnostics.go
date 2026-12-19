@@ -36,16 +36,15 @@ type networkDiagnostics struct {
 // Options borrow the active access and business policies. Construction and
 // snapshots are inert; only explicit triggers start checks. Callbacks run without mu.
 type networkDiagnosticsOptions struct {
-	Client           *http.Client
-	Upstream         string
-	Access           upstreamcheck.ConnectivityAccess
-	Business         upstreamcheck.ConnectivityBusiness
-	CatalogReady     func(context.Context) bool
-	CachedSong       func(context.Context, int64) int64
-	SOCKS5           func(context.Context) (bool, error)
-	Calibration      upstreamcheck.CalibrationOptions
-	ReportFault      func(string, error)
-	ReportRetryFault func(string, error)
+	Client       *http.Client
+	Upstream     string
+	Access       upstreamcheck.ConnectivityAccess
+	Business     upstreamcheck.ConnectivityBusiness
+	CatalogReady func(context.Context) bool
+	CachedSong   func(context.Context, int64) int64
+	SOCKS5       func(context.Context) (bool, error)
+	Calibration  upstreamcheck.CalibrationOptions
+	ReportFault  func(string, error)
 }
 
 func newNetworkDiagnostics(options networkDiagnosticsOptions) *networkDiagnostics {

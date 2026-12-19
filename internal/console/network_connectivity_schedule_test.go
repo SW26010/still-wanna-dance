@@ -60,7 +60,7 @@ func connectivityDoneForTest(n *networkDiagnostics) <-chan struct{} {
 	return n.connectivityDone
 }
 
-func TestAutomaticConnectivityFaultRequiresConsecutiveFailedRounds(t *testing.T) {
+func TestAutomaticConnectivityOnlyClearsFaults(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c := automaticTestConsole(t)
 		center := faults.New()
@@ -68,7 +68,7 @@ func TestAutomaticConnectivityFaultRequiresConsecutiveFailedRounds(t *testing.T)
 		var unavailable atomic.Bool
 		unavailable.Store(true)
 		c.client.Transport = noCandidatesTransport{catalogTransport(func(r *http.Request) (*http.Response, error) {
-			if unavailable.Load() {
+			if unavailable.Load() && r.URL.Path == "/Api/Songs/list" {
 				return nil, errors.New("isolated network failure")
 			}
 			return automaticConnectivityResponse(r), nil
@@ -76,54 +76,59 @@ func TestAutomaticConnectivityFaultRequiresConsecutiveFailedRounds(t *testing.T)
 		if err := c.StartUpstreamServices(); err != nil {
 			t.Fatal(err)
 		}
-		synctest.Wait()
-		runNext := func() {
+		defer c.BeginShutdown()
+		checkAutomatic := func(want string) {
 			t.Helper()
-			next := connectivitySnapshot(c).NextCheck
-			if next.IsZero() {
-				t.Fatal("automatic check was not rescheduled")
-			}
-			time.Sleep(time.Until(next))
 			synctest.Wait()
-		}
-		assertQuiet := func() {
-			t.Helper()
+			state := connectivitySnapshot(c)
+			if state.Running || !state.NextCheck.After(time.Now()) || !slices.ContainsFunc(state.Results, func(row networkConnectivityResult) bool {
+				return row.Operation == upstreamcheck.Catalog && row.State == want && !row.Retained
+			}) {
+				t.Fatalf("expected a completed, rescheduled catalog check with state %q: %+v", want, state)
+			}
 			select {
 			case <-center.Wake():
-				t.Fatal("temporary automatic failure opened the WebUI")
+				t.Fatalf("automatic round %d requested the WebUI", state.Run)
 			default:
 			}
 		}
-		assertQuiet()
-		runNext()
-		assertQuiet()
-		runNext()
-		select {
-		case <-center.Wake():
-			if open, err := center.Take(); !open || err == nil {
-				t.Fatal("persistent automatic failure did not request WebUI", open, err)
-			}
-		default:
-			t.Fatal("three failed rounds were not reported")
+		runNext := func(want string) {
+			t.Helper()
+			time.Sleep(time.Until(connectivitySnapshot(c).NextCheck))
+			checkAutomatic(want)
 		}
+		failManual := func(wantOpen bool) {
+			t.Helper()
+			if err := c.controlNetworkConnectivityOperation(false, upstreamcheck.Catalog); err != nil {
+				t.Fatal(err)
+			}
+			synctest.Wait()
+			select {
+			case <-center.Wake():
+				if open, err := center.Take(); !wantOpen || !open || err == nil {
+					t.Fatal("unexpected manual fault notification", wantOpen, open, err)
+				}
+			default:
+				if wantOpen {
+					t.Fatal("manual failure did not request the WebUI")
+				}
+			}
+		}
+
+		checkAutomatic("failed")
+		for range 3 {
+			runNext("failed") // Initialization retries.
+		}
+		failManual(true)
+		runNext("failed")
+		failManual(false) // Still the same incident.
 		unavailable.Store(false)
-		runNext()
-		assertQuiet()
+		runNext("available")
 		unavailable.Store(true)
-		runNext()
-		assertQuiet()
-		runNext()
-		assertQuiet()
-		runNext()
-		select {
-		case <-center.Wake():
-			if open, err := center.Take(); !open || err == nil {
-				t.Fatal("failure after recovery did not request WebUI", open, err)
-			}
-		default:
-			t.Fatal("failure after recovery was not reported")
+		for range 4 {
+			runNext("failed") // Regular full checks after initialization.
 		}
-		c.BeginShutdown()
+		failManual(true)
 	})
 }
 

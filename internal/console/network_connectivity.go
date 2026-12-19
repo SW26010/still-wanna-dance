@@ -250,14 +250,14 @@ func (n *networkDiagnostics) startConnectivityLocked(operation upstreamcheck.Ope
 		if ctx.Err() == nil {
 			failures = connectivityFaults(n.connectivity.Results, operation)
 		}
-		report := n.options.ReportRetryFault
-		if n.connectivityManual {
-			report = n.options.ReportFault
-		}
+		manual := n.connectivityManual
 		n.mu.Unlock()
-		if report != nil {
+		if report := n.options.ReportFault; report != nil {
 			for checked, failure := range failures {
-				report("network:connectivity:"+string(checked), failure)
+				// Automatic checks can resolve a manual fault, but never raise one.
+				if manual || failure == nil {
+					report("network:connectivity:"+string(checked), failure)
+				}
 			}
 		}
 	})

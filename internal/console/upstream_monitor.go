@@ -73,7 +73,9 @@ func (c *Console) directCatalogMonitor() (*upstreamstate.Monitor, error) {
 
 func (c *Console) ensureMonitorLocked() (*upstreamstate.Monitor, error) {
 	if c.monitor == nil {
-		m, err := c.newUpstreamMonitor(upstreamstate.Options{})
+		m, err := c.newUpstreamMonitor(upstreamstate.Options{
+			VideoProbeSpeeds: c.routeConfigLocked().DownloadRoutes.ProbeSpeeds,
+		})
 		if err != nil {
 			return nil, err
 		}

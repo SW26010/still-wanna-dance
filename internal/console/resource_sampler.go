@@ -12,6 +12,7 @@ import (
 	"still-wanna-dance/internal/applog"
 	"still-wanna-dance/internal/cacheproxy"
 	"still-wanna-dance/internal/upstreamrequest"
+	"still-wanna-dance/internal/upstreamstate"
 	"still-wanna-dance/internal/videometa"
 )
 
@@ -189,7 +190,16 @@ func (c *Console) sampleResourceBlock(ctx context.Context, client *http.Client, 
 		}
 		err = cacheproxy.SampleBlockOnIP(ctx, cfg, client, target, block, request.IP)
 	} else {
-		err = cacheproxy.SampleBlock(ctx, cfg, client, target, block, request.reply != nil)
+		var hints []upstreamrequest.ProbeSpeeds
+		if direct {
+			c.mu.Lock()
+			m := c.monitor
+			c.mu.Unlock()
+			if m != nil {
+				hints = append(hints, m.ProbeSpeeds(upstreamstate.Catalog), m.ProbeSpeeds(upstreamstate.PlaybackURL))
+			}
+		}
+		err = cacheproxy.SampleBlock(ctx, cfg, client, target, block, request.reply != nil, hints...)
 	}
 	if err != nil && !errors.Is(err, cacheproxy.ErrNoSampleDue) && ctx.Err() == nil {
 		slog.Debug("资源块采样未完成", "host", u.Hostname(), "block", block, "error", applog.SafeError(err))

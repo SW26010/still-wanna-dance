@@ -3,6 +3,7 @@ package upstreamstate
 import (
 	"context"
 	"math/rand/v2"
+	"slices"
 	"sort"
 	"time"
 
@@ -28,7 +29,7 @@ func (m *Monitor) sampleRoutes(ctx context.Context, op Operation, route string, 
 	var plan []probeChoice
 	target := len(cs)
 	if len(cs) > probeParallel && m.experimentProbe == nil {
-		plan = m.probePlan(op, route, cs, timeout)
+		plan = m.probePlan(op, route, cs, timeout, rand.ExpFloat64)
 		target = probeSuccesses
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, timeout+min(timeout, probeExploreTimeout))
@@ -51,13 +52,24 @@ func (m *Monitor) sampleRoutes(ctx context.Context, op Operation, route string, 
 	})
 }
 
-// Generate a weighted permutation without replacement. Each candidate has an
-// exploration weight of one; fresh successes share an additional pool of equal
-// total weight in proportion to their measured speed.
-func (m *Monitor) probePlan(op Operation, route string, cs []upstreamrequest.Candidate, timeout time.Duration) []probeChoice {
+// ProbeSpeeds exports only the operation's own validated measurements.
+func (m *Monitor) ProbeSpeeds(op Operation) upstreamrequest.ProbeSpeeds {
+	speeds := make(upstreamrequest.ProbeSpeeds)
+	for _, path := range m.Selections(op, Constraints{}) {
+		if ip := path.Channel.IP; ip != "" {
+			speeds[ip] = score(path.Result)
+		}
+	}
+	return speeds
+}
+
+// Generate a weighted permutation without replacement. Other operations
+// can redistribute exploration only among IPs with no live local evidence.
+func (m *Monitor) probePlan(op Operation, route string, cs []upstreamrequest.Candidate, timeout time.Duration, draw func() float64) []probeChoice {
 	now := time.Now()
 	plan := make([]probeChoice, len(cs))
 	speeds := make([]float64, len(cs))
+	var unknown []string
 	var total float64
 	leader := -1
 	m.mu.Lock()
@@ -66,6 +78,11 @@ func (m *Monitor) probePlan(op Operation, route string, cs []upstreamrequest.Can
 		r := m.resultKeyLocked(op, route, key, now)
 		plan[i] = probeChoice{index: i, timeout: min(timeout, probeExploreTimeout)}
 		if !recommendable(r) {
+			if c.IP != "" && !slices.ContainsFunc(m.history[key], func(o observation) bool {
+				return now.Before(validUntil(o, m.policy))
+			}) {
+				unknown = append(unknown, c.IP)
+			}
 			continue
 		}
 		speeds[i] = score(r)
@@ -78,12 +95,26 @@ func (m *Monitor) probePlan(op Operation, route string, cs []upstreamrequest.Can
 		}
 	}
 	m.mu.Unlock()
+	var exploration map[string]float64
+	if len(unknown) > 1 {
+		other := Catalog
+		if op == Catalog {
+			other = PlaybackURL
+		}
+		var video upstreamrequest.ProbeSpeeds
+		if m.videoProbeSpeeds != nil {
+			video = m.videoProbeSpeeds()
+		}
+		exploration = upstreamrequest.ProbeWeights(unknown, m.ProbeSpeeds(other), video)
+	}
 	for i, speed := range speeds {
 		weight := 1.0
 		if speed > 0 {
 			weight += float64(len(cs)) * speed / total
+		} else if w := exploration[cs[i].IP]; w > 0 {
+			weight = w
 		}
-		plan[i].priority = rand.ExpFloat64() / weight
+		plan[i].priority = draw() / weight
 		if i == leader {
 			plan[i].priority = -1
 		}

@@ -64,6 +64,68 @@ func (p samplingTestPool) Candidates(_ context.Context, target string) ([]upstre
 	return p.Current(target), nil
 }
 
+func TestProbePlanBorrowsOnlyForUnknownIPs(t *testing.T) {
+	for _, op := range []Operation{Catalog, PlaybackURL} {
+		t.Run(string(op), func(t *testing.T) {
+			other := PlaybackURL
+			if op == PlaybackURL {
+				other = Catalog
+			}
+			pool := samplingTestPool{}
+			for _, source := range []Operation{op, other} {
+				target := entry(source, routeIDs(source)[0])
+				for i := range 7 {
+					ip := "192.0.2." + strconv.Itoa(i+1)
+					pool[target] = append(pool[target], upstreamrequest.Candidate{
+						ID: string(source) + ip, IP: ip, Mode: "direct", Transport: transportFunc(fixture),
+					})
+				}
+			}
+			ch := upstreamrequest.NewChannel()
+			ch.Publish(pool)
+			route := routeIDs(op)[0]
+			cs := pool[entry(op, route)]
+			video := make(upstreamrequest.ProbeSpeeds)
+			for _, c := range cs[:5] {
+				video[c.IP] = 1
+			}
+			m, err := NewMonitor(Options{Channel: ch, VideoProbeSpeeds: func() upstreamrequest.ProbeSpeeds { return video }})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer m.Close()
+			now := time.Now()
+			record := func(source Operation, i int, state string, age time.Duration) {
+				m.record(observation{op: source, route: routeIDs(source)[0], channel: string(source) + cs[i].IP,
+					at: now.Add(-age), state: state, duration: time.Second})
+			}
+			record(op, 0, "available", 0)
+			record(op, 1, "timeout", 0)
+			// The failure has expired, but the preceding success is still live.
+			record(op, 2, "available", 2*time.Minute)
+			record(op, 2, "timeout", time.Minute)
+			record(op, 4, "available", m.policy.Lifetime)
+			record(op, 5, "timeout", m.policy.FailureLifetime)
+			for _, i := range []int{0, 1, 2, 3, 5} {
+				record(other, i, "available", 0)
+			}
+			record(other, 6, "available", m.policy.Lifetime)
+
+			// A unit exponential draw exposes each weight as 1/priority.
+			plan := m.probePlan(op, route, cs, m.policy.RequestTimeout, func() float64 { return 1 })
+			want := []float64{8, 1, 1, 1.5, 1, 1, .5}
+			for _, c := range plan {
+				if c.priority != 1/want[c.index] {
+					t.Errorf("path %d: weight %g, want %g", c.index, 1/c.priority, want[c.index])
+				}
+			}
+			if paths := m.RequestSelections(op, Constraints{}); len(paths) != 1 || paths[0].Channel.IP != cs[0].IP {
+				t.Fatal("probe hints changed the validated business paths")
+			}
+		})
+	}
+}
+
 func sampledMonitor(t *testing.T, request func(int, *http.Request) (*http.Response, error), extraTargets ...string) *Monitor {
 	t.Helper()
 	var paths []upstreamrequest.Candidate

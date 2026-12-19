@@ -16,6 +16,9 @@ type Options struct {
 	// The owner closes its transports.
 	Channel *upstreamrequest.Channel
 
+	// VideoProbeSpeeds provides a read-only snapshot for exploring unknown IPs.
+	VideoProbeSpeeds func() upstreamrequest.ProbeSpeeds
+
 	// Optional sample override retained for direct-path experiments. Business
 	// metadata traversal belongs to catalogsync and never calls this hook.
 	PlaybackSongCandidates func(context.Context) []int64
@@ -49,6 +52,7 @@ type Status struct {
 // automatically; the owner explicitly starts and closes the monitor.
 type Monitor struct {
 	experimentProbe        experimentResourceProbe
+	videoProbeSpeeds       func() upstreamrequest.ProbeSpeeds
 	playbackSongCandidates func(context.Context) []int64
 	diagnostics            map[string]observation
 	resourceSources        map[string]observation
@@ -95,6 +99,7 @@ func NewMonitor(o Options) (*Monitor, error) {
 	snapshot := channel.Snapshot()
 	m := &Monitor{ctx: ctx, cancel: cancel, channel: channel, revision: snapshot.Revision, policy: p, history: make(map[string][]observation), throughput: make(map[string]observation)}
 	m.playbackSongCandidates = o.PlaybackSongCandidates
+	m.videoProbeSpeeds = o.VideoProbeSpeeds
 	m.onCatalog = o.OnCatalog
 	m.onPlaybackURL = o.OnPlaybackURL
 	m.onProgress = o.OnProgress

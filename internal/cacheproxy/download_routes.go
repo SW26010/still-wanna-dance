@@ -176,6 +176,9 @@ func (h *DownloadRoutes) chooseForAttempt(host string, candidates []upstreamrequ
 		pick, decision = h.chooseInitialRoute(host, eligible, needBy, now, explain)
 	} else if count > 1 {
 		pick = preferredEligibleRoute(eligible, needBy, now)
+		if sample := attempts.sample; sample != nil && len(sample.hints) > 0 {
+			pick = sample.pickUnknown(eligible, candidates, pick, now, rand.Float64())
+		}
 	}
 	selected := candidates[eligible[pick].index]
 	key := routeKey{host, selected.IP}

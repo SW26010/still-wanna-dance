@@ -182,6 +182,7 @@ type blockSample struct {
 	target  routeKey
 	visited map[routeKey]bool // One sample, including its redirect chain.
 	manual  bool
+	hints   []upstreamrequest.ProbeSpeeds
 }
 
 func (s *Server) candidates(r *http.Request, attempts *resourceAttempts) *resourceCandidates {

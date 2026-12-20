@@ -83,7 +83,7 @@
     "webui/src/library-covers.tsx": "beb8c07f95216115d1cd94bc743342990bc5aa82ad23e850bfa9958dc56b9ab9",
     "webui/src/library-preview.tsx": "e012ca73aedf327be5d0cf4e2b16bc9754a972550e921f86888f0065d8546802",
     "webui/src/library-query.ts": "01f85d7c8434dd64f528955795215e2809433871a79481e2b279fe2fd637cd5f",
-    "webui/src/library.tsx": "0d821c3dec2e0e81456b1eab023a34e9045b5a9befd9a34a2809488f816d78cc",
+    "webui/src/library.tsx": "638c6c3aee2a1ca09efca4656aa5cdcff25e120d85a6d93c44dd05264695313d",
     "webui/src/lifecycle.ts": "18b406ca24b669cb62f43d39bff25d911cca60a13f45506df17fc2de034b8f60",
     "webui/src/main.tsx": "ab29472305f0722f0c9ec412d77d61c7f7c92329627183493c03646cebf2fb8a",
     "webui/src/monitor.tsx": "f56c2ce5a4dcb7d9e9f27f023c8914385663b2be1e4a7adf8aad425f9fde2b18",
@@ -118,7 +118,7 @@
   "outputs": {
     "docs/licenses/WEBUI-NOTICES.txt": "760a9570dde9fb41ef8777cebe0d62fc011da04240484c193f7b0edcfbbd3c6a",
     "internal/console/assets/webui/app.css": "4af5107a18749d9c50461c9975cf13dc1bfc2c37e0782d9ec749f0b8b43fc854",
-    "internal/console/assets/webui/app.js": "f7ce921f97413039c23dd8a0b19f2136974b991ac0ed9ed027f84ff62470e0c7",
+    "internal/console/assets/webui/app.js": "a97f74eeea4905dd4494695ff84cbadba1b25c0834102c6fdb6dbe624d40aeb6",
     "internal/console/assets/webui/software-license.txt": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
     "internal/console/assets/webui/third-party-notices.txt": "ba1050147aef83abae480818ffb965919a9d2ec56a7c3a6be15f1a83dcb56bf8",
     "internal/console/assets/webui/webui-notices.txt": "760a9570dde9fb41ef8777cebe0d62fc011da04240484c193f7b0edcfbbd3c6a",

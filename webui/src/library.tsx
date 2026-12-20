@@ -53,7 +53,6 @@ function LibraryView({visible,anchor,browserAnchor,onNavigate}:{visible:boolean;
   };
   const [pending,setPending]=useState(false);
   const [list,toggleCovers]=useRunToggle('swd-library-list-run'),covers=!list;
-  useTabMotion(visible?'library-tab-'+view:null,view==='songs'&&covers?'covers':'list');
   const [coverDetails,setCoverDetails]=useState<string>();
   const history=useVRCX();
   const [preview,setPreview]=useState<PreviewSelection>();
@@ -69,9 +68,14 @@ function LibraryView({visible,anchor,browserAnchor,onNavigate}:{visible:boolean;
     catch(e){feedback.setValue({failed:true,text:String(e)});}
     finally{setCheckingLocal(false);page.refresh();}
   };
+  // The API returns rows for one view only. Switch the panel and start its motion together.
   const resultQuery=readLibraryQuery(page.loadedPath||pagePath);
+  const resultView=resultQuery.view;
+  const switchingView=view!==resultView;
+  const tableSort=switchingView?resultQuery:query;
+  useTabMotion(visible?'library-tab-'+resultView:null,resultView==='songs'&&covers?'covers':'list');
   const searchError=page.errorCode==='invalid_library_search'?page.error.replace(/^Error: /,''):'';
-  const resultUnit=resultQuery.view==='songs'?'首歌曲':'个资源';
+  const resultUnit=resultView==='songs'?'首歌曲':'个资源';
   const resultCount=page.data&&!waitingForDatabase&&(!page.error||!!searchError)?<>共 <Text weight="bold">{page.data.total.toLocaleString()}</Text> {resultUnit}</>:'—';
   const downloads=useDownloadObservation(visible&&!app.stopped,app.revision,page.refresh);
   const feedback=usePageFeedback<{text:string;failed:boolean}>(visible?page.data?.storageID:undefined);
@@ -203,14 +207,14 @@ function LibraryView({visible,anchor,browserAnchor,onNavigate}:{visible:boolean;
       </form>
       </div>
       <Feedback error>{searchError?'':page.error}</Feedback>
-      <div id="library-results" role="tabpanel" aria-labelledby={'library-tab-'+view}>
-      {view==='resources'&&query.sort!=='score'&&<div className="toolbar table-toolbar"><Button size="small" disabled={disabled} onClick={()=>changeSort({sort:'score',direction:'descending'})}>恢复默认排序</Button></div>}
       {actions.result&&(actions.result.error||!!actions.result.entries?.length)&&<section ref={fileResult} tabIndex={-1} aria-label="文件操作结果" className="content-stack file-results"><Feedback error={actions.result.error}>{actions.result.text}{actions.result.message&&<p className="wrap">{actions.result.message}</p>}</Feedback>
         {!!actions.result.entries?.length&&<Table size="small" aria-label="未删除的视频"><TableHeader><TableRow><TableHeaderCell>视频</TableHeaderCell><TableHeaderCell>原因</TableHeaderCell></TableRow></TableHeader><TableBody>{actions.result.entries.map(entry=><TableRow key={entry.key}><TableCell><span className={entry.label===entry.key?'resource-id':undefined}>{entry.label}</span></TableCell><TableCell>{entry.reason}</TableCell></TableRow>)}</TableBody></Table>}
       </section>}
-      {view==='songs'&&covers?<ul className="library-cover-grid" aria-label="曲库封面" aria-busy={page.loading}>{page.data?.songs.map(song=><li key={song.id}>
+      <div id="library-results" role="tabpanel" aria-labelledby={'library-tab-'+resultView} aria-busy={page.loading} inert={switchingView}>
+      {resultView==='resources'&&resultQuery.sort!=='score'&&<div className="toolbar table-toolbar"><Button size="small" disabled={disabled} onClick={()=>changeSort({sort:'score',direction:'descending'})}>恢复默认排序</Button></div>}
+      {resultView==='songs'&&covers?<ul className="library-cover-grid" aria-label="曲库封面" aria-busy={page.loading}>{page.data?.songs.map(song=><li key={song.id}>
         <LibraryCoverCard id={song.id} title={song.title||'歌曲 '+song.id} group={song.group} selection={page.data?.covers?.[song.id]?.source} enabled={visible&&!app.stopped&&!page.error&&page.loadedPath===pagePath} open={coverDetails===song.id} onOpenChange={open=>setCoverDetails(current=>open?song.id:current===song.id?undefined:current)} cover={coverImages[song.id]} preferences={songPreferences(song,true)} details={songDetails(song,true)} operations={songOperations(song,true)} previewDisabled={disabled||!!page.data?.videoError||!!songPreviewReason(song)} previewReason={songPreviewReason(song)} onPreview={()=>setPreview(songPreview(song))}/>
-      </li>)}</ul>:view==='songs'?<RecordDataTable key="songs" busy={page.loading} regionLabel="曲库表格" label="曲库歌曲" className="song-table" columns={songColumns} items={page.data?.songs} getRowId={song=>song.id} sort={query} onSortChange={changeSort} sortDisabled={disabled}/>:<RecordDataTable key="resources" busy={page.loading} regionLabel="曲库表格" label="曲库资源" columns={resourceColumns} items={resourceRows} getRowId={resource=>resource.key} sort={query} onSortChange={changeSort} sortDisabled={disabled}/>}
+      </li>)}</ul>:resultView==='songs'?<RecordDataTable key="songs" busy={page.loading} regionLabel="曲库表格" label="曲库歌曲" className="song-table" columns={songColumns} items={page.data?.songs} getRowId={song=>song.id} sort={tableSort} onSortChange={changeSort} sortDisabled={disabled}/>:<RecordDataTable key="resources" busy={page.loading} regionLabel="曲库表格" label="曲库资源" columns={resourceColumns} items={resourceRows} getRowId={resource=>resource.key} sort={tableSort} onSortChange={changeSort} sortDisabled={disabled}/>}
       {!page.error&&page.data?.total===0&&<p className="empty-state">没有匹配项，请调整搜索或更新清单。</p>}
       <TablePagination label="曲库" disabled={disabled} canPrevious={offset>0} canNext={offset+50<(page.data?.total||0)}
         previous={()=>changePage(Math.max(0,offset-50))} next={()=>changePage(offset+50)}

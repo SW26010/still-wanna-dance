@@ -2530,6 +2530,13 @@
       "bytes": 1325896,
       "sha256": "f7ce921f97413039c23dd8a0b19f2136974b991ac0ed9ed027f84ff62470e0c7",
       "reason": "离线 WebUI 同步伸缩视频需求时间轴和标题，曲库标签切换及封面与列表切换复用导航动效。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1326056,
+      "sha256": "a97f74eeea4905dd4494695ff84cbadba1b25c0834102c6fdb6dbe624d40aeb6",
+      "reason": "离线 WebUI 切换曲库标签时保留已有结果，收到目标视图的数据后再切换正文并播放滑动动画。"
     }
   ]
 }

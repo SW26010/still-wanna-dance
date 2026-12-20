@@ -36,7 +36,7 @@ for (const reducedMotion of ['no-preference','reduce'] as const) {
           if(target.matches('[data-page-body]'))records.push('page:'+first.opacity);
           if(target.matches('.fui-NavItem')&&effect.pseudoElement==='::after')records.push('indicator');
         }
-      }).observe(document.body,{subtree:true,attributes:true,attributeFilter:['aria-current','hidden','aria-selected','aria-label']});
+      }).observe(document.body,{subtree:true,attributes:true,attributeFilter:['aria-current','hidden','aria-selected','aria-label','aria-labelledby']});
       return records;
     });
     await page.getByRole('tab',{name:'存储',exact:true}).click();
@@ -47,8 +47,12 @@ for (const reducedMotion of ['no-preference','reduce'] as const) {
     await help.click();
     await expect(help).toHaveAttribute('aria-selected','true');
     await navigate(page,'曲库');
+    const library=page.locator('#library-results');
+    await expect(library.locator('.library-cover-grid li').first()).toBeVisible();
     await page.getByRole('tab',{name:'按资源'}).click();
+    await expect(library).toHaveAttribute('aria-labelledby','library-tab-resources');
     await page.getByRole('tab',{name:'按歌曲'}).click();
+    await expect(library).toHaveAttribute('aria-labelledby','library-tab-songs');
     for(const name of ['切换到列表视图','切换到封面视图'])await page.getByRole('button',{name}).click();
     const records=await motions.jsonValue();
     expect(records.sort()).toEqual(reducedMotion==='reduce'?[]:[

@@ -263,12 +263,68 @@ async function libraryFixture(page:Page,videoError?:string) {
     const chosen=songs.filter(s=>text.startsWith('id:')?s.id===text.slice(3):text.startsWith('md5:')?s.resource===text.slice(4):s.title.includes(text));
     const keys=Object.keys(resources).filter(k=>text.startsWith('md5:')?k===text.slice(4):!text||chosen.some(s=>s.resource===k));
     const offset=Number(p.get('offset')||0);
-    const data:LibraryPage={videoError,storageID:'fixture',databaseID:'fixture-db',songs:chosen.slice(offset,offset+50),keys:keys.slice(offset,offset+50),resources,total:p.get('view')==='resources'?keys.length:chosen.length,fileCount:1,totalBytes:12345};
+    const byResource=p.get('view')==='resources';
+    const data:LibraryPage={videoError,storageID:'fixture',databaseID:'fixture-db',songs:byResource?[]:chosen.slice(offset,offset+50),keys:byResource?keys.slice(offset,offset+50):[],resources,total:byResource?keys.length:chosen.length,fileCount:1,totalBytes:12345};
     await route.fulfill({json:data});
   });
   if(videoError)for(const resource of Object.values(resources))resource.local=null;
   return {...api,resources,songs,queries};
 }
+
+async function holdLibraryView(page:Page,view:'songs'|'resources'){
+  const requested=Promise.withResolvers<void>(),gate=Promise.withResolvers<void>();
+  // A deletion can refresh the destination again before the first request completes.
+  await page.route(url=>url.pathname==='/api/library'&&url.searchParams.get('view')===view,async route=>{
+    requested.resolve();
+    await gate.promise;
+    await route.fallback();
+  });
+  return {requested:requested.promise,release:gate.resolve};
+}
+
+test('library tabs keep populated results and their sort until the selected view arrives',async({page})=>{
+  await libraryFixture(page);
+  await page.goto('/#/library?view=songs&sort=title&direction=ascending');
+  const panel=page.locator('#library-results');
+  const rows=panel.locator('tbody tr');
+  await expect(rows).toHaveCount(3);
+  const title=page.getByRole('button',{name:'按名称排序',exact:true}).locator('..');
+  await expect(title).toHaveAttribute('aria-sort','ascending');
+  for(const [name,view,before,after] of [['按资源','resources',3,2],['按歌曲','songs',2,3]] as const){
+    const gate=await holdLibraryView(page,view);
+    try{
+      const tab=page.getByRole('tab',{name});
+      await Promise.all([gate.requested,tab.click()]);
+      await expect(tab).toHaveAttribute('aria-selected','true');
+      expect(await rows.count()).toBe(before);
+      if(view==='resources')expect(await panel.locator('.song-table [aria-sort="ascending"]').count()).toBe(1);
+    }finally{gate.release();}
+    await expect(rows).toHaveCount(after);
+  }
+});
+
+test('deletion failure receives focus while the next library view is pending',async({page})=>{
+  await libraryFixture(page);
+  const deletion=Promise.withResolvers<void>();
+  await page.route('**/api/cache/delete',async route=>{
+    await deletion.promise;
+    await route.fulfill({json:[{key,result:'failed'}]});
+  });
+  await page.goto('/#/library?view=resources');
+  await page.getByRole('button',{name:'删除本地视频',exact:true}).click();
+  await Promise.all([page.waitForRequest('**/api/cache/delete'),page.getByRole('dialog').getByRole('button',{name:'确认删除'}).click()]);
+  const gate=await holdLibraryView(page,'songs');
+  const result=page.getByRole('region',{name:'文件操作结果'});
+  try{
+    await Promise.all([gate.requested,page.getByRole('tab',{name:'按歌曲'}).click()]);
+    deletion.resolve();
+    await expect(result).toBeFocused();
+    await expect(result).toContainText('删除失败');
+    await expect(page.locator('#library-results')).toHaveAttribute('inert','');
+  }finally{deletion.resolve();gate.release();}
+  await expect(page.getByRole('table',{name:'曲库歌曲'})).toBeVisible();
+  await expect(result).toBeFocused();
+});
 
 test('song and resource views share state and deletion impact; targets use existing batch',async({page})=>{
   const {calls}=await libraryFixture(page);

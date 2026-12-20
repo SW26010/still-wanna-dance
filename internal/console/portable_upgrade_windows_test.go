@@ -246,7 +246,43 @@ func upgradeFileHash(t *testing.T, path string) [32]byte {
 	return sha256.Sum256(b)
 }
 
+type portableRequest func(method, route, payload string, expected int) []byte
+
 func probePortableUpgrade(t *testing.T, exe, config, cwd, storage, version, key string, expectGate bool) {
+	t.Helper()
+	runPortable(t, exe, config, cwd, version, func(request portableRequest) {
+		get := func(route string, expected int) []byte { return request("GET", route, "", expected) }
+		if expectGate {
+			get("/api/status", http.StatusPreconditionRequired)
+			var terms struct {
+				Version                     string
+				Accepted, NeedsConfirmation bool
+			}
+			if err := json.Unmarshal(get("/api/terms/current", http.StatusOK), &terms); err != nil || terms.Version != legal.Version || terms.Accepted || !terms.NeedsConfirmation {
+				t.Fatalf("expected a renewed terms prompt, got %+v (%v)", terms, err)
+			}
+		} else {
+			var status struct {
+				Running               bool
+				ActiveSettings        Settings
+				SOCKS5PasswordSet     bool
+				SOCKS5CredentialError string
+				LastBatch             Batch
+			}
+			if err := json.Unmarshal(get("/api/status", http.StatusOK), &status); err != nil {
+				t.Fatal(err)
+			}
+			if status.Running || status.ActiveSettings.AutoAccelerate || testStorageRoot(status.ActiveSettings) != storage || !status.SOCKS5PasswordSet || status.SOCKS5CredentialError != "" || status.LastBatch.Hits != 7 {
+				t.Fatal("runtime did not retain settings, decrypted credentials or task snapshot")
+			}
+			if !bytes.Contains(get("/api/library?view=resources&filter=saved", http.StatusOK), []byte(key)) {
+				t.Fatal("runtime could not read imported SQLite resource")
+			}
+		}
+	})
+}
+
+func runPortable(t *testing.T, exe, config, cwd, version string, probe func(portableRequest)) {
 	t.Helper()
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -301,9 +337,9 @@ func probePortableUpgrade(t *testing.T, exe, config, cwd, storage, version, key 
 	if body == nil {
 		t.Fatal("portable startup timed out")
 	}
-	get := func(route, token string, expected int) []byte {
+	request := func(method, route, token, payload string, expected int) []byte {
 		t.Helper()
-		req, _ := http.NewRequest("GET", base+route, nil)
+		req, _ := http.NewRequest(method, base+route, bytes.NewBufferString(payload))
 		req.Header.Set("X-SWD-Token", token)
 		response, err := client.Do(req)
 		if err != nil {
@@ -316,39 +352,15 @@ func probePortableUpgrade(t *testing.T, exe, config, cwd, storage, version, key 
 		}
 		return b
 	}
-	page := get("/about", "", http.StatusOK)
+	page := request("GET", "/about", "", "", http.StatusOK)
 	match := regexp.MustCompile(`"token":"([^"]+)"`).FindSubmatch(page)
 	if len(match) != 2 || !bytes.Contains(page, []byte(fmt.Sprintf(`"version":%q`, version))) {
 		t.Fatal("wrong portable bootstrap")
 	}
 	token := string(match[1])
-	if expectGate {
-		get("/api/status", token, http.StatusPreconditionRequired)
-		var terms struct {
-			Version                     string
-			Accepted, NeedsConfirmation bool
-		}
-		if err := json.Unmarshal(get("/api/terms/current", token, http.StatusOK), &terms); err != nil || terms.Version != legal.Version || terms.Accepted || !terms.NeedsConfirmation {
-			t.Fatalf("expected a renewed terms prompt, got %+v (%v)", terms, err)
-		}
-	} else {
-		var status struct {
-			Running               bool
-			ActiveSettings        Settings
-			SOCKS5PasswordSet     bool
-			SOCKS5CredentialError string
-			LastBatch             Batch
-		}
-		if err := json.Unmarshal(get("/api/status", token, http.StatusOK), &status); err != nil {
-			t.Fatal(err)
-		}
-		if status.Running || status.ActiveSettings.AutoAccelerate || testStorageRoot(status.ActiveSettings) != storage || !status.SOCKS5PasswordSet || status.SOCKS5CredentialError != "" || status.LastBatch.Hits != 7 {
-			t.Fatal("runtime did not retain settings, decrypted credentials or task snapshot")
-		}
-		if !bytes.Contains(get("/api/library?view=resources&filter=saved", token, http.StatusOK), []byte(key)) {
-			t.Fatal("runtime could not read imported SQLite resource")
-		}
-	}
+	probe(func(method, route, payload string, expected int) []byte {
+		return request(method, route, token, payload, expected)
+	})
 	req, _ := http.NewRequest("POST", base+"/api/exit", bytes.NewBufferString("{}"))
 	req.Header.Set("X-SWD-Token", token)
 	response, err := client.Do(req)

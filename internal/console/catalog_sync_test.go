@@ -65,7 +65,8 @@ func TestCatalogSyncDirectFallbackPreservesMissingSong(t *testing.T) {
 					w.WriteHeader(http.StatusFound)
 				case "/Api/Songs/list":
 					catalogs.Add(1)
-					io.WriteString(w, `{"time":"20261031000000","groups":{"contents":[{"songInfos":[{"id":42}]}]}}`)
+					// Selection and sync run concurrently. Keep the missing song eligible in both revisions.
+					fmt.Fprintf(w, `{"time":"20261031000000","groups":{"contents":[{"songInfos":[{"id":42},{"id":%d}]}]}}`, missing)
 				default:
 					resources.Add(1)
 					if r.Header.Get("Range") != "bytes=0-0" {
@@ -151,19 +152,21 @@ func TestCatalogSyncDirectFallbackPreservesMissingSong(t *testing.T) {
 				t.Fatal(err)
 			}
 			waitCatalogSync(t, c)
+			// The first valid catalog unblocks sync before slower route probes finish.
+			monitor := waitMonitor(t, c)
 			urls, err := c.store.SongURLs(ctx, missing, "cf")
 			if err != nil || len(urls) != 1 || urls[0].URL != address(missing) {
 				t.Fatalf("missing metadata was not stored: urls=%v err=%v", urls, err)
 			}
 			status, err := c.store.CatalogStatus(ctx)
-			// Catalog, playback and resource each retry the failed path.
+			// Both catalog probes ran, and playback and resource each tried the failed path.
 			if err != nil || status.Source != cacheproxy.UdonCatalogURL || status.Revision != "20261031000000" || catalogs.Load() != 1 || playback.Load() != 1 || rejected.Load() != 3 {
 				t.Fatalf("catalog=%+v err=%v catalog requests=%d playback=%d rejected=%d", status, err, catalogs.Load(), playback.Load(), rejected.Load())
 			}
 			if resources.Load() != 1 {
 				t.Fatal("resource check did not reuse the resolved URL", resources.Load())
 			}
-			if c.monitor == nil || c.monitor.Snapshot().Scheduled || c.service != nil {
+			if monitor.Scheduled || c.service != nil {
 				t.Fatal("metadata synchronization started periodic checks or the media engine")
 			}
 		})

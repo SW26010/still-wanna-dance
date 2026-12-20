@@ -51,7 +51,7 @@ try {
       await expect(page.getByRole('tab',{name:'存储',exact:true})).toHaveAttribute('aria-selected','true');
       await expect(budget).toBeFocused();
       await page.getByRole('tab',{name:'网络',exact:true}).click();
-      await page.getByRole('combobox',{name:'代理后端',exact:true}).selectOption('external-socks5');
+      await page.getByRole('radio',{name:'直连',exact:true}).check();
       await page.getByRole('tab',{name:'下载与缓存',exact:true}).click();
       await expect(page.getByRole('spinbutton',{name:'同时下载数量',exact:true})).toHaveValue('65');
       await page.getByRole('spinbutton',{name:'同时下载数量',exact:true}).fill('8');

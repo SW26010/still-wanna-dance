@@ -1,6 +1,26 @@
 import {test,expect} from '@playwright/test';
 import {mockAPI} from './api';
 
+test('default build requires an explicit upstream when repairing active Mihomo settings',async({page})=>{
+  const api=await mockAPI(page);
+  Object.assign(api.state.settings,{upstreamMode:'proxy',proxyBackend:'mihomo'});
+  const fields={upstreamMode:'当前配置使用内置 Mihomo。'};
+  await page.route('**/api/recovery/settings',route=>route.fulfill({json:{...api.state,fields}}));
+  await page.goto('/?standard&recovery#network-proxy');
+  const group=page.getByRole('radiogroup',{name:'上游连接',exact:true});
+  await expect(group.getByRole('radio')).toHaveCount(2);
+  await expect(group.getByRole('radio',{checked:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'上游连接：错误',exact:true})).toBeVisible();
+  await expect(page.getByRole('textbox',{name:'导入配置文件',exact:true})).toHaveCount(0);
+  const save=page.getByRole('button',{name:'保存设置',exact:true});
+  await expect(save).toBeDisabled();
+  await group.getByRole('radio',{name:'直连',exact:true}).check();
+  await expect(page.getByRole('button',{name:'上游连接：错误',exact:true})).toHaveCount(0);
+  await save.click();
+  await expect.poll(()=>api.calls.find(c=>c.path==='settings')?.body).toEqual({upstreamMode:'direct'});
+  expect(api.calls.some(c=>c.path.startsWith('proxy/'))).toBe(false);
+});
+
 for(const initialFailure of [false,true])test(`recovery retains a rejected draft through read failure (initial failure: ${initialFailure})`,async({page})=>{
   const api=await mockAPI(page);
   let failRead=initialFailure,failSave=true;

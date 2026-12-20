@@ -16,8 +16,7 @@ try {
     if(path==='/api/settings')posts.push(r.postDataJSON());
   });
   await page.goto(base+'/#network-proxy');
-  await page.getByRole('combobox',{name:'上游连接',exact:true}).selectOption('proxy');
-  await page.getByRole('combobox',{name:'代理后端',exact:true}).selectOption('mihomo');
+  await page.getByRole('radio',{name:'内置 Mihomo',exact:true}).check();
   const input=page.getByRole('textbox',{name:'导入配置文件',exact:true});
   const current=page.getByRole('textbox',{name:'当前配置文件',exact:true});
   const method=page.getByRole('combobox',{name:'配置来源',exact:true});

@@ -21,8 +21,7 @@ try {
   await page.getByRole('textbox',{name:'本地视频目录',exact:true}).click();
   await page.getByRole('spinbutton',{name:'视频存储预算（GiB）',exact:true}).fill('1');
   await page.getByRole('tab',{name:'网络',exact:true}).click();
-  await page.getByRole('combobox',{name:'上游连接',exact:true}).selectOption('proxy');
-  await page.getByRole('combobox',{name:'代理后端',exact:true}).selectOption('mihomo');
+  await page.getByRole('radio',{name:'内置 Mihomo',exact:true}).check();
   // Server-only validation must reveal another category, then wait for the
   // post-action snapshot before focusing its now-enabled input.
   await page.getByRole('tab',{name:'常规',exact:true}).click();

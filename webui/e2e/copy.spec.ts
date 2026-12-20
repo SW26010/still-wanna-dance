@@ -18,12 +18,10 @@ test('key consequences stay near their related choices',async({page})=>{
   await expect(page.getByText(/导入后请勿修改源视频，因为 SWD 可能与原文件共用同一份视频数据。/)).toBeVisible();
   await expect(page.getByRole('region',{name:'收集诊断信息'})).toContainText('诊断包可能包含敏感信息，请妥善保管，谨慎分享。');
   await page.evaluate(()=>{location.hash='network-proxy';});
-  const upstream = page.getByRole('combobox',{name:'上游连接',exact:true});
-  await expect(upstream.locator('option')).toHaveText(['直连','代理']);
-  await upstream.selectOption('proxy');
-  await page.getByRole('combobox',{name:'代理后端',exact:true}).selectOption('external-socks5');
+  await expect(page.getByRole('radiogroup',{name:'上游连接',exact:true}).getByRole('radio')).toHaveCount(3);
+  await page.getByRole('radio',{name:'外部 SOCKS5',exact:true}).check();
   await expect(page.getByText('留空保留已有密码；清空用户名可移除认证。',{exact:true})).toBeVisible();
-  await page.getByRole('combobox',{name:'代理后端',exact:true}).selectOption('mihomo');
+  await page.getByRole('radio',{name:'内置 Mihomo',exact:true}).check();
   await navigate(page,'加速');await page.getByRole('status',{name:'游戏连接',exact:true}).hover();
   await expect(page.getByRole('tooltip')).toContainText('可能请求 Windows 管理员授权');
 });

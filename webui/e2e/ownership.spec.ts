@@ -68,16 +68,15 @@ for(const width of [390,1280])test(`sidebar matches tasks and auxiliary pages ($
 
 test('diagnostics use the active configuration while preserving the unsaved proxy draft',async({page})=>{
   const api=await mockAPI(page);await page.goto('/#network-proxy');
-  await expect(page.getByRole('combobox',{name:'上游连接',exact:true})).toBeVisible();
-  await page.getByRole('combobox',{name:'上游连接',exact:true}).selectOption('proxy');
-  await page.getByRole('combobox',{name:'代理后端',exact:true}).selectOption('external-socks5');
+  await expect(page.getByRole('radiogroup',{name:'上游连接',exact:true})).toBeVisible();
+  await page.getByRole('radio',{name:'外部 SOCKS5',exact:true}).check();
   await page.getByRole('textbox',{name:'SOCKS5 地址',exact:true}).fill('127.0.0.1:7891');
   await expect(page.getByRole('heading',{name:'设置',level:1,exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'检查当前连接',exact:true})).not.toBeVisible();
   await expect(page.getByRole('button',{name:'开始加速',exact:true})).not.toBeVisible();
   await navigate(page,'网络');
   await expect(page.getByRole('heading',{name:'网络',level:1,exact:true})).toBeVisible();
-  await expect(page.getByRole('combobox',{name:'上游连接',exact:true})).not.toBeVisible();
+  await expect(page.getByRole('radiogroup',{name:'上游连接',exact:true})).not.toBeVisible();
   await expect(page.getByRole('button',{name:'保存设置',exact:true})).not.toBeVisible();
   await expect(page.getByRole('combobox',{name:'检测上游',exact:true})).toHaveCount(0);
   await expect(page.getByText('检测上游：直连',{exact:true})).toBeVisible();

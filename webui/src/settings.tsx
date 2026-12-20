@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useContext, type ReactNode, type Ref } from 'react';
 import {flushSync} from 'react-dom';
-import { Button, Checkbox, Divider, Field, Input, Select, Text, Textarea, Tooltip } from '@fluentui/react-components';
-import type {SettingsNumberField} from './bootstrap';
+import { Button, Checkbox, Divider, Field, Input, Radio, RadioGroup, Select, Text, Textarea, Tooltip } from '@fluentui/react-components';
+import {bootstrap,type SettingsNumberField} from './bootstrap';
 import {draftFrom,hasProxyImport,maxLogBudgetMiB,settingsNumber,settingsNumberDefault,type Draft} from './settings-draft';
 import { useApp } from './hooks';
 import { Feedback, Panel, Progress } from './ui';
@@ -22,33 +22,39 @@ function NetworkFields({editor}:{editor:SettingsEditor}) {
  const fileInput=useRef<HTMLInputElement>(null);
  const checking=editor.pending&&hasProxyImport(d);
   const locked = disabled || pending;
-  const connectionDisabled=locked||d.upstreamMode==='direct';
+  const savedBackend=status.settings.proxyBackend;
+  const validBackend=['external-socks5','mihomo'].includes(d.proxyBackend);
+  // An unavailable or malformed choice needs explicit repair, never a default route.
+  const selected=!validBackend?'':d.upstreamMode==='direct'?'direct':d.upstreamMode==='proxy'?d.proxyBackend:'';
   const info=d.proxyReport||status.proxyNodes?.configuration;
   const summary=info
     ? [info.name||'名称未记录',info.nodes+' 个节点',info.groups+' 个代理组',info.importedAt?'导入于 '+new Date(info.importedAt).toLocaleString('zh-CN',{hour12:false}):'导入时间未记录'].join(' · ')
     : status.proxyNodes?.error?'配置不可用':'未导入配置';
   const chooseFile=()=>{if(!locked)fileInput.current?.click();};
   return <div className="form-grid">
-    <ValidationField name="upstreamMode" label="上游连接"><Select name="upstreamMode" disabled={locked} value={d.upstreamMode} onChange={(_, v) => update({
-      upstreamMode: v.value,
-      ...(d.upstreamMode==='direct'&&v.value==='proxy'&&d.proxyBackend==='external-socks5'&&!d.socks5Address.trim()?{proxyBackend:'mihomo'}:{}),
-    })}>
-      {!['direct','proxy'].includes(d.upstreamMode)&&<option value={d.upstreamMode}>无效值：{d.upstreamMode||'空'}</option>}
-      <option value="direct">直连</option><option value="proxy">代理</option></Select></ValidationField>
+    <ValidationField name="upstreamMode" error={editor.errors.proxyBackend} label="上游连接">
+      <RadioGroup name="upstreamMode" layout="horizontal" style={{flexWrap:'wrap'}} disabled={locked} value={selected}
+        onChange={(_, {value})=>update(value==='direct'
+          ? {upstreamMode:'direct',proxyBackend:savedBackend==='mihomo'?'mihomo':'external-socks5'}
+          : {upstreamMode:'proxy',proxyBackend:value})}>
+        <Radio value="direct" label="直连"/>
+        <Radio value="external-socks5" label="外部 SOCKS5"/>
+        {bootstrap.build.withMihomo&&<Radio value="mihomo" label="内置 Mihomo"/>}
+      </RadioGroup>
+    </ValidationField>
 
     {d.upstreamMode==='direct' && <ValidationField name="directPresetIPs" label="直连候选 IP" hint="每行一个公网 IPv4 或 IPv6 地址，留空使用内置列表。歌曲清单、播放地址解析和视频下载共用。">
       <Textarea name="directPresetIPs" rows={4} resize="vertical" disabled={locked} spellCheck={false}
         value={d.directPresetIPs} onChange={(_,v)=>update({directPresetIPs:v.value})} placeholder="使用内置列表" />
     </ValidationField>}
 
-    {(d.upstreamMode && d.upstreamMode !== 'direct'||!['external-socks5','mihomo'].includes(d.proxyBackend)) && <>
-      <ValidationField name="proxyBackend" label="代理后端"><Select name="proxyBackend" disabled={locked} value={d.proxyBackend} onChange={(_, v) => update({proxyBackend: v.value})}>{!['external-socks5','mihomo'].includes(d.proxyBackend)&&<option value={d.proxyBackend}>无效值：{d.proxyBackend||'空'}</option>}<option value="mihomo">Mihomo (Clash)</option><option value="external-socks5">外部 SOCKS5</option></Select></ValidationField>
-      {d.proxyBackend !== 'mihomo' ? <>
-        <ValidationField name="socks5Address" label="SOCKS5 地址" required hint="代理软件的主机:端口。"><Input name="socks5Address" disabled={connectionDisabled} required value={d.socks5Address} onChange={(_, v) => update({socks5Address: v.value})} placeholder="127.0.0.1:7891" autoComplete="off" /></ValidationField>
-        <ValidationField name="socks5Username" label="SOCKS5 用户名（可选）"><Input name="socks5Username" disabled={connectionDisabled} value={d.socks5Username} onChange={(_, v) => update({socks5Username: v.value})} autoComplete="off" /></ValidationField>
-        <ValidationField name="socks5Password" label="SOCKS5 密码" hint="留空保留已有密码；清空用户名可移除认证。"><Input name="socks5Password" type="password" disabled={connectionDisabled} value={d.socks5Password || ''} onChange={(_, v) => update({socks5Password: v.value})} autoComplete="new-password" /></ValidationField>
+    {selected==='external-socks5' && <>
+        <ValidationField name="socks5Address" label="SOCKS5 地址" required hint="代理软件的主机:端口。"><Input name="socks5Address" disabled={locked} required value={d.socks5Address} onChange={(_, v) => update({socks5Address: v.value})} placeholder="127.0.0.1:7891" autoComplete="off" /></ValidationField>
+        <ValidationField name="socks5Username" label="SOCKS5 用户名（可选）"><Input name="socks5Username" disabled={locked} value={d.socks5Username} onChange={(_, v) => update({socks5Username: v.value})} autoComplete="off" /></ValidationField>
+        <ValidationField name="socks5Password" label="SOCKS5 密码" hint="留空保留已有密码；清空用户名可移除认证。"><Input name="socks5Password" type="password" disabled={locked} value={d.socks5Password || ''} onChange={(_, v) => update({socks5Password: v.value})} autoComplete="new-password" /></ValidationField>
         <Feedback error>{status.socks5CredentialError}</Feedback>
-      </> : <>
+    </>}
+    {selected==='mihomo' && bootstrap.build.withMihomo && <>
         <Feedback error>{[status.proxyNodes?.error, status.proxyNodes?.activeError].filter(Boolean).join('；')}</Feedback>
         <Field label="当前配置文件"><Tooltip content={summary} relationship="description"><Input readOnly value={summary} /></Tooltip></Field>
         <ValidationField name="proxyImportText" error={error} label="导入配置文件">{props=><div className="mihomo-import-row">
@@ -64,7 +70,6 @@ function NetworkFields({editor}:{editor:SettingsEditor}) {
           <Button disabled={locked||!hasProxyImport(d)} onClick={()=>void inspect()}>{pending||checking?'处理中':'导入'}</Button>
           <input ref={fileInput} type="file" aria-label="选择配置文件" hidden disabled={locked} accept=".yaml,.yml,.json" onChange={e=>{void readFile(e.target.files?.[0]);e.target.value='';}} />
         </div>}</ValidationField>
-      </>}
     </>}
   </div>;
 }
@@ -101,8 +106,13 @@ function SettingsForm({section='application',children,editor}:{editor:SettingsEd
   function isInput(value:unknown):value is HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement {
     return value instanceof HTMLInputElement||value instanceof HTMLSelectElement||value instanceof HTMLTextAreaElement;
   }
+  function fieldInput(name:string) {
+    const control=formRef.current?.elements.namedItem(name==='proxyBackend'?'upstreamMode':name);
+    if(control instanceof RadioNodeList)return Array.from(control).find(item=>item instanceof HTMLInputElement&&item.checked)??control[0];
+    return control;
+  }
   function focusInvalid(name:string) {
-    const input=formRef.current?.elements.namedItem(name);
+    const input=fieldInput(name);
     if(!isInput(input))return;
     const panel=input.closest<HTMLElement>('[role="tabpanel"]');
     if(panel?.hidden){
@@ -137,8 +147,8 @@ function SettingsForm({section='application',children,editor}:{editor:SettingsEd
       }
       return checked;
     },
-    fieldError:name=>{const input=formRef.current?.elements.namedItem(name);return isInput(input)?inputError(input):'';},
-    hasField:name=>!!formRef.current?.elements.namedItem(name),focus:focusInvalid,
+    fieldError:name=>{const input=fieldInput(name);return isInput(input)?inputError(input):'';},
+    hasField:name=>!!fieldInput(name),focus:focusInvalid,
   }),[editor.registerForm,editor.selectTab,section,preserveLogBudget]);
   const numberField = (key: SettingsNumberField, label: string, min: number, max: number, description: string, unit?: string) => <ValidationField className="settings-number-field" name={key} label={label} labelHint={description}>
     <Tooltip content={description} relationship="description">{({ref,...trigger})=><div {...trigger} ref={ref as Ref<HTMLDivElement>}>

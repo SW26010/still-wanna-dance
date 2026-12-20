@@ -4,8 +4,7 @@ import {mockAPI} from './api';
 const report=(id:string)=>({id,nodes:1,groups:0,name:'Base64 配置',importedAt:'2026-11-04T08:00:00Z'});
 const reports=(page:Page)=>page.getByRole('textbox',{name:'当前配置文件',exact:true});
 async function selectMihomo(page:Page) {
-  await page.getByRole('combobox',{name:'上游连接',exact:true}).selectOption('proxy');
-  await page.getByRole('combobox',{name:'代理后端',exact:true}).selectOption('mihomo');
+  await page.getByRole('radio',{name:'内置 Mihomo',exact:true}).check();
 }
 async function inspect(page:Page,text='fixture-node') {
   await page.getByRole('combobox',{name:'配置来源',exact:true}).selectOption('base64');
@@ -13,36 +12,46 @@ async function inspect(page:Page,text='fixture-node') {
   await page.getByRole('button',{name:'导入',exact:true}).click();
 }
 
-test('first proxy selection prefers Mihomo when no external endpoint is configured',async({page})=>{
+test('one keyboard-accessible choice selects the upstream without inferring a backend',async({page})=>{
   const api=await mockAPI(page);await page.goto('/#network-proxy');
-  const upstream=page.getByRole('combobox',{name:'上游连接',exact:true});
-  await upstream.selectOption('proxy');
-  const backend=page.getByRole('combobox',{name:'代理后端',exact:true});
-  await expect(backend.locator('option')).toHaveText(['Mihomo (Clash)','外部 SOCKS5']);
-  await expect(backend).toHaveValue('mihomo');
+  const direct=page.getByRole('radio',{name:'直连',exact:true}),socks=page.getByRole('radio',{name:'外部 SOCKS5',exact:true}),mihomo=page.getByRole('radio',{name:'内置 Mihomo',exact:true});
+  await expect(direct).toBeChecked();
+  await direct.press('ArrowRight');await expect(socks).toBeChecked();
+  const address=page.getByRole('textbox',{name:/SOCKS5 地址/});
+  await address.fill('127.0.0.1:7891');
+  await socks.press('ArrowRight');await expect(mihomo).toBeChecked();
   await expect(page.getByRole('textbox',{name:'导入配置文件',exact:true})).toBeVisible();
-  await expect(page.getByRole('textbox',{name:/SOCKS5 地址/})).toHaveCount(0);
+  await expect(address).toHaveCount(0);
+  await direct.check();await socks.check();
+  await expect(address).toHaveValue('127.0.0.1:7891');
   expect(api.calls.some(c=>c.path==='settings')).toBe(false);
-  await backend.selectOption('external-socks5');
-  await page.getByRole('textbox',{name:/SOCKS5 地址/}).fill('127.0.0.1:7891');
-  await upstream.selectOption('direct');await upstream.selectOption('proxy');
-  await expect(backend).toHaveValue('external-socks5');
-  await expect(page.getByRole('textbox',{name:/SOCKS5 地址/})).toHaveValue('127.0.0.1:7891');
+  await page.setViewportSize({width:320,height:800});
+  await expect(mihomo).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
-test('switching to proxy keeps an existing external SOCKS5 configuration',async({page})=>{
+test('the default build offers two options and preserves a dormant Mihomo selection',async({page})=>{
   const api=await mockAPI(page);
-  api.state.settings.socks5Address='127.0.0.1:1080';
-  await page.goto('/#network-proxy');
-  const upstream=page.getByRole('combobox',{name:'上游连接',exact:true});
-  await upstream.selectOption('proxy');
-  const backend=page.getByRole('combobox',{name:'代理后端',exact:true});
-  await expect(backend).toHaveValue('external-socks5');
+  Object.assign(api.state.settings,{proxyBackend:'mihomo',socks5Address:'127.0.0.1:1080'});
+  await page.goto('/?standard#network-proxy');
+  await expect(page.getByRole('radiogroup',{name:'上游连接',exact:true}).getByRole('radio')).toHaveCount(2);
+  await expect(page.getByRole('radio',{name:'内置 Mihomo',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('radio',{name:'直连',exact:true})).toBeChecked();
+  await page.getByRole('radio',{name:'外部 SOCKS5',exact:true}).check();
   await expect(page.getByRole('textbox',{name:/SOCKS5 地址/})).toHaveValue('127.0.0.1:1080');
-  await backend.selectOption('mihomo');
-  await upstream.selectOption('direct');await upstream.selectOption('proxy');
-  await expect(backend).toHaveValue('mihomo');
-  expect(api.calls.some(c=>c.path==='settings')).toBe(false);
+  await page.getByRole('radio',{name:'直连',exact:true}).check();
+  const save=page.getByRole('button',{name:'保存设置',exact:true});
+  await expect(save).toBeDisabled();
+  await page.getByRole('radio',{name:'外部 SOCKS5',exact:true}).check();
+  await save.click();
+  await expect.poll(()=>api.calls.find(c=>c.path==='settings')?.body).toEqual({upstreamMode:'proxy',proxyBackend:'external-socks5'});
+  await page.goto('/about?standard#/about');
+  await expect(page.getByText('默认版',{exact:true})).toBeVisible();
+  await page.getByRole('tab',{name:'使用帮助',exact:true}).click();
+  await expect(page.getByText('SOCKS5',{exact:true})).toBeVisible();
+  await expect(page.getByText(/Mihomo/)).toHaveCount(0);
+  await page.getByRole('tab',{name:'许可证与声明',exact:true}).click();
+  await expect(page.getByRole('link',{name:/zashboard/})).toHaveCount(0);
 });
 
 test('failed settings save retains the draft for retry and success does not discard it',async({page})=>{

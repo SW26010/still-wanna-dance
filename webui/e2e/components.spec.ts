@@ -21,8 +21,7 @@ test('resource file actions are reachable by standard keyboard navigation',async
 test('native node file picker rejects oversize files and can reread the same file', async ({page}) => {
   const api = await mockAPI(page);
   await page.goto('/#network-proxy');
-  await page.getByRole('combobox', {name:'上游连接',exact:true}).selectOption('proxy');
-  await page.getByRole('combobox', {name:'代理后端',exact:true}).selectOption('mihomo');
+  await page.getByRole('radio',{name:'内置 Mihomo',exact:true}).check();
   const picker = page.getByLabel('选择配置文件',{exact:true}), draft = page.getByRole('textbox', {name:'导入配置文件',exact:true});
   await picker.setInputFiles({name:'too-large.yaml',mimeType:'text/yaml',buffer:Buffer.alloc(2*1024*1024+1)});
   await page.getByRole('button',{name:'导入配置文件：错误',exact:true}).hover();
@@ -38,6 +37,8 @@ test('native node file picker rejects oversize files and can reread the same fil
 });
 
 test('diagnostic gauge preserves thresholds and stays readable in narrow theme variants', async ({page}, info) => {
+  // Compare settled positions when resizing across the sidebar breakpoint.
+  await page.emulateMedia({reducedMotion:'reduce'});
   const api = await mockAPI(page);
   await page.setViewportSize({width:320,height:800});
   await page.goto('/#/network');

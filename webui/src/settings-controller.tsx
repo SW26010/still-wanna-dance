@@ -91,6 +91,10 @@ export function useSettingsController(s:SettingsSnapshot,loadedRevision:number|u
       const savedDraft = draftFrom(s.settings);
       const saved = settingsPayload(savedDraft), values = settingsPayload(ready);
       const patch = Object.fromEntries(Object.entries(values).filter(([key,value]) => {
+        // A proxy selection is one choice even when another page has edited
+        // the other half of the stored pair since this draft was opened.
+        if (values.upstreamMode==='proxy' && (key==='upstreamMode'||key==='proxyBackend'))
+          return values.upstreamMode!==saved.upstreamMode||values.proxyBackend!==saved.proxyBackend;
         // Preserve the exact file value unless the displayed field was edited.
         if (key === 'logBudgetBytes') return ready.logBudgetBytes !== savedDraft.logBudgetBytes && value !== s.settings.logBudgetBytes;
         if (key === 'directPresetIPs') return ready.directPresetIPs !== savedDraft.directPresetIPs;

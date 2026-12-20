@@ -26,7 +26,7 @@ test('network routes and section links open diagnostics while proxy links open s
     await expect(page.getByRole('button',{name:'检查当前连接',exact:true})).toBeVisible();
     await expect(page.getByRole('button',{name:'开始连通性检测',exact:true})).toBeVisible();
     if(!hash.startsWith('#/'))await expect(page.locator(hash)).toBeFocused();
-    await expect(page.getByRole('combobox',{name:'上游连接',exact:true})).not.toBeVisible();
+    await expect(page.getByRole('radiogroup',{name:'上游连接',exact:true})).not.toBeVisible();
   }
   for(const hash of ['#service','#network-access']){
     await page.goto('/'+hash);
@@ -37,7 +37,7 @@ test('network routes and section links open diagnostics while proxy links open s
     await page.goto('/'+hash);
     await expect(page.getByRole('heading',{level:1,name:'设置',exact:true})).toBeVisible();
     await expect(page.getByRole('tab',{name:'网络',exact:true})).toHaveAttribute('aria-selected','true');
-    await expect(page.getByRole('combobox',{name:'上游连接',exact:true})).toBeVisible();
+    await expect(page.getByRole('radiogroup',{name:'上游连接',exact:true})).toBeVisible();
     await expect(page.locator(hash)).toBeFocused();
     await expect(page.getByRole('button',{name:'开始连通性检测',exact:true})).toHaveCount(0);
   }
@@ -46,8 +46,7 @@ test('network routes and section links open diagnostics while proxy links open s
 
 test('Mihomo preview stays a draft and clearing it releases only that preview',async({page})=>{
   const api=await mockAPI(page);await page.goto('/#network-proxy');
-  await page.getByRole('combobox',{name:'上游连接',exact:true}).selectOption('proxy');
-  await page.getByRole('combobox',{name:'代理后端',exact:true}).selectOption('mihomo');
+  await page.getByRole('radio',{name:'内置 Mihomo',exact:true}).check();
   await page.getByRole('combobox',{name:'配置来源',exact:true}).selectOption('base64');
   await page.getByRole('textbox',{name:'导入配置文件',exact:true}).fill('fixture-node');
   expect(api.calls.some(c=>c.path==='settings')).toBe(false);
@@ -56,8 +55,7 @@ test('Mihomo preview stays a draft and clearing it releases only that preview',a
   await expect(page.getByRole('textbox',{name:'当前配置文件',exact:true})).toHaveValue(/Base64 配置.*1 个节点/);expect(api.calls.some(c=>c.path==='settings')).toBe(false);
   await page.getByRole('button',{name:'放弃更改',exact:true}).click();
   await expect.poll(()=>api.calls.find(c=>c.path==='proxy/import/discard')?.body).toEqual({id:'preview-1'});
-  await page.getByRole('combobox',{name:'上游连接',exact:true}).selectOption('proxy');
-  await page.getByRole('combobox',{name:'代理后端',exact:true}).selectOption('external-socks5');
+  await page.getByRole('radio',{name:'外部 SOCKS5',exact:true}).check();
   await page.getByRole('textbox',{name:/SOCKS5 地址/}).fill('127.0.0.1:7891');
   await page.getByRole('textbox',{name:'SOCKS5 用户名（可选）',exact:true}).fill('fixture-user');
   await page.getByRole('button',{name:'保存设置',exact:true}).click();

@@ -4,8 +4,7 @@ import {mockAPI,choosePath} from './api';
 test('SOCKS5 validation uses a stable Fluent icon and tooltip without native bubbles',async({page})=>{
   const api=await mockAPI(page);
   await page.goto('/#network-proxy');
-  await page.getByRole('combobox',{name:'上游连接',exact:true}).selectOption('proxy');
-  await page.getByRole('combobox',{name:'代理后端',exact:true}).selectOption('external-socks5');
+  await page.getByRole('radio',{name:'外部 SOCKS5',exact:true}).check();
   const address=page.getByRole('textbox',{name:'SOCKS5 地址',exact:true});
   const username=page.getByRole('textbox',{name:'SOCKS5 用户名（可选）',exact:true});
   const before=await username.boundingBox();
@@ -114,8 +113,7 @@ test('server validation keeps the Mihomo draft and marks its field after a faile
   const api=await mockAPI(page);
   await page.route('**/api/settings',r=>r.fulfill({status:400,json:{code:'settings_validation',error:'请先导入至少一个受支持的 Mihomo 节点',fields:{proxyImportText:'请先导入至少一个受支持的 Mihomo 节点'}}}));
   await page.goto('/#network-proxy');
-  await page.getByRole('combobox',{name:'上游连接',exact:true}).selectOption('proxy');
-  await page.getByRole('combobox',{name:'代理后端',exact:true}).selectOption('mihomo');
+  await page.getByRole('radio',{name:'内置 Mihomo',exact:true}).check();
   await page.getByRole('button',{name:'保存设置',exact:true}).click();
   await expect(page.getByRole('textbox',{name:'导入配置文件',exact:true})).toHaveAttribute('aria-invalid','true');
   await expect(page.getByRole('textbox',{name:'导入配置文件',exact:true})).toBeFocused();
@@ -123,5 +121,5 @@ test('server validation keeps the Mihomo draft and marks its field after a faile
   expect(api.state.settings.upstreamMode).toBe('direct');
   await page.getByRole('button',{name:'导入配置文件：错误',exact:true}).hover();
   await expect(page.getByRole('tooltip')).toContainText('请先导入至少一个');
-  await expect(page.getByRole('combobox',{name:'代理后端',exact:true})).toHaveValue('mihomo');
+  await expect(page.getByRole('radio',{name:'内置 Mihomo',exact:true})).toBeChecked();
 });

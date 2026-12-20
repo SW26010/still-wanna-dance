@@ -16,7 +16,7 @@ import (
 	"still-wanna-dance/internal/upstreamnet"
 )
 
-var errMihomoUnavailable = errors.New("当前版本未内置 Mihomo。请选择直连或外部 SOCKS5，或使用内置 Mihomo 的版本。")
+var errMihomoUnavailable = errors.New("当前配置使用内置 Mihomo。请使用内置 Mihomo 版，或在「设置 → 网络」选择直连或外部 SOCKS5。")
 
 type Settings struct {
 	themeFallback                bool // Keep the original file value until the theme is explicitly saved.

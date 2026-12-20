@@ -7,6 +7,13 @@
     {
       "path": "internal/console/assets/webui/app.js",
       "kind": "large-text",
+      "bytes": 1325724,
+      "sha256": "70fcd703b01396701bc145a8c70f243cac8aa72af2f34102225fcbee57e8bb35",
+      "reason": "离线 WebUI 按构建能力展示并列的上游选项、帮助、面板和版本信息，两版共用设置与恢复表单。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
       "bytes": 1323347,
       "sha256": "4757a4d98b4d46e92f65384a816a37ff737276fb2cf0d5c26e8eb3b62a636ee1",
       "reason": "离线 WebUI 的歌曲列表检测仅显示 HTTPS Udon，并更新缺少视频资源映射时的预览提示。"

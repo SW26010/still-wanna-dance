@@ -46,9 +46,8 @@ try {
   await page.getByRole('navigation',{name:'页面导航',exact:true}).getByRole('link',{name:'网络',exact:true}).click();
   await expect(page.getByRole('heading',{name:'连通性检测',exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'下载速度测试',exact:true})).toBeVisible();
-  await page.getByRole('heading',{name:'代理面板',exact:true}).hover();
-  await expect(page.getByRole('tooltip')).toContainText('面板整组测速可能并发连接组内所有节点');
-  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading',{name:'代理面板',exact:true})).toBeVisible();
+  await expect(page.getByRole('link',{name:'独立窗口打开',exact:true})).toHaveAttribute('href','/proxy/');
   const group=async()=>{const r=await page.request.get(base+'/api/mihomo/proxies/SWD',{headers:{Authorization:'Bearer '+token}});expect(r.ok()).toBe(true);return r.json();};
   await expect.poll(()=>page.evaluate(()=>localStorage.getItem('config/automatic-disconnection'))).toBe('false');
   await expect(managedGroup).toBeVisible();
@@ -108,8 +107,9 @@ try {
   await expect(page.locator('iframe')).toHaveCount(0);
   await expect.poll(()=>[...activeStreams].map(ws=>new URL(ws.url()).pathname)).toEqual([]);
   await page.getByRole('tab',{name:'网络',exact:true}).click();
-  await page.getByRole('link',{name:'检测当前连接',exact:true}).click();
-  await expect(page.locator('#network-tests')).toBeFocused();
+  await expect(page.getByRole('radio',{name:'内置 Mihomo',exact:true})).toBeChecked();
+  await page.getByRole('navigation',{name:'页面导航',exact:true}).getByRole('link',{name:'网络',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'网络',level:1,exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'开始连通性检测',exact:true})).toBeVisible();
   await expect(managedGroup).toBeVisible();
   await expect.poll(()=>activeStreams.size).toBeGreaterThanOrEqual(3);

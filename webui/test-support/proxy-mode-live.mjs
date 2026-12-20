@@ -10,10 +10,10 @@ try {
   const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(baseURL+'/#network-proxy');
-  const mode=page.getByRole('combobox',{name:'上游连接',exact:true});
+  const mode=page.getByRole('radio',{name:'外部 SOCKS5',exact:true});
   const notice=page.getByText('上游连接已改为代理',{exact:true});
-  await expect(mode).toHaveValue('proxy');
-  await expect(mode.locator('option')).toHaveText(['直连','代理']);
+  await expect(mode).toBeChecked();
+  await expect(page.getByRole('radio',{name:'直连',exact:true})).not.toBeChecked();
   await expect(page.getByRole('button',{name:'重启并应用',exact:true})).toBeDisabled();
   await expect(notice).toHaveCount(0);
   await page.getByRole('link',{name:'加速',exact:true}).click();
@@ -21,7 +21,7 @@ try {
   if(phase==='migrated') {
     await expect(notice).toBeVisible();
     await page.getByRole('link',{name:'网络设置',exact:true}).click();
-    await expect(mode).toHaveValue('proxy');
+    await expect(mode).toBeChecked();
     await page.goto(baseURL+'/#/home');
     await expect(page.getByRole('heading',{name:'加速',level:1,exact:true})).toBeVisible();
   }

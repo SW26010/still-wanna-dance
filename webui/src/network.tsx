@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {Button,Caption1,Link,Spinner,Subtitle2,Text,Tooltip} from '@fluentui/react-components';
 import {ArrowSync20Regular} from '@fluentui/react-icons';
 import {request} from './api';
+import {bootstrap} from './bootstrap';
 import {Diagnostics} from './diagnostics';
 import {NetworkMonitor,ResourceRoutes} from './monitor';
 import {useApp} from './hooks';
@@ -74,6 +75,6 @@ export function Network({visible}:{visible:boolean}) {
     {!direct&&!mihomo&&<SOCKS5Service/>}
     {direct&&<NetworkMonitor/>}
     {!direct&&!!status.downloadRoutes?.length&&<Panel title="资源下载观测"><ResourceRoutes rows={status.downloadRoutes}/></Panel>}
-    {mihomo&&visible&&<MihomoDashboard/>}
+    {bootstrap.build.withMihomo&&mihomo&&visible&&<MihomoDashboard/>}
   </div>;
 }

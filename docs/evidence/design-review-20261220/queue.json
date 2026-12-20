@@ -1,0 +1,82 @@
+{
+  "initial": {
+    "Files": 233,
+    "QueueFiles": 208,
+    "InvalidQueues": 0,
+    "Snapshots": 18898,
+    "Repeats": 5623,
+    "HeadChanges": 6115,
+    "Selections": 1844,
+    "Missing": 214,
+    "AtHead": 1630,
+    "BehindHead": 0,
+    "Lead": {
+      "500+": 712,
+      "below10": 87,
+      "below120": 26,
+      "below30": 34,
+      "below300": 352,
+      "below500": 392,
+      "below60": 27
+    },
+    "Errors": 57,
+    "Retry": 67,
+    "RetryWithoutID": 9,
+    "RetryNoMatch": 22,
+    "RetryStart": {
+      "0": 2,
+      "2": 11,
+      "3": 2,
+      "4": 4,
+      "5": 5,
+      "6": 1,
+      "7": 2,
+      "8": 2,
+      "9": 1,
+      "11": 2,
+      "12": 2,
+      "13": 1,
+      "17": 1
+    }
+  },
+  "extended": {
+    "Files": 234,
+    "QueueFiles": 209,
+    "InvalidQueues": 0,
+    "Snapshots": 18959,
+    "Repeats": 5637,
+    "HeadChanges": 6146,
+    "Selections": 1851,
+    "Missing": 214,
+    "AtHead": 1637,
+    "BehindHead": 0,
+    "Lead": {
+      "500+": 715,
+      "below10": 87,
+      "below120": 26,
+      "below30": 34,
+      "below300": 354,
+      "below500": 394,
+      "below60": 27
+    },
+    "Errors": 57,
+    "Retry": 67,
+    "RetryWithoutID": 9,
+    "RetryNoMatch": 22,
+    "RetryStart": {
+      "0": 2,
+      "2": 11,
+      "3": 2,
+      "4": 4,
+      "5": 5,
+      "6": 1,
+      "7": 2,
+      "8": 2,
+      "9": 1,
+      "11": 2,
+      "12": 2,
+      "13": 1,
+      "17": 1
+    }
+  }
+}

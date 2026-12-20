@@ -1,0 +1,53 @@
+{
+  "busyFirst": {
+    "failures": [
+      21,
+      11
+    ],
+    "full": 127,
+    "median_ms": -26.315,
+    "n": 173,
+    "slower": 54
+  },
+  "candidates": [
+    15175,
+    1019,
+    1020,
+    1020,
+    1020
+  ],
+  "concurrent": [
+    49853,
+    7,
+    16,
+    16,
+    17
+  ],
+  "counts": {
+    "attempts": 49853,
+    "distinct_ips_ge4": 30276,
+    "failed": 7623,
+    "overlap": 41244,
+    "same_ip": 4971
+  },
+  "idleFirst": {
+    "failures": [
+      97,
+      96
+    ],
+    "full": 345,
+    "median_ms": 94.896,
+    "n": 504,
+    "slower": 191
+  },
+  "pairs": {
+    "failures": [
+      118,
+      107
+    ],
+    "full": 472,
+    "median_ms": 8.367,
+    "n": 677,
+    "slower": 245
+  }
+}

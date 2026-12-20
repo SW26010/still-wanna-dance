@@ -124,14 +124,14 @@ You can use either Heybox entry, “VRChat” or “VRChat-模型加载慢时使
 
 **How much space should I allocate?** Choose a budget that fits your disk. With retention enabled, SWD gives frequently requested videos priority so they can play locally next time. In a backtest on historical song requests, scoring with a 60-day half-life covered about 51% of each day’s distinct songs on average at 20 GiB, and about 68% at 50 GiB. [See results for other budgets](docs/research/cache-priority.md)
 
-In a game test with upstream bandwidth capped at 1 Mbps, the player took over the existing download while the next song was still preloading. The song changed and played normally. Game tests also cover cold playback, local hits, multiplayer synchronization, and routing restoration on exit. [Queue handoff test](docs/acceptance/live-acceptance-20261028-01.md) · [Game validation records](docs/live-acceptance-backlog.md)
+**Can the player use a preload after the song leaves the queue?** Yes. In a game test capped at 1 Mbps, the player took over the unfinished preload and the song changed and played normally. [Queue handoff test](docs/acceptance/live-acceptance-20261028-01.md) · [Game validation records](docs/live-acceptance-backlog.md)
 
 ## Help and contribute
 
 - [User guide](docs/console.md) · [Queue preloading](docs/queue-prefetch.md) · [Upgrades and backups](docs/packaging.md#覆盖升级与备份)
 - When [reporting an issue or suggesting a feature](https://github.com/SW26010/still-wanna-dance/issues), include the steps and expected versus actual behavior. Issues are public. Please keep personal information and diagnostic files out of reports.
 - For local troubleshooting, select **Generate diagnostic archive** under About → Help → Report an issue (`关于 → 使用帮助 → 反馈问题 → 生成诊断包`). SWD saves the ZIP in the current instance’s `diagnostics/` folder, shows the full path, and selects the file in File Explorer. The [diagnostic archive](docs/logging.md#收集诊断信息) may contain sensitive information. Store it securely and share it with care.
-- [All documentation](docs/README.md)
+- [All documentation](docs/README.md) · [Design choices](docs/engineering-tradeoffs.md) · [Replay and ablation results](docs/validation/architecture-ablation.md) (in Chinese)
 
 <a id="build-from-source"></a>
 <a id="building-from-source"></a>

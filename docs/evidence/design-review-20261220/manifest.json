@@ -1,0 +1,153 @@
+{
+  "batch": "design-review-20261220",
+  "hashBasis": "git-blob",
+  "reviewRevision": "874fd12c282f2f035adeb07269cba371efbb7e8d",
+  "scope": "Base experiments on 874fd12c. Follow-up score ablation on f7b1d88b, offline rechecks on 138076a8 and 0e6653ad. Includes historical measurements and simulations, not a new in-game run.",
+  "sanitization": "Numeric summaries, anonymous matrices, relative durations and public Git references. No raw requests, logs, timestamps, media, routes, identities or private paths.",
+  "files": [
+    {
+      "name": "cold.json",
+      "source": "Eight archived synchronous cold-load experiments. Anonymous alternatives per block with prior EWMA, elapsed milliseconds, waste, retry column, prior scores and coverage. No route mapping or absolute times.",
+      "bytes": 24038,
+      "sha256": "0e142db15e6f83306632b744a3188c8c6233cbf320f748555b761a97b30b6cca"
+    },
+    {
+      "name": "delivery-us.json",
+      "source": "paired-live, paired-live-smooth, paired-live-trust, scored delivery times only",
+      "bytes": 3494,
+      "sha256": "bff62bf20e213188f83162060cbb46f0bf20107fa630ccf927ce47f567ffe441"
+    },
+    {
+      "name": "dispatch-ns.json",
+      "source": "first-route-dispatch-1000, 500 operations per sample",
+      "bytes": 316,
+      "sha256": "5fa8b3450c9ddc3e27a5f9af36dadf1186e9c56d5baa73e1028a054504ff20d2"
+    },
+    {
+      "name": "expected.json",
+      "source": "paired-panels-smooth results / no-exploration / temperature025 and paired-panels-trust results, two-attempt means",
+      "bytes": 2549,
+      "sha256": "57466d2502f35c9aaa3cfb7b706983846b6a6cbe56e435354a9105a65b397509"
+    },
+    {
+      "name": "field.json",
+      "source": "Two public metadata panels and three concurrent video panels. Local candidate ordinals, milliseconds, null = metadata timeout, zero = unsuccessful transfer.",
+      "bytes": 2412,
+      "sha256": "6611d72a40acd45c76223f3f619111fd6115f6b9a1c5a0dbcaf2ac8a7cca937f"
+    },
+    {
+      "name": "gateway.json",
+      "source": "SWD log directory, 1076 files, gateway.py text event projection",
+      "bytes": 1387,
+      "sha256": "c53e2c0476e2487219861f3665ab05002c71998c6287226b9f806559b1653dd6"
+    },
+    {
+      "name": "history.json",
+      "source": "Adjacent-day ranks, original first-attempt and eight-way measurements, and two reruns holding next-day business candidates and outcomes fixed with different prior sources. Logs through 2026-12-19.",
+      "bytes": 31911,
+      "sha256": "6ec216c58038418086ebfcd881b62e71c507f73b313c6d64f4cc1e1a75740cf7"
+    },
+    {
+      "name": "independent.json",
+      "source": "Nine first-route policies with no per-IP sharing. Nine settings with the original downstream caps and eight without them. Same seeds as the original controls on 0e6653ad.",
+      "bytes": 84705,
+      "sha256": "dbfbf030b4ce251e16dc50224dd71eaf491ee497b5cbb1d6c10c6f2f5fe925a9"
+    },
+    {
+      "name": "ip-concurrency.json",
+      "source": "Matched whole-block and post-first-byte duration ratios across three fixed-IP studies on 2026-10-14. Aggregate SWD download-only forecast errors and disjoint pair counts through 2026-12-19. No path identifiers.",
+      "bytes": 5684,
+      "sha256": "b66450149a3f22e7726e2d9e47e5f2aa49e61e67a37e4d0a359a8ff3723220cb"
+    },
+    {
+      "name": "loopback.json",
+      "source": "Two repetitions of 12 paired eight-request batches per condition and one promoted block per arm. Real HTTP on loopback, no game.",
+      "bytes": 6586,
+      "sha256": "518dc25b8238866c5b5527a2588a75fa0beb5f4201076d0622736ab3b131b48a"
+    },
+    {
+      "name": "maintenance.json",
+      "source": "Git tags, first-parent history and selected changes, maintenance.py",
+      "bytes": 3640,
+      "sha256": "cb1e03e60a4b31706675c6abc9e4ab01c4212092e3c41bd0f9e2a26c4ecccd3a"
+    },
+    {
+      "name": "metadata.json",
+      "source": "metadata-live-panel, 2026-12-09, valid seconds per route or timeout",
+      "bytes": 745,
+      "sha256": "d0045f85e272526513b7a7d02c1b7367ee5dccf3121e7fdbbceef15760e7f704"
+    },
+    {
+      "name": "overlap.json",
+      "source": "SWD text events, aggregate overlap and same-IP timing by session and host; no individual records.",
+      "bytes": 692,
+      "sha256": "28644173ef7de8bc0a38ddbaf303a3e6f622a37202eaf7fe5377df2f2853b000"
+    },
+    {
+      "name": "panels.json",
+      "source": "HTTP block retest, 2026-11-20, samples / followup / grid-winners, anonymous calibration and decision matrices",
+      "bytes": 4802,
+      "sha256": "d0ffa34dc9c52c528be12cc4c11e90797cb593f8c7775edebe4033a9787aa8c3"
+    },
+    {
+      "name": "queue-delivery.json",
+      "source": "SWD logs from December 1-19. Per-session counts, position and dispatch lead groups for queued blocks later covered by completed 206 responses. No resource or session keys.",
+      "bytes": 2002,
+      "sha256": "e9c71e19c1ad4bee6e0003ff2c743d876b19d712b69b443575daecdc2928d7ec"
+    },
+    {
+      "name": "queue-lifecycle.json",
+      "source": "2026-11-21 queue lifecycle archive-final and local-final, aggregate counters per polling phase",
+      "bytes": 3459,
+      "sha256": "4fc4f7f8700171b35f78f2f87d50e9f66aba01de25df4415152bcc39f869325f"
+    },
+    {
+      "name": "queue.json",
+      "source": "VRC text archives. Initial 233-file and extended 234-file snapshots from the product parser and queue/main.go. The latter uses the window study input.",
+      "bytes": 1416,
+      "sha256": "15bb77a7fa0130404f85235e27a715648722fbed5db85b901d8e064639c5afc2"
+    },
+    {
+      "name": "race.json",
+      "source": "blocking-cost-ablation and blocking-cost-ablation-traces, aggregate arms only",
+      "bytes": 21990,
+      "sha256": "66b934d853d770c4f3b6f7d49898d757b0255faaae076525764a816e6924b866"
+    },
+    {
+      "name": "recovery.json",
+      "source": "Historical debug log aggregates, three previous top-ten handoff examples, one slow majority pick and a synchronous trial summary. Times relative in ms unless noted, no request or route identities.",
+      "bytes": 7009,
+      "sha256": "dc158e6f8420c3247b2ac51f6502f766212c9ff249888018af8cdbcb8c87e3fc"
+    },
+    {
+      "name": "route-wait.svg",
+      "source": "expected.json / wait_s, rounded to milliseconds",
+      "bytes": 3892,
+      "sha256": "7c3162f71eb8faaec7fdb129b4f0c57d28cf0bf6ea8128c0494194a2516adcd2"
+    },
+    {
+      "name": "scores.json",
+      "source": "Score ablation rerun on 138076a8. Same 12 route scenarios and 640 inputs as trials.json, not additional observations. Paired aggregate metrics only.",
+      "bytes": 29117,
+      "sha256": "33c8fd60304095874517bfdb507233678a4ce4e3b7b36f19b13dbeed5a209021"
+    },
+    {
+      "name": "temperature.json",
+      "source": "slow-guard-ablation, aggregate arm metrics and recovery quantiles",
+      "bytes": 11959,
+      "sha256": "7a3e76b245ff2898c8840e0ea9808c484733d39099b94f39de5581082457a7f1"
+    },
+    {
+      "name": "trials.json",
+      "source": "93 controlled scenarios including 15 matched history and bandwidth sharing comparisons, 24 downstream capacity comparisons and 10 using the default scheduler limit. Mean results and paired differences from experiments/design-review/trials.py. The 10 trickle scenarios were recomputed with the 8% rate limit applied before the remaining-byte cap, using the original seeds.",
+      "bytes": 155587,
+      "sha256": "1ac1329688f4c4b7a451be632e8fcd6302772106a68b0278d1913139a8240750"
+    },
+    {
+      "name": "window.json",
+      "source": "32 simulations using 5186 continuous handoffs from 234 VRC log files and local media metadata. Counts, quantiles and paired outcomes only, no play sequences or identifiers.",
+      "bytes": 12991,
+      "sha256": "a40e047787d08898ff780dc6980a3579eb683ce62661eaa42fd54f9b410db599"
+    }
+  ]
+}

@@ -10,6 +10,14 @@ Fluent UI 迁移已替代旧引导布局；浏览器验证记录见[UI 验证](.
 
 ## 文件索引
 
+2026-12-20 [设计取舍与消融](../validation/architecture-ablation.md)汇总队列、交接、选路和竞速的日志统计、历史回放、并发模拟、回环 HTTP 和公网测量。[精简数据清单](design-review-20261220/manifest.json) · [复算与提取](../../experiments/design-review/README.md) · [维护记录](../maintenance.md)。本批未新增 VRC 实机场次。
+
+2026-12-21 补充[后排块与播放器实际响应](design-review-20261220/queue-delivery.json)、[准备窗口对照](../validation/architecture-ablation.md#500-秒准备窗口)的 [32 组模拟](design-review-20261220/window.json)、[并发首发消融](design-review-20261220/scores.json)和[只保留业务下载的跨日排名](design-review-20261220/history.json)。`138076a8` 已取消直连视频块自动采样。原始传输成绩仍来自当时的混合历史。
+
+[同 IP 并发](../validation/architecture-ablation.md#同一-ip-上并发下载会怎样)补充[同块配对与业务日志汇总](design-review-20261220/ip-concurrency.json)和[取消同 IP 均分假设后的 17 组首发模拟](design-review-20261220/independent.json)，沿用原始观测与扰动种子。
+
+[领先线路退化与重试接手](../validation/route-recovery.md)对照同块公网测量与调试日志，列出可按任务确认的交付和时间唯一匹配的串行链。[分日汇总与相对计时](design-review-20261220/recovery.json) · [八批同步首块的匿名矩阵](design-review-20261220/cold.json)
+
 2026-12-17 [切歌时提前返回 MP4 响应头的实机对照](../acceptance/live-acceptance-20261217-02.md)记录两次串歌复现、播放器缓存校验和旧歌正文延迟的对照。[时间线](live-20261217-02/timeline.txt)、[解析器](live-20261217-02/resolver.txt)、[构建差异](live-20261217-02/overlay.patch)与[清单](live-20261217-02/manifest.json)
 
 2026-12-17 [切歌后旧歌解析晚到与网关重新接入](../acceptance/live-acceptance-20261217-01.md)核对 4827 与 5220 的解析顺序、实际播放器请求、单次刷新、首次替换 hosts 失败，以及新回环地址上的两首正常播放。[时间线](live-20261217-01/timeline.txt)与[清单](live-20261217-01/manifest.json)

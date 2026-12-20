@@ -1,0 +1,113 @@
+{
+  "http-samples": {
+    "baseline": {
+      "wait_s": 0.51599,
+      "payload_mib": 1.0,
+      "waste_mib": 0.0,
+      "attempts": 1.0,
+      "terminal_fail": 0.0
+    },
+    "default": {
+      "wait_s": 1.52343,
+      "payload_mib": 1.00281,
+      "waste_mib": 0.00281,
+      "attempts": 1.00391,
+      "terminal_fail": 0.0
+    },
+    "temperature025": {
+      "wait_s": 1.38277,
+      "payload_mib": 1.00066,
+      "waste_mib": 0.00066,
+      "attempts": 1.00098,
+      "terminal_fail": 0.0
+    },
+    "no-exploration": {
+      "wait_s": 1.51063,
+      "payload_mib": 1.00233,
+      "waste_mib": 0.00233,
+      "attempts": 1.00332,
+      "terminal_fail": 0.0
+    },
+    "adaptive": {
+      "wait_s": 1.51162,
+      "payload_mib": 1.00305,
+      "waste_mib": 0.00305,
+      "attempts": 1.00391,
+      "terminal_fail": 0.0
+    }
+  },
+  "http-followup": {
+    "baseline": {
+      "wait_s": 0.0,
+      "payload_mib": 1.0,
+      "waste_mib": 0.0,
+      "attempts": 1.0,
+      "terminal_fail": 0.0
+    },
+    "default": {
+      "wait_s": 1.37371,
+      "payload_mib": 1.03438,
+      "waste_mib": 0.03496,
+      "attempts": 1.07461,
+      "terminal_fail": 0.00059
+    },
+    "temperature025": {
+      "wait_s": 0.74557,
+      "payload_mib": 1.01534,
+      "waste_mib": 0.01573,
+      "attempts": 1.03574,
+      "terminal_fail": 0.00039
+    },
+    "no-exploration": {
+      "wait_s": 1.30064,
+      "payload_mib": 1.03357,
+      "waste_mib": 0.03357,
+      "attempts": 1.06543,
+      "terminal_fail": 0.0
+    },
+    "adaptive": {
+      "wait_s": 1.12097,
+      "payload_mib": 1.02681,
+      "waste_mib": 0.0272,
+      "attempts": 1.05586,
+      "terminal_fail": 0.00039
+    }
+  },
+  "http-grid-winners": {
+    "baseline": {
+      "wait_s": 20.49497,
+      "payload_mib": 0.7121,
+      "waste_mib": 0.37877,
+      "attempts": 1.66667,
+      "terminal_fail": 0.66667
+    },
+    "default": {
+      "wait_s": 12.9369,
+      "payload_mib": 0.82718,
+      "waste_mib": 0.16279,
+      "attempts": 1.46322,
+      "terminal_fail": 0.33561
+    },
+    "temperature025": {
+      "wait_s": 14.09505,
+      "payload_mib": 0.80217,
+      "waste_mib": 0.17814,
+      "attempts": 1.49056,
+      "terminal_fail": 0.37598
+    },
+    "no-exploration": {
+      "wait_s": 12.91941,
+      "payload_mib": 0.82655,
+      "waste_mib": 0.16183,
+      "attempts": 1.46094,
+      "terminal_fail": 0.33529
+    },
+    "adaptive": {
+      "wait_s": 13.16673,
+      "payload_mib": 0.82268,
+      "waste_mib": 0.1648,
+      "attempts": 1.47266,
+      "terminal_fail": 0.34212
+    }
+  }
+}

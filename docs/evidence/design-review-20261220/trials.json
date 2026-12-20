@@ -1,0 +1,8896 @@
+{
+  "probe/aligned": {
+    "n": 256,
+    "current": {
+      "attempts": 6.0977,
+      "drain": 7801.2662,
+      "fail": 0,
+      "matched": 1020,
+      "short": 0,
+      "wait": 562.9308
+    },
+    "uniform": {
+      "attempts": 6.3398,
+      "drain": 9094.9594,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "matched": 1020,
+      "short": 0,
+      "wait": 780.5113,
+      "wait_delta": [
+        217.5806,
+        147.9833,
+        287.1779
+      ]
+    }
+  },
+  "probe/independent": {
+    "n": 256,
+    "current": {
+      "attempts": 6.3398,
+      "drain": 9113.9359,
+      "fail": 0,
+      "matched": 1020,
+      "short": 0,
+      "wait": 837.5863
+    },
+    "uniform": {
+      "attempts": 6.3398,
+      "drain": 9094.9594,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "matched": 1020,
+      "short": 0,
+      "wait": 780.5113,
+      "wait_delta": [
+        -57.075,
+        -142.2777,
+        28.1277
+      ]
+    }
+  },
+  "probe/none": {
+    "n": 256,
+    "current": {
+      "attempts": 6.3398,
+      "drain": 9094.9594,
+      "fail": 0,
+      "matched": 0,
+      "short": 0,
+      "wait": 780.5113
+    },
+    "uniform": {
+      "attempts": 6.3398,
+      "drain": 9094.9594,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "matched": 0,
+      "short": 0,
+      "wait": 780.5113,
+      "wait_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "probe/reversed": {
+    "n": 256,
+    "current": {
+      "attempts": 7.2344,
+      "drain": 11657.6424,
+      "fail": 0,
+      "matched": 1020,
+      "short": 0,
+      "wait": 1341.3529
+    },
+    "uniform": {
+      "attempts": 6.3398,
+      "drain": 9094.9594,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "matched": 1020,
+      "short": 0,
+      "wait": 780.5113,
+      "wait_delta": [
+        -560.8415,
+        -799.5961,
+        -322.0869
+      ]
+    }
+  },
+  "probe/scarce": {
+    "n": 256,
+    "current": {
+      "attempts": 13.9414,
+      "drain": 18588.7544,
+      "fail": 4.6875,
+      "matched": 1020,
+      "short": 48.4375,
+      "wait": 5986.4719
+    },
+    "uniform": {
+      "attempts": 15.4844,
+      "drain": 23504.3319,
+      "fail": 27.3438,
+      "fail_delta": [
+        22.6562,
+        17.5183,
+        27.7942
+      ],
+      "matched": 1020,
+      "short": 88.6719,
+      "wait": 15096.9473,
+      "wait_delta": [
+        9110.4754,
+        7864.3731,
+        10356.5778
+      ]
+    }
+  },
+  "probe/sparse": {
+    "n": 256,
+    "current": {
+      "attempts": 6.3047,
+      "drain": 9047.1233,
+      "fail": 0,
+      "matched": 51.2344,
+      "short": 0,
+      "wait": 750.8753
+    },
+    "uniform": {
+      "attempts": 6.3398,
+      "drain": 9094.9594,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "matched": 51.2344,
+      "short": 0,
+      "wait": 780.5113,
+      "wait_delta": [
+        29.636,
+        7.3874,
+        51.8845
+      ]
+    }
+  },
+  "queue/1.1-continuous": {
+    "n": 64,
+    "current": {
+      "bytes": 43.6823,
+      "fail": 0,
+      "first": 251.0417,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 20.9759,
+      "repeat": 0,
+      "unused": 7.6823,
+      "used": 13.2936,
+      "wait": 753.125,
+      "waste": 2622.2369
+    },
+    "fixed": {
+      "bytes": 44.55,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 550,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 23.865,
+      "repeat": 0,
+      "unused": 8.55,
+      "unused_delta": [
+        0.8677,
+        0.8334,
+        0.9019
+      ],
+      "used": 15.315,
+      "wait": 1650,
+      "wait_delta": [
+        896.875,
+        854.785,
+        938.965
+      ],
+      "waste": 2918.4,
+      "waste_delta": [
+        296.1631,
+        284.4666,
+        307.8597
+      ]
+    },
+    "head": {
+      "bytes": 43.6823,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 251.0417,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 20.9759,
+      "repeat": 0,
+      "unused": 7.6823,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 13.2936,
+      "wait": 753.125,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 2622.2369,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced": {
+      "bytes": 43.6823,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 251.0417,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 20.9759,
+      "repeat": 0,
+      "unused": 7.6823,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 13.2936,
+      "wait": 753.125,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 2622.2369,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced-head": {
+      "bytes": 43.6823,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 251.0417,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 20.9759,
+      "repeat": 0,
+      "unused": 7.6823,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 13.2936,
+      "wait": 753.125,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 2622.2369,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "simple": {
+      "bytes": 44.55,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 550,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 23.865,
+      "repeat": 0,
+      "unused": 8.55,
+      "unused_delta": [
+        0.8677,
+        0.8334,
+        0.9019
+      ],
+      "used": 15.315,
+      "wait": 1650,
+      "wait_delta": [
+        896.875,
+        854.785,
+        938.965
+      ],
+      "waste": 2918.4,
+      "waste_delta": [
+        296.1631,
+        284.4666,
+        307.8597
+      ]
+    }
+  },
+  "queue/1.1-continuous-limit16": {
+    "n": 64,
+    "current": {
+      "bytes": 48.0,
+      "fail": 0,
+      "first": 1240.3646,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 34.2854,
+      "repeat": 0,
+      "unused": 12,
+      "used": 22.2854,
+      "wait": 7382.0312,
+      "waste": 4096
+    },
+    "fixed": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4183.3333,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 35.3987,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 23.3987,
+      "wait": 12550,
+      "wait_delta": [
+        5167.9688,
+        5162.0445,
+        5173.893
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "head": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1240.3646,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 37.7337,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 25.7337,
+      "wait": 7382.0312,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1240.3646,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 34.2854,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 22.2854,
+      "wait": 7382.0312,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced-head": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1240.3646,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 37.7337,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 25.7337,
+      "wait": 7382.0312,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "simple": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4016.6667,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 38.0625,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 26.0625,
+      "wait": 12050,
+      "wait_delta": [
+        4667.9688,
+        4662.0445,
+        4673.893
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "queue/1.1-delete": {
+    "n": 64,
+    "current": {
+      "bytes": 36.0,
+      "fail": 0,
+      "first": 251.0417,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 13.2936,
+      "repeat": 0,
+      "unused": 0,
+      "used": 13.2936,
+      "wait": 753.125,
+      "waste": 0
+    },
+    "fixed": {
+      "bytes": 36.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 550,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 15.315,
+      "repeat": 0,
+      "unused": 0,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 15.315,
+      "wait": 1650,
+      "wait_delta": [
+        896.875,
+        854.785,
+        938.965
+      ],
+      "waste": 0,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "head": {
+      "bytes": 36.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 251.0417,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 13.2936,
+      "repeat": 0,
+      "unused": 0,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 13.2936,
+      "wait": 753.125,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 0,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced": {
+      "bytes": 36.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 251.0417,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 13.2936,
+      "repeat": 0,
+      "unused": 0,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 13.2936,
+      "wait": 753.125,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 0,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced-head": {
+      "bytes": 36.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 251.0417,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 13.2936,
+      "repeat": 0,
+      "unused": 0,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 13.2936,
+      "wait": 753.125,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 0,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "simple": {
+      "bytes": 36.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 550,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 15.315,
+      "repeat": 0,
+      "unused": 0,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 15.315,
+      "wait": 1650,
+      "wait_delta": [
+        896.875,
+        854.785,
+        938.965
+      ],
+      "waste": 0,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "queue/1.1-delete-limit16": {
+    "n": 64,
+    "current": {
+      "bytes": 40.0907,
+      "fail": 0,
+      "first": 3257.0312,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 24.8726,
+      "repeat": 0,
+      "unused": 4.0907,
+      "used": 20.782,
+      "wait": 13432.0312,
+      "waste": 1396.2823
+    },
+    "fixed": {
+      "bytes": 42.2,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4866.6667,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 29.0625,
+      "repeat": 0,
+      "unused": 6.2,
+      "unused_delta": [
+        2.1093,
+        2.0953,
+        2.1234
+      ],
+      "used": 22.8625,
+      "wait": 14600,
+      "wait_delta": [
+        1167.9688,
+        1162.0445,
+        1173.893
+      ],
+      "waste": 2116.2667,
+      "waste_delta": [
+        719.9844,
+        715.1935,
+        724.7753
+      ]
+    },
+    "head": {
+      "bytes": 40.0907,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 2807.0312,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 26.0062,
+      "repeat": 0,
+      "unused": 4.0907,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 21.9155,
+      "wait": 12082.0312,
+      "wait_delta": [
+        -1350,
+        -1350.0,
+        -1350.0
+      ],
+      "waste": 1396.2823,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced": {
+      "bytes": 40.0907,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 3257.0312,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 24.8726,
+      "repeat": 0,
+      "unused": 4.0907,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 20.782,
+      "wait": 13432.0312,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 1396.2823,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced-head": {
+      "bytes": 40.0907,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 2807.0312,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 26.0062,
+      "repeat": 0,
+      "unused": 4.0907,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 21.9155,
+      "wait": 12082.0312,
+      "wait_delta": [
+        -1350,
+        -1350.0,
+        -1350.0
+      ],
+      "waste": 1396.2823,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "simple": {
+      "bytes": 43.855,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 5150,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 31.13,
+      "repeat": 0,
+      "unused": 7.855,
+      "unused_delta": [
+        3.7643,
+        3.7503,
+        3.7784
+      ],
+      "used": 23.275,
+      "wait": 15450,
+      "wait_delta": [
+        2017.9688,
+        2012.0445,
+        2023.893
+      ],
+      "waste": 2681.1733,
+      "waste_delta": [
+        1284.8911,
+        1280.1001,
+        1289.682
+      ]
+    }
+  },
+  "queue/1.1-late": {
+    "n": 64,
+    "current": {
+      "bytes": 39.0823,
+      "fail": 0,
+      "first": 967.7083,
+      "handoff": 2,
+      "peak": 4,
+      "prefetch": 12.5912,
+      "repeat": 0,
+      "unused": 3.0823,
+      "used": 9.5089,
+      "wait": 2903.125,
+      "waste": 1052.1035
+    },
+    "fixed": {
+      "bytes": 40.055,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1266.6667,
+      "handoff": 2,
+      "peak": 4,
+      "prefetch": 13.61,
+      "repeat": 0,
+      "unused": 4.055,
+      "unused_delta": [
+        0.9727,
+        0.9384,
+        1.0069
+      ],
+      "used": 9.555,
+      "wait": 3800,
+      "wait_delta": [
+        896.875,
+        854.785,
+        938.965
+      ],
+      "waste": 1384.1067,
+      "waste_delta": [
+        332.0031,
+        320.3066,
+        343.6997
+      ]
+    },
+    "head": {
+      "bytes": 39.0823,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 666.4062,
+      "handoff": 2,
+      "peak": 4,
+      "prefetch": 11.5672,
+      "repeat": 0,
+      "unused": 3.0823,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 8.4849,
+      "wait": 1999.2188,
+      "wait_delta": [
+        -903.9062,
+        -944.2292,
+        -863.5833
+      ],
+      "waste": 1052.1035,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced": {
+      "bytes": 39.0823,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 967.7083,
+      "handoff": 2,
+      "peak": 4,
+      "prefetch": 12.5912,
+      "repeat": 0,
+      "unused": 3.0823,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 9.5089,
+      "wait": 2903.125,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 1052.1035,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced-head": {
+      "bytes": 39.0823,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 666.4062,
+      "handoff": 2,
+      "peak": 4,
+      "prefetch": 11.5672,
+      "repeat": 0,
+      "unused": 3.0823,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 8.4849,
+      "wait": 1999.2188,
+      "wait_delta": [
+        -903.9062,
+        -944.2292,
+        -863.5833
+      ],
+      "waste": 1052.1035,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "simple": {
+      "bytes": 40.055,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1266.6667,
+      "handoff": 2,
+      "peak": 4,
+      "prefetch": 13.61,
+      "repeat": 0,
+      "unused": 4.055,
+      "unused_delta": [
+        0.9727,
+        0.9384,
+        1.0069
+      ],
+      "used": 9.555,
+      "wait": 3800,
+      "wait_delta": [
+        896.875,
+        854.785,
+        938.965
+      ],
+      "waste": 1384.1067,
+      "waste_delta": [
+        332.0031,
+        320.3066,
+        343.6997
+      ]
+    }
+  },
+  "queue/1.1-late-limit16": {
+    "n": 64,
+    "current": {
+      "bytes": 44.596,
+      "fail": 0,
+      "first": 4096.3542,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 25.7312,
+      "repeat": 0,
+      "unused": 8.596,
+      "used": 17.1352,
+      "wait": 15950,
+      "waste": 2934.0982
+    },
+    "fixed": {
+      "bytes": 46.05,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4866.6667,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 30.9875,
+      "repeat": 0,
+      "unused": 10.05,
+      "unused_delta": [
+        1.454,
+        1.4457,
+        1.4623
+      ],
+      "used": 20.9375,
+      "wait": 17600,
+      "wait_delta": [
+        1650,
+        1650.0,
+        1650.0
+      ],
+      "waste": 3430.4,
+      "waste_delta": [
+        496.3018,
+        493.4661,
+        499.1375
+      ]
+    },
+    "head": {
+      "bytes": 46.3741,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 2640.1042,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 26.053,
+      "repeat": 0,
+      "unused": 10.3741,
+      "unused_delta": [
+        1.7781,
+        1.7696,
+        1.7867
+      ],
+      "used": 15.6788,
+      "wait": 16282.0312,
+      "wait_delta": [
+        332.0312,
+        326.107,
+        337.9555
+      ],
+      "waste": 3541.0369,
+      "waste_delta": [
+        606.9387,
+        604.0128,
+        609.8645
+      ]
+    },
+    "paced": {
+      "bytes": 44.596,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4096.3542,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 25.7312,
+      "repeat": 0,
+      "unused": 8.596,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 17.1352,
+      "wait": 15950,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 2934.0982,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced-head": {
+      "bytes": 46.3741,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 2640.1042,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 26.053,
+      "repeat": 0,
+      "unused": 10.3741,
+      "unused_delta": [
+        1.7781,
+        1.7696,
+        1.7867
+      ],
+      "used": 15.6788,
+      "wait": 16282.0312,
+      "wait_delta": [
+        332.0312,
+        326.107,
+        337.9555
+      ],
+      "waste": 3541.0369,
+      "waste_delta": [
+        606.9387,
+        604.0128,
+        609.8645
+      ]
+    },
+    "simple": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 8266.6667,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 27.575,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        3.404,
+        3.3957,
+        3.4123
+      ],
+      "used": 15.575,
+      "wait": 24800,
+      "wait_delta": [
+        8850,
+        8850.0,
+        8850.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        1161.9018,
+        1159.0661,
+        1164.7375
+      ]
+    }
+  },
+  "queue/1.1-reorder": {
+    "n": 64,
+    "current": {
+      "bytes": 43.6823,
+      "fail": 0,
+      "first": 251.0417,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 20.9759,
+      "repeat": 0,
+      "unused": 7.6823,
+      "used": 13.2936,
+      "wait": 753.125,
+      "waste": 2622.2369
+    },
+    "fixed": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1907.8125,
+      "handoff": 1,
+      "peak": 5,
+      "prefetch": 26.2,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        4.3177,
+        4.2834,
+        4.3519
+      ],
+      "used": 14.2,
+      "wait": 6950,
+      "wait_delta": [
+        6196.875,
+        6154.785,
+        6238.965
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        1473.7631,
+        1462.0666,
+        1485.4597
+      ]
+    },
+    "head": {
+      "bytes": 43.6823,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 251.0417,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 20.9759,
+      "repeat": 0,
+      "unused": 7.6823,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 13.2936,
+      "wait": 753.125,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 2622.2369,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1537.7604,
+      "handoff": 1,
+      "peak": 5,
+      "prefetch": 25.8084,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        4.3177,
+        4.2834,
+        4.3519
+      ],
+      "used": 13.8084,
+      "wait": 5941.4062,
+      "wait_delta": [
+        5188.2812,
+        5059.1597,
+        5317.4028
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        1473.7631,
+        1462.0666,
+        1485.4597
+      ]
+    },
+    "paced-head": {
+      "bytes": 43.6823,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 251.0417,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 20.9759,
+      "repeat": 0,
+      "unused": 7.6823,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 13.2936,
+      "wait": 753.125,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 2622.2369,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "simple": {
+      "bytes": 44.55,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 550,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 23.865,
+      "repeat": 0,
+      "unused": 8.55,
+      "unused_delta": [
+        0.8677,
+        0.8334,
+        0.9019
+      ],
+      "used": 15.315,
+      "wait": 1650,
+      "wait_delta": [
+        896.875,
+        854.785,
+        938.965
+      ],
+      "waste": 2918.4,
+      "waste_delta": [
+        296.1631,
+        284.4666,
+        307.8597
+      ]
+    }
+  },
+  "queue/1.1-reorder-limit16": {
+    "n": 64,
+    "current": {
+      "bytes": 48.0,
+      "fail": 0,
+      "first": 3513.0208,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 30.2683,
+      "repeat": 0,
+      "unused": 12,
+      "used": 18.2683,
+      "wait": 14200,
+      "waste": 4096
+    },
+    "fixed": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4866.6667,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 32.525,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 20.525,
+      "wait": 21150,
+      "wait_delta": [
+        6950,
+        6950.0,
+        6950.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "head": {
+      "bytes": 52.0907,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 2807.0312,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 38.0062,
+      "repeat": 4188.8468,
+      "unused": 16.0907,
+      "unused_delta": [
+        4.0907,
+        4.0766,
+        4.1047
+      ],
+      "used": 21.9155,
+      "wait": 12082.0312,
+      "wait_delta": [
+        -2117.9688,
+        -2123.893,
+        -2112.0445
+      ],
+      "waste": 5492.2823,
+      "waste_delta": [
+        1396.2823,
+        1391.4913,
+        1401.0732
+      ]
+    },
+    "paced": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4096.3542,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 28.804,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 16.804,
+      "wait": 15992.1875,
+      "wait_delta": [
+        1792.1875,
+        1762.4028,
+        1821.9722
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced-head": {
+      "bytes": 52.0907,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 2807.0312,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 38.0062,
+      "repeat": 4188.8468,
+      "unused": 16.0907,
+      "unused_delta": [
+        4.0907,
+        4.0766,
+        4.1047
+      ],
+      "used": 21.9155,
+      "wait": 12082.0312,
+      "wait_delta": [
+        -2117.9688,
+        -2123.893,
+        -2112.0445
+      ],
+      "waste": 5492.2823,
+      "waste_delta": [
+        1396.2823,
+        1391.4913,
+        1401.0732
+      ]
+    },
+    "simple": {
+      "bytes": 51.855,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 5150,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 39.13,
+      "repeat": 3947.52,
+      "unused": 15.855,
+      "unused_delta": [
+        3.855,
+        3.855,
+        3.855
+      ],
+      "used": 23.275,
+      "wait": 15450,
+      "wait_delta": [
+        1250,
+        1250.0,
+        1250.0
+      ],
+      "waste": 5411.84,
+      "waste_delta": [
+        1315.84,
+        1315.84,
+        1315.84
+      ]
+    }
+  },
+  "queue/1.1-seek": {
+    "n": 64,
+    "current": {
+      "bytes": 41.0873,
+      "fail": 0,
+      "first": 251.0417,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 21.7439,
+      "repeat": 0,
+      "unused": 8.6842,
+      "used": 13.0597,
+      "wait": 4503.125,
+      "waste": 3784.4769
+    },
+    "fixed": {
+      "bytes": 41.995,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 550,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 21.57,
+      "repeat": 0,
+      "unused": 8.895,
+      "unused_delta": [
+        0.2108,
+        0.2108,
+        0.2108
+      ],
+      "used": 12.675,
+      "wait": 5300,
+      "wait_delta": [
+        796.875,
+        754.785,
+        838.965
+      ],
+      "waste": 4094.2933,
+      "waste_delta": [
+        309.8165,
+        298.1199,
+        321.513
+      ]
+    },
+    "head": {
+      "bytes": 41.0873,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 251.0417,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 21.7439,
+      "repeat": 0,
+      "unused": 8.6842,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 13.0597,
+      "wait": 4503.125,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 3784.4769,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced": {
+      "bytes": 40.9773,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 251.0417,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 21.5239,
+      "repeat": 0,
+      "unused": 8.5742,
+      "unused_delta": [
+        -0.11,
+        -0.11,
+        -0.11
+      ],
+      "used": 12.9497,
+      "wait": 4403.125,
+      "wait_delta": [
+        -100,
+        -100.0,
+        -100.0
+      ],
+      "waste": 3746.9302,
+      "waste_delta": [
+        -37.5467,
+        -37.5467,
+        -37.5467
+      ]
+    },
+    "paced-head": {
+      "bytes": 40.9773,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 251.0417,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 21.5239,
+      "repeat": 0,
+      "unused": 8.5742,
+      "unused_delta": [
+        -0.11,
+        -0.11,
+        -0.11
+      ],
+      "used": 12.9497,
+      "wait": 4403.125,
+      "wait_delta": [
+        -100,
+        -100.0,
+        -100.0
+      ],
+      "waste": 3746.9302,
+      "waste_delta": [
+        -37.5467,
+        -37.5467,
+        -37.5467
+      ]
+    },
+    "simple": {
+      "bytes": 41.995,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 550,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 21.57,
+      "repeat": 0,
+      "unused": 8.895,
+      "unused_delta": [
+        0.2108,
+        0.2108,
+        0.2108
+      ],
+      "used": 12.675,
+      "wait": 5300,
+      "wait_delta": [
+        796.875,
+        754.785,
+        838.965
+      ],
+      "waste": 4094.2933,
+      "waste_delta": [
+        309.8165,
+        298.1199,
+        321.513
+      ]
+    }
+  },
+  "queue/1.1-seek-limit16": {
+    "n": 64,
+    "current": {
+      "bytes": 46.5062,
+      "fail": 0,
+      "first": 1240.3646,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 35.4683,
+      "repeat": 0,
+      "unused": 12.9458,
+      "used": 22.5225,
+      "wait": 12750,
+      "waste": 5634.1119
+    },
+    "fixed": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4183.3333,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 31.5625,
+      "repeat": 0,
+      "unused": 12.825,
+      "unused_delta": [
+        -0.1208,
+        -0.1208,
+        -0.1208
+      ],
+      "used": 18.7375,
+      "wait": 16600,
+      "wait_delta": [
+        3850,
+        3850.0,
+        3850.0
+      ],
+      "waste": 6144,
+      "waste_delta": [
+        509.8881,
+        509.8586,
+        509.9177
+      ]
+    },
+    "head": {
+      "bytes": 46.5062,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1240.3646,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 38.1195,
+      "repeat": 0,
+      "unused": 12.9458,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 25.1737,
+      "wait": 12600,
+      "wait_delta": [
+        -150,
+        -150.0,
+        -150.0
+      ],
+      "waste": 5634.1119,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced": {
+      "bytes": 46.5062,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1240.3646,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 35.4683,
+      "repeat": 0,
+      "unused": 12.9458,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 22.5225,
+      "wait": 12750,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 5634.1119,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced-head": {
+      "bytes": 46.5062,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1240.3646,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 38.1195,
+      "repeat": 0,
+      "unused": 12.9458,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 25.1737,
+      "wait": 12600,
+      "wait_delta": [
+        -150,
+        -150.0,
+        -150.0
+      ],
+      "waste": 5634.1119,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "simple": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4016.6667,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 36.335,
+      "repeat": 0,
+      "unused": 13.0312,
+      "unused_delta": [
+        0.0854,
+        0.0854,
+        0.0854
+      ],
+      "used": 23.3037,
+      "wait": 12050,
+      "wait_delta": [
+        -700,
+        -700.0,
+        -700.0
+      ],
+      "waste": 6144,
+      "waste_delta": [
+        509.8881,
+        509.8586,
+        509.9177
+      ]
+    }
+  },
+  "queue/3.5-continuous": {
+    "n": 64,
+    "current": {
+      "bytes": 48.0,
+      "fail": 0,
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 41.2408,
+      "repeat": 0,
+      "unused": 12,
+      "used": 29.2408,
+      "wait": 0,
+      "waste": 4096
+    },
+    "fixed": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 42.4868,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 30.4868,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "head": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 41.2408,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 29.2408,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 41.2408,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 29.2408,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced-head": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 41.2408,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 29.2408,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "simple": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 42.4868,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 30.4868,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "queue/3.5-continuous-limit16": {
+    "n": 64,
+    "current": {
+      "bytes": 48.0,
+      "fail": 0,
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 41.5859,
+      "repeat": 0,
+      "unused": 12,
+      "used": 29.5859,
+      "wait": 0,
+      "waste": 4096
+    },
+    "fixed": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 866.6667,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 41.25,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 29.25,
+      "wait": 2600,
+      "wait_delta": [
+        2600,
+        2600.0,
+        2600.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "head": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 41.5859,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 29.5859,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 41.5859,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 29.5859,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced-head": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 41.5859,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 29.5859,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "simple": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 700,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 42.5625,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 30.5625,
+      "wait": 2100,
+      "wait_delta": [
+        2100,
+        2100.0,
+        2100.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "queue/3.5-delete": {
+    "n": 64,
+    "current": {
+      "bytes": 42.9309,
+      "fail": 0,
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 36.1717,
+      "repeat": 0,
+      "unused": 6.9309,
+      "used": 29.2408,
+      "wait": 0,
+      "waste": 2365.7438
+    },
+    "fixed": {
+      "bytes": 44.0442,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 38.531,
+      "repeat": 0,
+      "unused": 8.0442,
+      "unused_delta": [
+        1.1133,
+        1.0494,
+        1.1772
+      ],
+      "used": 30.4868,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 2745.7496,
+      "waste_delta": [
+        380.0058,
+        358.2009,
+        401.8106
+      ]
+    },
+    "head": {
+      "bytes": 42.9309,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 36.1717,
+      "repeat": 0,
+      "unused": 6.9309,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 29.2408,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 2365.7438,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced": {
+      "bytes": 42.9309,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 36.1717,
+      "repeat": 0,
+      "unused": 6.9309,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 29.2408,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 2365.7438,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced-head": {
+      "bytes": 42.9309,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 36.1717,
+      "repeat": 0,
+      "unused": 6.9309,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 29.2408,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 2365.7438,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "simple": {
+      "bytes": 44.0442,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 38.531,
+      "repeat": 0,
+      "unused": 8.0442,
+      "unused_delta": [
+        1.1133,
+        1.0494,
+        1.1772
+      ],
+      "used": 30.4868,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 2745.7496,
+      "waste_delta": [
+        380.0058,
+        358.2009,
+        401.8106
+      ]
+    }
+  },
+  "queue/3.5-delete-limit16": {
+    "n": 64,
+    "current": {
+      "bytes": 43.8968,
+      "fail": 0,
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 37.4827,
+      "repeat": 0,
+      "unused": 7.8968,
+      "used": 29.5859,
+      "wait": 0,
+      "waste": 2695.4283
+    },
+    "fixed": {
+      "bytes": 47.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 866.6667,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 40.25,
+      "repeat": 0,
+      "unused": 11.0,
+      "unused_delta": [
+        3.1032,
+        3.0565,
+        3.15
+      ],
+      "used": 29.25,
+      "wait": 2600,
+      "wait_delta": [
+        2600,
+        2600.0,
+        2600.0
+      ],
+      "waste": 3754.6667,
+      "waste_delta": [
+        1059.2383,
+        1043.2737,
+        1075.203
+      ]
+    },
+    "head": {
+      "bytes": 44.1699,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 37.7558,
+      "repeat": 0,
+      "unused": 8.1699,
+      "unused_delta": [
+        0.2731,
+        0.2554,
+        0.2909
+      ],
+      "used": 29.5859,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 2788.6533,
+      "waste_delta": [
+        93.225,
+        87.1654,
+        99.2845
+      ]
+    },
+    "paced": {
+      "bytes": 43.8968,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 37.4827,
+      "repeat": 0,
+      "unused": 7.8968,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 29.5859,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 2695.4283,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced-head": {
+      "bytes": 44.1699,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 37.7558,
+      "repeat": 0,
+      "unused": 8.1699,
+      "unused_delta": [
+        0.2731,
+        0.2554,
+        0.2909
+      ],
+      "used": 29.5859,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 2788.6533,
+      "waste_delta": [
+        93.225,
+        87.1654,
+        99.2845
+      ]
+    },
+    "simple": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 700,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 42.5625,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        4.1032,
+        4.0565,
+        4.15
+      ],
+      "used": 30.5625,
+      "wait": 2100,
+      "wait_delta": [
+        2100,
+        2100.0,
+        2100.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        1400.5717,
+        1384.607,
+        1416.5364
+      ]
+    }
+  },
+  "queue/3.5-late": {
+    "n": 64,
+    "current": {
+      "bytes": 48.0,
+      "fail": 0,
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 41.2408,
+      "repeat": 0,
+      "unused": 12,
+      "used": 29.2408,
+      "wait": 0,
+      "waste": 4096
+    },
+    "fixed": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 42.4868,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 30.4868,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "head": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 10.4167,
+      "handoff": 0.1406,
+      "peak": 4,
+      "prefetch": 32.9565,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 20.9565,
+      "wait": 31.25,
+      "wait_delta": [
+        31.25,
+        9.809,
+        52.691
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 41.2408,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 29.2408,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced-head": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 10.4167,
+      "handoff": 0.1406,
+      "peak": 4,
+      "prefetch": 32.9565,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 20.9565,
+      "wait": 31.25,
+      "wait_delta": [
+        31.25,
+        9.809,
+        52.691
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "simple": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 10.4167,
+      "handoff": 0.1406,
+      "peak": 4,
+      "prefetch": 34.6436,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 22.6436,
+      "wait": 31.25,
+      "wait_delta": [
+        31.25,
+        9.809,
+        52.691
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "queue/3.5-late-limit16": {
+    "n": 64,
+    "current": {
+      "bytes": 48.0,
+      "fail": 0,
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 41.5859,
+      "repeat": 0,
+      "unused": 12,
+      "used": 29.5859,
+      "wait": 0,
+      "waste": 4096
+    },
+    "fixed": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 866.6667,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 41.25,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 29.25,
+      "wait": 2600,
+      "wait_delta": [
+        2600,
+        2600.0,
+        2600.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "head": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 12.7604,
+      "handoff": 0.1562,
+      "peak": 16,
+      "prefetch": 33.3615,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 21.3615,
+      "wait": 38.2812,
+      "wait_delta": [
+        38.2812,
+        13.5161,
+        63.0464
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 41.5859,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 29.5859,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced-head": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 12.7604,
+      "handoff": 0.1562,
+      "peak": 16,
+      "prefetch": 33.3615,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 21.3615,
+      "wait": 38.2812,
+      "wait_delta": [
+        38.2812,
+        13.5161,
+        63.0464
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "simple": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1616.6667,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 35.375,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 23.375,
+      "wait": 4850,
+      "wait_delta": [
+        4850,
+        4850.0,
+        4850.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "queue/3.5-reorder": {
+    "n": 64,
+    "current": {
+      "bytes": 48.0,
+      "fail": 0,
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 41.2408,
+      "repeat": 0,
+      "unused": 12,
+      "used": 29.2408,
+      "wait": 0,
+      "waste": 4096
+    },
+    "fixed": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 42.4868,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 30.4868,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "head": {
+      "bytes": 49.8996,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 43.1404,
+      "repeat": 1945.2313,
+      "unused": 13.8996,
+      "unused_delta": [
+        1.8996,
+        1.7658,
+        2.0335
+      ],
+      "used": 29.2408,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4744.4104,
+      "waste_delta": [
+        648.4104,
+        602.7186,
+        694.1023
+      ]
+    },
+    "paced": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 41.2408,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 29.2408,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced-head": {
+      "bytes": 49.8996,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 43.1404,
+      "repeat": 1945.2313,
+      "unused": 13.8996,
+      "unused_delta": [
+        1.8996,
+        1.7658,
+        2.0335
+      ],
+      "used": 29.2408,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4744.4104,
+      "waste_delta": [
+        648.4104,
+        602.7186,
+        694.1023
+      ]
+    },
+    "simple": {
+      "bytes": 49.9504,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 44.4372,
+      "repeat": 1997.2487,
+      "unused": 13.9504,
+      "unused_delta": [
+        1.9504,
+        1.8012,
+        2.0997
+      ],
+      "used": 30.4868,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4761.7496,
+      "waste_delta": [
+        665.7496,
+        614.813,
+        716.6861
+      ]
+    }
+  },
+  "queue/3.5-reorder-limit16": {
+    "n": 64,
+    "current": {
+      "bytes": 48.0,
+      "fail": 0,
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 41.5859,
+      "repeat": 0,
+      "unused": 12,
+      "used": 29.5859,
+      "wait": 0,
+      "waste": 4096
+    },
+    "fixed": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 866.6667,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 41.25,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 29.25,
+      "wait": 2600,
+      "wait_delta": [
+        2600,
+        2600.0,
+        2600.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "head": {
+      "bytes": 53.2636,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 46.8496,
+      "repeat": 5389.9599,
+      "unused": 17.2636,
+      "unused_delta": [
+        5.2636,
+        5.0699,
+        5.4574
+      ],
+      "used": 29.5859,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 5892.6533,
+      "waste_delta": [
+        1796.6533,
+        1730.5193,
+        1862.7873
+      ]
+    },
+    "paced": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 41.5859,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 29.5859,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced-head": {
+      "bytes": 53.2636,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 46.8496,
+      "repeat": 5389.9599,
+      "unused": 17.2636,
+      "unused_delta": [
+        5.2636,
+        5.0699,
+        5.4574
+      ],
+      "used": 29.5859,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 5892.6533,
+      "waste_delta": [
+        1796.6533,
+        1730.5193,
+        1862.7873
+      ]
+    },
+    "simple": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 700,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 42.5625,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 30.5625,
+      "wait": 2100,
+      "wait_delta": [
+        2100,
+        2100.0,
+        2100.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "queue/3.5-seek": {
+    "n": 64,
+    "current": {
+      "bytes": 47.9246,
+      "fail": 0,
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 41.2408,
+      "repeat": 0,
+      "unused": 15.241,
+      "used": 25.9997,
+      "wait": 203.9062,
+      "waste": 6118.2519
+    },
+    "fixed": {
+      "bytes": 47.9924,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 42.4868,
+      "repeat": 0,
+      "unused": 16.4868,
+      "unused_delta": [
+        1.2458,
+        1.1502,
+        1.3413
+      ],
+      "used": 26,
+      "wait": 14.8438,
+      "wait_delta": [
+        -189.0625,
+        -261.8287,
+        -116.2963
+      ],
+      "waste": 6141.4121,
+      "waste_delta": [
+        23.1602,
+        10.0971,
+        36.2233
+      ]
+    },
+    "head": {
+      "bytes": 47.9246,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 41.2408,
+      "repeat": 0,
+      "unused": 15.241,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 25.9997,
+      "wait": 203.9062,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 6118.2519,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced": {
+      "bytes": 47.9246,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 41.2408,
+      "repeat": 0,
+      "unused": 15.241,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 25.9997,
+      "wait": 203.9062,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 6118.2519,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced-head": {
+      "bytes": 47.9246,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 41.2408,
+      "repeat": 0,
+      "unused": 15.241,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 25.9997,
+      "wait": 203.9062,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 6118.2519,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "simple": {
+      "bytes": 47.9924,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 42.4868,
+      "repeat": 0,
+      "unused": 16.4868,
+      "unused_delta": [
+        1.2458,
+        1.1502,
+        1.3413
+      ],
+      "used": 26,
+      "wait": 14.8438,
+      "wait_delta": [
+        -189.0625,
+        -261.8287,
+        -116.2963
+      ],
+      "waste": 6141.4121,
+      "waste_delta": [
+        23.1602,
+        10.0971,
+        36.2233
+      ]
+    }
+  },
+  "queue/3.5-seek-limit16": {
+    "n": 64,
+    "current": {
+      "bytes": 47.7803,
+      "fail": 0,
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 41.5859,
+      "repeat": 0,
+      "unused": 15.4558,
+      "used": 26.1301,
+      "wait": 1760.1562,
+      "waste": 6069.0034
+    },
+    "fixed": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 866.6667,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 41.25,
+      "repeat": 0,
+      "unused": 14.625,
+      "unused_delta": [
+        -0.8308,
+        -0.8866,
+        -0.775
+      ],
+      "used": 26.625,
+      "wait": 2600,
+      "wait_delta": [
+        839.8438,
+        716.4491,
+        963.2384
+      ],
+      "waste": 6144,
+      "waste_delta": [
+        74.9966,
+        60.2378,
+        89.7555
+      ]
+    },
+    "head": {
+      "bytes": 47.7803,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 41.5859,
+      "repeat": 0,
+      "unused": 15.4558,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 26.1301,
+      "wait": 1584.375,
+      "wait_delta": [
+        -175.7812,
+        -193.1043,
+        -158.4582
+      ],
+      "waste": 6069.0034,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced": {
+      "bytes": 47.7803,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 41.5859,
+      "repeat": 0,
+      "unused": 15.4558,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 26.1301,
+      "wait": 1760.1562,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 6069.0034,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "paced-head": {
+      "bytes": 47.7803,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 41.5859,
+      "repeat": 0,
+      "unused": 15.4558,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 26.1301,
+      "wait": 1584.375,
+      "wait_delta": [
+        -175.7812,
+        -193.1043,
+        -158.4582
+      ],
+      "waste": 6069.0034,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "simple": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 700,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 42.5625,
+      "repeat": 0,
+      "unused": 15.2812,
+      "unused_delta": [
+        -0.1746,
+        -0.2303,
+        -0.1188
+      ],
+      "used": 27.2812,
+      "wait": 2100,
+      "wait_delta": [
+        339.8438,
+        216.4491,
+        463.2384
+      ],
+      "waste": 6144,
+      "waste_delta": [
+        74.9966,
+        60.2378,
+        89.7555
+      ]
+    }
+  },
+  "race/1-2-normal": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 2364.0625,
+      "follow": 195.7812,
+      "limited": 100,
+      "overlap": 2250.7812,
+      "peak": 4,
+      "wait": 2559.8438,
+      "waste": 547.834
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1882.9688,
+      "follow": 194.8438,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 3,
+      "wait": 2077.8125,
+      "wait_delta": [
+        -482.0312,
+        -554.3752,
+        -409.6873
+      ],
+      "waste": 28.334,
+      "waste_delta": [
+        -519.5,
+        -570.3716,
+        -468.6284
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1882.9688,
+      "follow": 194.8438,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 3,
+      "wait": 2077.8125,
+      "wait_delta": [
+        -482.0312,
+        -554.3752,
+        -409.6873
+      ],
+      "waste": 28.334,
+      "waste_delta": [
+        -519.5,
+        -570.3716,
+        -468.6284
+      ]
+    }
+  },
+  "race/1-2-shared": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 5559.6875,
+      "follow": 211.25,
+      "limited": 100,
+      "overlap": 5442.5,
+      "peak": 4,
+      "wait": 5770.9375,
+      "waste": 595.2421
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 5001.4062,
+      "follow": 245,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 3,
+      "wait": 5246.4062,
+      "wait_delta": [
+        -524.5312,
+        -602.7511,
+        -446.3114
+      ],
+      "waste": 28.3201,
+      "waste_delta": [
+        -566.922,
+        -619.207,
+        -514.637
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 5001.4062,
+      "follow": 245,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 3,
+      "wait": 5246.4062,
+      "wait_delta": [
+        -524.5312,
+        -602.7511,
+        -446.3114
+      ],
+      "waste": 28.3201,
+      "waste_delta": [
+        -566.922,
+        -619.207,
+        -514.637
+      ]
+    }
+  },
+  "race/1-2-stall": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 3419.8438,
+      "follow": 0,
+      "limited": 100,
+      "overlap": 3128.2812,
+      "peak": 4,
+      "wait": 3419.8438,
+      "waste": 514.5777
+    },
+    "delay": {
+      "extra": 100,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 3663.2812,
+      "follow": 0,
+      "limited": 100,
+      "overlap": 3137.1875,
+      "peak": 4,
+      "wait": 3663.2812,
+      "wait_delta": [
+        243.4375,
+        220.2637,
+        266.6113
+      ],
+      "waste": 533.7696,
+      "waste_delta": [
+        19.1919,
+        8.9997,
+        29.3841
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 5052.9688,
+      "follow": 0,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 3,
+      "wait": 5052.9688,
+      "wait_delta": [
+        1633.125,
+        1354.1083,
+        1912.1417
+      ],
+      "waste": 28.3104,
+      "waste_delta": [
+        -486.2673,
+        -555.2689,
+        -417.2658
+      ]
+    }
+  },
+  "race/1-2-trickle": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 3486.7188,
+      "follow": 0,
+      "limited": 100,
+      "overlap": 3217.1875,
+      "peak": 4,
+      "wait": 3486.7188,
+      "waste": 668.4645
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4604.0625,
+      "follow": 0,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 3,
+      "wait": 4604.0625,
+      "wait_delta": [
+        1117.3438,
+        865.0358,
+        1369.6517
+      ],
+      "waste": 28.3848,
+      "waste_delta": [
+        -640.0797,
+        -700.353,
+        -579.8064
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4604.0625,
+      "follow": 0,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 3,
+      "wait": 4604.0625,
+      "wait_delta": [
+        1117.3438,
+        865.0358,
+        1369.6517
+      ],
+      "waste": 28.3848,
+      "waste_delta": [
+        -640.0797,
+        -700.353,
+        -579.8064
+      ]
+    }
+  },
+  "race/1-8-normal": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 6074.0625,
+      "follow": 2236.7188,
+      "limited": 100,
+      "overlap": 5730.3125,
+      "peak": 10,
+      "wait": 8310.7812,
+      "waste": 585.5367
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 5552.0312,
+      "follow": 2235.625,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 7787.6562,
+      "wait_delta": [
+        -523.125,
+        -593.9808,
+        -452.2692
+      ],
+      "waste": 28.2984,
+      "waste_delta": [
+        -557.2383,
+        -609.1993,
+        -505.2772
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 5552.0312,
+      "follow": 2235.625,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 7787.6562,
+      "wait_delta": [
+        -523.125,
+        -593.9808,
+        -452.2692
+      ],
+      "waste": 28.2984,
+      "waste_delta": [
+        -557.2383,
+        -609.1993,
+        -505.2772
+      ]
+    }
+  },
+  "race/1-8-shared": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 9256.0938,
+      "follow": 2236.875,
+      "limited": 100,
+      "overlap": 8902.5,
+      "peak": 10,
+      "wait": 11492.9688,
+      "waste": 601.0878
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 8720.625,
+      "follow": 2236.4062,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 10957.0312,
+      "wait_delta": [
+        -535.9375,
+        -609.1241,
+        -462.7509
+      ],
+      "waste": 28.2938,
+      "waste_delta": [
+        -572.794,
+        -625.3569,
+        -520.2311
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 8720.625,
+      "follow": 2236.4062,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 10957.0312,
+      "wait_delta": [
+        -535.9375,
+        -609.1241,
+        -462.7509
+      ],
+      "waste": 28.2938,
+      "waste_delta": [
+        -572.794,
+        -625.3569,
+        -520.2311
+      ]
+    }
+  },
+  "race/1-8-stall": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 8733.5938,
+      "follow": 371.7188,
+      "limited": 100,
+      "overlap": 8284.6875,
+      "peak": 10,
+      "wait": 9105.3125,
+      "waste": 791.9176
+    },
+    "delay": {
+      "extra": 100,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 8782.0312,
+      "follow": 362.1875,
+      "limited": 100,
+      "overlap": 8101.4062,
+      "peak": 10,
+      "wait": 9144.2188,
+      "wait_delta": [
+        38.9062,
+        25.5931,
+        52.2194
+      ],
+      "waste": 796.0439,
+      "waste_delta": [
+        4.1262,
+        -2.352,
+        10.6045
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 8392.0312,
+      "follow": 288.9062,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 8680.9375,
+      "wait_delta": [
+        -424.375,
+        -536.8269,
+        -311.9231
+      ],
+      "waste": 28.3244,
+      "waste_delta": [
+        -763.5933,
+        -814.2475,
+        -712.9391
+      ]
+    }
+  },
+  "race/1-8-trickle": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 7354.375,
+      "follow": 1291.7188,
+      "limited": 100,
+      "overlap": 6960.9375,
+      "peak": 10,
+      "wait": 8646.0938,
+      "waste": 718.7497
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 7037.1875,
+      "follow": 1087.5,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 8124.6875,
+      "wait_delta": [
+        -521.4062,
+        -608.4458,
+        -434.3667
+      ],
+      "waste": 28.2862,
+      "waste_delta": [
+        -690.4635,
+        -750.6115,
+        -630.3155
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 7037.1875,
+      "follow": 1087.5,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 8124.6875,
+      "wait_delta": [
+        -521.4062,
+        -608.4458,
+        -434.3667
+      ],
+      "waste": 28.2862,
+      "waste_delta": [
+        -690.4635,
+        -750.6115,
+        -630.3155
+      ]
+    }
+  },
+  "race/100Mbps-15-normal": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 875.4688,
+      "follow": 31.4062,
+      "limited": 100,
+      "overlap": 824.6875,
+      "peak": 17,
+      "wait": 906.875,
+      "waste": 516.302
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 863.125,
+      "follow": 32.1875,
+      "limited": 89.0625,
+      "overlap": 0,
+      "peak": 16,
+      "wait": 895.3125,
+      "wait_delta": [
+        -11.5625,
+        -37.0656,
+        13.9406
+      ],
+      "waste": 28.3783,
+      "waste_delta": [
+        -487.9238,
+        -545.3075,
+        -430.5401
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 863.125,
+      "follow": 32.1875,
+      "limited": 89.0625,
+      "overlap": 0,
+      "peak": 16,
+      "wait": 895.3125,
+      "wait_delta": [
+        -11.5625,
+        -37.0656,
+        13.9406
+      ],
+      "waste": 28.3783,
+      "waste_delta": [
+        -487.9238,
+        -545.3075,
+        -430.5401
+      ]
+    }
+  },
+  "race/100Mbps-15-shared": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 3728.5938,
+      "follow": 269.8438,
+      "limited": 100,
+      "overlap": 3617.6562,
+      "peak": 17,
+      "wait": 3998.4375,
+      "waste": 596.5919
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 3641.5625,
+      "follow": 312.3438,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 16,
+      "wait": 3953.9062,
+      "wait_delta": [
+        -44.5312,
+        -67.0576,
+        -22.0049
+      ],
+      "waste": 28.2803,
+      "waste_delta": [
+        -568.3116,
+        -622.885,
+        -513.7382
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 3641.5625,
+      "follow": 312.3438,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 16,
+      "wait": 3953.9062,
+      "wait_delta": [
+        -44.5312,
+        -67.0576,
+        -22.0049
+      ],
+      "waste": 28.2803,
+      "waste_delta": [
+        -568.3116,
+        -622.885,
+        -513.7382
+      ]
+    }
+  },
+  "race/100Mbps-15-stall": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 1626.875,
+      "follow": 0,
+      "limited": 92.1875,
+      "overlap": 1309.2188,
+      "peak": 17,
+      "wait": 1626.875,
+      "waste": 432.8215
+    },
+    "delay": {
+      "extra": 100,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1814.6875,
+      "follow": 0,
+      "limited": 92.1875,
+      "overlap": 1265.625,
+      "peak": 17,
+      "wait": 1814.6875,
+      "wait_delta": [
+        187.8125,
+        171.7529,
+        203.8721
+      ],
+      "waste": 433.8475,
+      "waste_delta": [
+        1.026,
+        -1.0402,
+        3.0921
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4689.375,
+      "follow": 0,
+      "limited": 51.5625,
+      "overlap": 0,
+      "peak": 16,
+      "wait": 4689.375,
+      "wait_delta": [
+        3062.5,
+        2684.9831,
+        3440.0169
+      ],
+      "waste": 28.3783,
+      "waste_delta": [
+        -404.4433,
+        -461.7789,
+        -347.1077
+      ]
+    }
+  },
+  "race/100Mbps-15-trickle": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 1610.7812,
+      "follow": 0,
+      "limited": 93.75,
+      "overlap": 1317.5,
+      "peak": 17,
+      "wait": 1610.7812,
+      "waste": 515.0936
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4295.7812,
+      "follow": 0,
+      "limited": 51.5625,
+      "overlap": 0,
+      "peak": 16,
+      "wait": 4295.7812,
+      "wait_delta": [
+        2685,
+        2326.8621,
+        3043.1379
+      ],
+      "waste": 28.4227,
+      "waste_delta": [
+        -486.6709,
+        -544.0461,
+        -429.2957
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4295.7812,
+      "follow": 0,
+      "limited": 51.5625,
+      "overlap": 0,
+      "peak": 16,
+      "wait": 4295.7812,
+      "wait_delta": [
+        2685,
+        2326.8621,
+        3043.1379
+      ],
+      "waste": 28.4227,
+      "waste_delta": [
+        -486.6709,
+        -544.0461,
+        -429.2957
+      ]
+    }
+  },
+  "race/100Mbps-8-normal": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 789.5312,
+      "follow": 31.5625,
+      "limited": 0,
+      "overlap": 741.25,
+      "peak": 10,
+      "wait": 821.0938,
+      "waste": 578.2685
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 824.5312,
+      "follow": 31.5625,
+      "limited": 0,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 856.0938,
+      "wait_delta": [
+        35,
+        1.635,
+        68.365
+      ],
+      "waste": 28.3783,
+      "waste_delta": [
+        -549.8902,
+        -616.6742,
+        -483.1063
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 824.5312,
+      "follow": 31.5625,
+      "limited": 0,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 856.0938,
+      "wait_delta": [
+        35,
+        1.635,
+        68.365
+      ],
+      "waste": 28.3783,
+      "waste_delta": [
+        -549.8902,
+        -616.6742,
+        -483.1063
+      ]
+    }
+  },
+  "race/100Mbps-8-shared": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 2655.9375,
+      "follow": 387.6562,
+      "limited": 100,
+      "overlap": 2544.2188,
+      "peak": 10,
+      "wait": 3043.5938,
+      "waste": 575.4477
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 2473.2812,
+      "follow": 395.7812,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 2869.0625,
+      "wait_delta": [
+        -174.5312,
+        -210.0269,
+        -139.0356
+      ],
+      "waste": 28.2803,
+      "waste_delta": [
+        -547.1674,
+        -601.9123,
+        -492.4224
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 2473.2812,
+      "follow": 395.7812,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 2869.0625,
+      "wait_delta": [
+        -174.5312,
+        -210.0269,
+        -139.0356
+      ],
+      "waste": 28.2803,
+      "waste_delta": [
+        -547.1674,
+        -601.9123,
+        -492.4224
+      ]
+    }
+  },
+  "race/100Mbps-8-stall": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 1487.0312,
+      "follow": 0.1562,
+      "limited": 0,
+      "overlap": 1162.9688,
+      "peak": 10,
+      "wait": 1487.1875,
+      "waste": 432.9807
+    },
+    "delay": {
+      "extra": 100,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1717.5,
+      "follow": 0,
+      "limited": 0,
+      "overlap": 1162.9688,
+      "peak": 10,
+      "wait": 1717.5,
+      "wait_delta": [
+        230.3125,
+        213.7534,
+        246.8716
+      ],
+      "waste": 434.034,
+      "waste_delta": [
+        1.0534,
+        -1.0112,
+        3.118
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4689.375,
+      "follow": 0,
+      "limited": 0,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 4689.375,
+      "wait_delta": [
+        3202.1875,
+        2814.8244,
+        3589.5506
+      ],
+      "waste": 28.3783,
+      "waste_delta": [
+        -404.6024,
+        -461.9189,
+        -347.2859
+      ]
+    }
+  },
+  "race/100Mbps-8-trickle": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 1463.125,
+      "follow": 0.1562,
+      "limited": 0,
+      "overlap": 1162.9688,
+      "peak": 10,
+      "wait": 1463.2812,
+      "waste": 505.4985
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4295.7812,
+      "follow": 0,
+      "limited": 0,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 4295.7812,
+      "wait_delta": [
+        2832.5,
+        2465.202,
+        3199.798
+      ],
+      "waste": 28.4227,
+      "waste_delta": [
+        -477.0758,
+        -534.4575,
+        -419.6942
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4295.7812,
+      "follow": 0,
+      "limited": 0,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 4295.7812,
+      "wait_delta": [
+        2832.5,
+        2465.202,
+        3199.798
+      ],
+      "waste": 28.4227,
+      "waste_delta": [
+        -477.0758,
+        -534.4575,
+        -419.6942
+      ]
+    }
+  },
+  "race/200Mbps-15-normal": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 789.5312,
+      "follow": 31.5625,
+      "limited": 0,
+      "overlap": 741.25,
+      "peak": 17,
+      "wait": 821.0938,
+      "waste": 578.2685
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 824.5312,
+      "follow": 31.5625,
+      "limited": 0,
+      "overlap": 0,
+      "peak": 16,
+      "wait": 856.0938,
+      "wait_delta": [
+        35,
+        1.635,
+        68.365
+      ],
+      "waste": 28.3783,
+      "waste_delta": [
+        -549.8902,
+        -616.6742,
+        -483.1063
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 824.5312,
+      "follow": 31.5625,
+      "limited": 0,
+      "overlap": 0,
+      "peak": 16,
+      "wait": 856.0938,
+      "wait_delta": [
+        35,
+        1.635,
+        68.365
+      ],
+      "waste": 28.3783,
+      "waste_delta": [
+        -549.8902,
+        -616.6742,
+        -483.1063
+      ]
+    }
+  },
+  "race/200Mbps-15-shared": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 2332.0312,
+      "follow": 359.2188,
+      "limited": 100,
+      "overlap": 2224.5312,
+      "peak": 17,
+      "wait": 2691.25,
+      "waste": 563.9643
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 2239.0625,
+      "follow": 364.2188,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 16,
+      "wait": 2603.2812,
+      "wait_delta": [
+        -87.9688,
+        -110.857,
+        -65.0805
+      ],
+      "waste": 28.3232,
+      "waste_delta": [
+        -535.6411,
+        -588.2952,
+        -482.9869
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 2239.0625,
+      "follow": 364.2188,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 16,
+      "wait": 2603.2812,
+      "wait_delta": [
+        -87.9688,
+        -110.857,
+        -65.0805
+      ],
+      "waste": 28.3232,
+      "waste_delta": [
+        -535.6411,
+        -588.2952,
+        -482.9869
+      ]
+    }
+  },
+  "race/200Mbps-15-stall": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 1487.0312,
+      "follow": 0.1562,
+      "limited": 0,
+      "overlap": 1162.9688,
+      "peak": 17,
+      "wait": 1487.1875,
+      "waste": 432.9807
+    },
+    "delay": {
+      "extra": 100,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1717.5,
+      "follow": 0,
+      "limited": 0,
+      "overlap": 1162.9688,
+      "peak": 17,
+      "wait": 1717.5,
+      "wait_delta": [
+        230.3125,
+        213.7534,
+        246.8716
+      ],
+      "waste": 434.034,
+      "waste_delta": [
+        1.0534,
+        -1.0112,
+        3.118
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4689.375,
+      "follow": 0,
+      "limited": 0,
+      "overlap": 0,
+      "peak": 16,
+      "wait": 4689.375,
+      "wait_delta": [
+        3202.1875,
+        2814.8244,
+        3589.5506
+      ],
+      "waste": 28.3783,
+      "waste_delta": [
+        -404.6024,
+        -461.9189,
+        -347.2859
+      ]
+    }
+  },
+  "race/200Mbps-15-trickle": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 1463.125,
+      "follow": 0.1562,
+      "limited": 0,
+      "overlap": 1162.9688,
+      "peak": 17,
+      "wait": 1463.2812,
+      "waste": 505.4985
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4295.7812,
+      "follow": 0,
+      "limited": 0,
+      "overlap": 0,
+      "peak": 16,
+      "wait": 4295.7812,
+      "wait_delta": [
+        2832.5,
+        2465.202,
+        3199.798
+      ],
+      "waste": 28.4227,
+      "waste_delta": [
+        -477.0758,
+        -534.4575,
+        -419.6942
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4295.7812,
+      "follow": 0,
+      "limited": 0,
+      "overlap": 0,
+      "peak": 16,
+      "wait": 4295.7812,
+      "wait_delta": [
+        2832.5,
+        2465.202,
+        3199.798
+      ],
+      "waste": 28.4227,
+      "waste_delta": [
+        -477.0758,
+        -534.4575,
+        -419.6942
+      ]
+    }
+  },
+  "race/200Mbps-8-normal": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 789.5312,
+      "follow": 31.5625,
+      "limited": 0,
+      "overlap": 741.25,
+      "peak": 10,
+      "wait": 821.0938,
+      "waste": 578.2685
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 824.5312,
+      "follow": 31.5625,
+      "limited": 0,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 856.0938,
+      "wait_delta": [
+        35,
+        1.635,
+        68.365
+      ],
+      "waste": 28.3783,
+      "waste_delta": [
+        -549.8902,
+        -616.6742,
+        -483.1063
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 824.5312,
+      "follow": 31.5625,
+      "limited": 0,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 856.0938,
+      "wait_delta": [
+        35,
+        1.635,
+        68.365
+      ],
+      "waste": 28.3783,
+      "waste_delta": [
+        -549.8902,
+        -616.6742,
+        -483.1063
+      ]
+    }
+  },
+  "race/200Mbps-8-shared": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 1403.75,
+      "follow": 75.1562,
+      "limited": 100,
+      "overlap": 1333.2812,
+      "peak": 10,
+      "wait": 1478.9062,
+      "waste": 523.6098
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1301.25,
+      "follow": 75.7812,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 1377.0312,
+      "wait_delta": [
+        -101.875,
+        -123.6133,
+        -80.1367
+      ],
+      "waste": 28.3566,
+      "waste_delta": [
+        -495.2532,
+        -545.6738,
+        -444.8326
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1301.25,
+      "follow": 75.7812,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 1377.0312,
+      "wait_delta": [
+        -101.875,
+        -123.6133,
+        -80.1367
+      ],
+      "waste": 28.3566,
+      "waste_delta": [
+        -495.2532,
+        -545.6738,
+        -444.8326
+      ]
+    }
+  },
+  "race/200Mbps-8-stall": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 1487.0312,
+      "follow": 0.1562,
+      "limited": 0,
+      "overlap": 1162.9688,
+      "peak": 10,
+      "wait": 1487.1875,
+      "waste": 432.9807
+    },
+    "delay": {
+      "extra": 100,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1717.5,
+      "follow": 0,
+      "limited": 0,
+      "overlap": 1162.9688,
+      "peak": 10,
+      "wait": 1717.5,
+      "wait_delta": [
+        230.3125,
+        213.7534,
+        246.8716
+      ],
+      "waste": 434.034,
+      "waste_delta": [
+        1.0534,
+        -1.0112,
+        3.118
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4689.375,
+      "follow": 0,
+      "limited": 0,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 4689.375,
+      "wait_delta": [
+        3202.1875,
+        2814.8244,
+        3589.5506
+      ],
+      "waste": 28.3783,
+      "waste_delta": [
+        -404.6024,
+        -461.9189,
+        -347.2859
+      ]
+    }
+  },
+  "race/200Mbps-8-trickle": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 1463.125,
+      "follow": 0.1562,
+      "limited": 0,
+      "overlap": 1162.9688,
+      "peak": 10,
+      "wait": 1463.2812,
+      "waste": 505.4985
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4295.7812,
+      "follow": 0,
+      "limited": 0,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 4295.7812,
+      "wait_delta": [
+        2832.5,
+        2465.202,
+        3199.798
+      ],
+      "waste": 28.4227,
+      "waste_delta": [
+        -477.0758,
+        -534.4575,
+        -419.6942
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4295.7812,
+      "follow": 0,
+      "limited": 0,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 4295.7812,
+      "wait_delta": [
+        2832.5,
+        2465.202,
+        3199.798
+      ],
+      "waste": 28.4227,
+      "waste_delta": [
+        -477.0758,
+        -534.4575,
+        -419.6942
+      ]
+    }
+  },
+  "race/4-2-normal": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 789.6875,
+      "follow": 31.7188,
+      "limited": 1.5625,
+      "overlap": 741.4062,
+      "peak": 4,
+      "wait": 821.4062,
+      "waste": 578.125
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 824.5312,
+      "follow": 31.5625,
+      "limited": 0,
+      "overlap": 0,
+      "peak": 3,
+      "wait": 856.0938,
+      "wait_delta": [
+        34.6875,
+        1.2969,
+        68.0781
+      ],
+      "waste": 28.3783,
+      "waste_delta": [
+        -549.7468,
+        -616.5738,
+        -482.9197
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 824.5312,
+      "follow": 31.5625,
+      "limited": 0,
+      "overlap": 0,
+      "peak": 3,
+      "wait": 856.0938,
+      "wait_delta": [
+        34.6875,
+        1.2969,
+        68.0781
+      ],
+      "waste": 28.3783,
+      "waste_delta": [
+        -549.7468,
+        -616.5738,
+        -482.9197
+      ]
+    }
+  },
+  "race/4-2-shared": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 2989.8438,
+      "follow": 248.9062,
+      "limited": 100,
+      "overlap": 2888.75,
+      "peak": 4,
+      "wait": 3238.75,
+      "waste": 582.1164
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 2460.625,
+      "follow": 313.4375,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 3,
+      "wait": 2774.0625,
+      "wait_delta": [
+        -464.6875,
+        -546.5417,
+        -382.8333
+      ],
+      "waste": 28.3148,
+      "waste_delta": [
+        -553.8016,
+        -610.0808,
+        -497.5224
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 2460.625,
+      "follow": 313.4375,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 3,
+      "wait": 2774.0625,
+      "wait_delta": [
+        -464.6875,
+        -546.5417,
+        -382.8333
+      ],
+      "waste": 28.3148,
+      "waste_delta": [
+        -553.8016,
+        -610.0808,
+        -497.5224
+      ]
+    }
+  },
+  "race/4-2-stall": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 1487.0312,
+      "follow": 0.1562,
+      "limited": 0,
+      "overlap": 1162.9688,
+      "peak": 4,
+      "wait": 1487.1875,
+      "waste": 432.9807
+    },
+    "delay": {
+      "extra": 100,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1717.5,
+      "follow": 0,
+      "limited": 0,
+      "overlap": 1162.9688,
+      "peak": 4,
+      "wait": 1717.5,
+      "wait_delta": [
+        230.3125,
+        213.7534,
+        246.8716
+      ],
+      "waste": 434.034,
+      "waste_delta": [
+        1.0534,
+        -1.0112,
+        3.118
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4689.375,
+      "follow": 0,
+      "limited": 0,
+      "overlap": 0,
+      "peak": 3,
+      "wait": 4689.375,
+      "wait_delta": [
+        3202.1875,
+        2814.8244,
+        3589.5506
+      ],
+      "waste": 28.3783,
+      "waste_delta": [
+        -404.6024,
+        -461.9189,
+        -347.2859
+      ]
+    }
+  },
+  "race/4-2-trickle": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 1463.125,
+      "follow": 0.1562,
+      "limited": 0,
+      "overlap": 1162.9688,
+      "peak": 4,
+      "wait": 1463.2812,
+      "waste": 505.4985
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4295.7812,
+      "follow": 0,
+      "limited": 0,
+      "overlap": 0,
+      "peak": 3,
+      "wait": 4295.7812,
+      "wait_delta": [
+        2832.5,
+        2465.202,
+        3199.798
+      ],
+      "waste": 28.4227,
+      "waste_delta": [
+        -477.0758,
+        -534.4575,
+        -419.6942
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4295.7812,
+      "follow": 0,
+      "limited": 0,
+      "overlap": 0,
+      "peak": 3,
+      "wait": 4295.7812,
+      "wait_delta": [
+        2832.5,
+        2465.202,
+        3199.798
+      ],
+      "waste": 28.4227,
+      "waste_delta": [
+        -477.0758,
+        -534.4575,
+        -419.6942
+      ]
+    }
+  },
+  "race/4-8-normal": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 1510.1562,
+      "follow": 99.2188,
+      "limited": 100,
+      "overlap": 1430.4688,
+      "peak": 10,
+      "wait": 1609.375,
+      "waste": 529.0235
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1397.1875,
+      "follow": 98.9062,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 1496.0938,
+      "wait_delta": [
+        -113.2812,
+        -135.3077,
+        -91.2548
+      ],
+      "waste": 28.3162,
+      "waste_delta": [
+        -500.7073,
+        -551.2358,
+        -450.1788
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1397.1875,
+      "follow": 98.9062,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 1496.0938,
+      "wait_delta": [
+        -113.2812,
+        -135.3077,
+        -91.2548
+      ],
+      "waste": 28.3162,
+      "waste_delta": [
+        -500.7073,
+        -551.2358,
+        -450.1788
+      ]
+    }
+  },
+  "race/4-8-shared": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 4612.8125,
+      "follow": 178.4375,
+      "limited": 100,
+      "overlap": 4524.2188,
+      "peak": 10,
+      "wait": 4791.25,
+      "waste": 592.453
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4466.7188,
+      "follow": 199.375,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 4666.0938,
+      "wait_delta": [
+        -125.1562,
+        -150.3049,
+        -100.0076
+      ],
+      "waste": 28.3688,
+      "waste_delta": [
+        -564.0842,
+        -616.3114,
+        -511.8569
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4466.7188,
+      "follow": 199.375,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 4666.0938,
+      "wait_delta": [
+        -125.1562,
+        -150.3049,
+        -100.0076
+      ],
+      "waste": 28.3688,
+      "waste_delta": [
+        -564.0842,
+        -616.3114,
+        -511.8569
+      ]
+    }
+  },
+  "race/4-8-stall": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 2528.5938,
+      "follow": 0,
+      "limited": 100,
+      "overlap": 2249.2188,
+      "peak": 10,
+      "wait": 2528.5938,
+      "waste": 465.0379
+    },
+    "delay": {
+      "extra": 100,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 2614.5312,
+      "follow": 0,
+      "limited": 100,
+      "overlap": 2102.9688,
+      "peak": 10,
+      "wait": 2614.5312,
+      "wait_delta": [
+        85.9375,
+        77.999,
+        93.876
+      ],
+      "waste": 477.0448,
+      "waste_delta": [
+        12.007,
+        4.6237,
+        19.3902
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4698.4375,
+      "follow": 0,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 4698.4375,
+      "wait_delta": [
+        2169.8438,
+        1825.325,
+        2514.3625
+      ],
+      "waste": 28.3386,
+      "waste_delta": [
+        -436.6992,
+        -499.233,
+        -374.1655
+      ]
+    }
+  },
+  "race/4-8-trickle": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 2520.7812,
+      "follow": 0,
+      "limited": 100,
+      "overlap": 2263.5938,
+      "peak": 10,
+      "wait": 2520.7812,
+      "waste": 592.1465
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4306.0938,
+      "follow": 0,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 4306.0938,
+      "wait_delta": [
+        1785.3125,
+        1462.6369,
+        2107.9881
+      ],
+      "waste": 28.4204,
+      "waste_delta": [
+        -563.7261,
+        -623.5504,
+        -503.9019
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4306.0938,
+      "follow": 0,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 4306.0938,
+      "wait_delta": [
+        1785.3125,
+        1462.6369,
+        2107.9881
+      ],
+      "waste": 28.4204,
+      "waste_delta": [
+        -563.7261,
+        -623.5504,
+        -503.9019
+      ]
+    }
+  },
+  "race/50Mbps-15-normal": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 1737.8125,
+      "follow": 210.1562,
+      "limited": 100,
+      "overlap": 1641.25,
+      "peak": 17,
+      "wait": 1947.9688,
+      "waste": 541.3162
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1663.4375,
+      "follow": 210.4688,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 16,
+      "wait": 1873.9062,
+      "wait_delta": [
+        -74.0625,
+        -93.8016,
+        -54.3234
+      ],
+      "waste": 28.3208,
+      "waste_delta": [
+        -512.9953,
+        -563.6913,
+        -462.2994
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1663.4375,
+      "follow": 210.4688,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 16,
+      "wait": 1873.9062,
+      "wait_delta": [
+        -74.0625,
+        -93.8016,
+        -54.3234
+      ],
+      "waste": 28.3208,
+      "waste_delta": [
+        -512.9953,
+        -563.6913,
+        -462.2994
+      ]
+    }
+  },
+  "race/50Mbps-15-shared": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 4854.2188,
+      "follow": 269.6875,
+      "limited": 100,
+      "overlap": 4750.4688,
+      "peak": 17,
+      "wait": 5123.9062,
+      "waste": 594.5309
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4764.375,
+      "follow": 279.0625,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 16,
+      "wait": 5043.4375,
+      "wait_delta": [
+        -80.4688,
+        -103.4577,
+        -57.4798
+      ],
+      "waste": 28.3649,
+      "waste_delta": [
+        -566.166,
+        -618.5029,
+        -513.829
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4764.375,
+      "follow": 279.0625,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 16,
+      "wait": 5043.4375,
+      "wait_delta": [
+        -80.4688,
+        -103.4577,
+        -57.4798
+      ],
+      "waste": 28.3649,
+      "waste_delta": [
+        -566.166,
+        -618.5029,
+        -513.829
+      ]
+    }
+  },
+  "race/50Mbps-15-stall": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 2925.1562,
+      "follow": 0,
+      "limited": 100,
+      "overlap": 2653.9062,
+      "peak": 17,
+      "wait": 2925.1562,
+      "waste": 491.7944
+    },
+    "delay": {
+      "extra": 100,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 2997.3438,
+      "follow": 0,
+      "limited": 100,
+      "overlap": 2494.375,
+      "peak": 17,
+      "wait": 2997.3438,
+      "wait_delta": [
+        72.1875,
+        64.7094,
+        79.6656
+      ],
+      "waste": 501.66,
+      "waste_delta": [
+        9.8656,
+        2.3401,
+        17.3912
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4740.1562,
+      "follow": 0,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 16,
+      "wait": 4740.1562,
+      "wait_delta": [
+        1815,
+        1494.6596,
+        2135.3404
+      ],
+      "waste": 28.3353,
+      "waste_delta": [
+        -463.4591,
+        -530.1024,
+        -396.8158
+      ]
+    }
+  },
+  "race/50Mbps-15-trickle": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 2888.9062,
+      "follow": 0,
+      "limited": 100,
+      "overlap": 2639.375,
+      "peak": 17,
+      "wait": 2888.9062,
+      "waste": 625.9216
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4348.75,
+      "follow": 0,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 16,
+      "wait": 4348.75,
+      "wait_delta": [
+        1459.8438,
+        1166.0666,
+        1753.6209
+      ],
+      "waste": 28.3847,
+      "waste_delta": [
+        -597.5368,
+        -657.2877,
+        -537.7859
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4348.75,
+      "follow": 0,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 16,
+      "wait": 4348.75,
+      "wait_delta": [
+        1459.8438,
+        1166.0666,
+        1753.6209
+      ],
+      "waste": 28.3847,
+      "waste_delta": [
+        -597.5368,
+        -657.2877,
+        -537.7859
+      ]
+    }
+  },
+  "race/50Mbps-8-normal": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 1012.9688,
+      "follow": 31.4062,
+      "limited": 100,
+      "overlap": 956.4062,
+      "peak": 10,
+      "wait": 1044.375,
+      "waste": 497.5439
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 950.625,
+      "follow": 33.5938,
+      "limited": 98.4375,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 984.2188,
+      "wait_delta": [
+        -60.1562,
+        -84.6115,
+        -35.701
+      ],
+      "waste": 28.3783,
+      "waste_delta": [
+        -469.1657,
+        -520.3213,
+        -418.01
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 950.625,
+      "follow": 33.5938,
+      "limited": 98.4375,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 984.2188,
+      "wait_delta": [
+        -60.1562,
+        -84.6115,
+        -35.701
+      ],
+      "waste": 28.3783,
+      "waste_delta": [
+        -469.1657,
+        -520.3213,
+        -418.01
+      ]
+    }
+  },
+  "race/50Mbps-8-shared": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 3996.0938,
+      "follow": 196.25,
+      "limited": 100,
+      "overlap": 3898.5938,
+      "peak": 10,
+      "wait": 4192.3438,
+      "waste": 589.3955
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 3849.0625,
+      "follow": 243.5938,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 4092.6562,
+      "wait_delta": [
+        -99.6875,
+        -128.1052,
+        -71.2698
+      ],
+      "waste": 28.2803,
+      "waste_delta": [
+        -561.1152,
+        -613.7219,
+        -508.5084
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 3849.0625,
+      "follow": 243.5938,
+      "limited": 100,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 4092.6562,
+      "wait_delta": [
+        -99.6875,
+        -128.1052,
+        -71.2698
+      ],
+      "waste": 28.2803,
+      "waste_delta": [
+        -561.1152,
+        -613.7219,
+        -508.5084
+      ]
+    }
+  },
+  "race/50Mbps-8-stall": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 1818.125,
+      "follow": 0,
+      "limited": 100,
+      "overlap": 1509.2188,
+      "peak": 10,
+      "wait": 1818.125,
+      "waste": 432.9663
+    },
+    "delay": {
+      "extra": 100,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1964.6875,
+      "follow": 0,
+      "limited": 100,
+      "overlap": 1423.5938,
+      "peak": 10,
+      "wait": 1964.6875,
+      "wait_delta": [
+        146.5625,
+        132.8816,
+        160.2434
+      ],
+      "waste": 437.7795,
+      "waste_delta": [
+        4.8132,
+        -0.4016,
+        10.028
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4689.375,
+      "follow": 0,
+      "limited": 73.4375,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 4689.375,
+      "wait_delta": [
+        2871.25,
+        2501.453,
+        3241.047
+      ],
+      "waste": 28.3783,
+      "waste_delta": [
+        -404.588,
+        -461.9436,
+        -347.2325
+      ]
+    }
+  },
+  "race/50Mbps-8-trickle": {
+    "n": 64,
+    "current": {
+      "extra": 100,
+      "fail": 0,
+      "first": 1812.9688,
+      "follow": 0,
+      "limited": 100,
+      "overlap": 1528.75,
+      "peak": 10,
+      "wait": 1812.9688,
+      "waste": 528.4033
+    },
+    "delay": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4295.7812,
+      "follow": 0,
+      "limited": 81.25,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 4295.7812,
+      "wait_delta": [
+        2482.8125,
+        2131.2257,
+        2834.3993
+      ],
+      "waste": 28.4227,
+      "waste_delta": [
+        -499.9806,
+        -557.6947,
+        -442.2664
+      ]
+    },
+    "serial": {
+      "extra": 0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4295.7812,
+      "follow": 0,
+      "limited": 81.25,
+      "overlap": 0,
+      "peak": 9,
+      "wait": 4295.7812,
+      "wait_delta": [
+        2482.8125,
+        2131.2257,
+        2834.3993
+      ],
+      "waste": 28.4227,
+      "waste_delta": [
+        -499.9806,
+        -557.6947,
+        -442.2664
+      ]
+    }
+  },
+  "route/fast-loss": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 7314.5431,
+      "fail": 9.1309,
+      "fail_delta": [
+        0.5371,
+        0.0167,
+        1.0575
+      ],
+      "retry": 11.8164,
+      "same": 83.1055,
+      "shock": 13810.5473,
+      "urgent": 10733.1949,
+      "wait": 9023.869,
+      "wait_delta": [
+        2225.724,
+        1674.9295,
+        2776.5184
+      ],
+      "waste": 53.625,
+      "waste_delta": [
+        2.625,
+        -0.8682,
+        6.1182
+      ],
+      "complete_p50_p95": [
+        8151.793,
+        14779.062
+      ]
+    },
+    "current": {
+      "ahead": 5339.8822,
+      "fail": 8.5938,
+      "retry": 11.3281,
+      "same": 57.1289,
+      "shock": 11462.2269,
+      "urgent": 8256.4078,
+      "wait": 6798.145,
+      "waste": 51,
+      "complete_p50_p95": [
+        3525.75,
+        15344.21
+      ]
+    },
+    "load": {
+      "ahead": 3364.5816,
+      "fail": 9.1309,
+      "fail_delta": [
+        0.5371,
+        0.0167,
+        1.0575
+      ],
+      "retry": 11.7188,
+      "same": 37.5488,
+      "shock": 11635.6603,
+      "urgent": 6917.6564,
+      "wait": 5141.119,
+      "wait_delta": [
+        -1657.026,
+        -2193.6421,
+        -1120.4099
+      ],
+      "waste": 53.375,
+      "waste_delta": [
+        2.375,
+        -0.9136,
+        5.6636
+      ],
+      "complete_p50_p95": [
+        2674.575,
+        8355.322
+      ]
+    }
+  },
+  "route/grid-0-0": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 378.5641,
+      "fail": 0,
+      "fail_delta": [
+        -0.0488,
+        -0.1445,
+        0.0469
+      ],
+      "retry": 2.6855,
+      "same": 82.0801,
+      "shock": 1307.3564,
+      "urgent": 2238.8365,
+      "wait": 1308.7003,
+      "wait_delta": [
+        -33.6653,
+        -128.3989,
+        61.0683
+      ],
+      "waste": 6.875,
+      "waste_delta": [
+        -1,
+        -3.625,
+        1.625
+      ],
+      "complete_p50_p95": [
+        2000,
+        3873.08
+      ]
+    },
+    "current": {
+      "ahead": 381.1363,
+      "fail": 0.0488,
+      "retry": 3.0273,
+      "same": 44.1406,
+      "shock": 1248.175,
+      "urgent": 2303.5949,
+      "wait": 1342.3656,
+      "waste": 7.875,
+      "complete_p50_p95": [
+        1996.52,
+        3091.187
+      ]
+    },
+    "load": {
+      "ahead": 384.977,
+      "fail": 0.0488,
+      "fail_delta": [
+        0.0,
+        -0.1364,
+        0.1364
+      ],
+      "retry": 2.7832,
+      "same": 0.1953,
+      "shock": 1329.1344,
+      "urgent": 2297.7084,
+      "wait": 1341.3427,
+      "wait_delta": [
+        -1.0228,
+        -106.4722,
+        104.4265
+      ],
+      "waste": 7.25,
+      "waste_delta": [
+        -0.625,
+        -3.5112,
+        2.2612
+      ],
+      "complete_p50_p95": [
+        1982.757,
+        3913.94
+      ]
+    },
+    "load0": {
+      "ahead": 341.4381,
+      "fail": 0,
+      "fail_delta": [
+        -0.0488,
+        -0.1445,
+        0.0469
+      ],
+      "retry": 2.832,
+      "same": 0.2441,
+      "shock": 1270.8016,
+      "urgent": 2157.3336,
+      "wait": 1249.3859,
+      "wait_delta": [
+        -92.9797,
+        -182.6111,
+        -3.3482
+      ],
+      "waste": 7.25,
+      "waste_delta": [
+        -0.625,
+        -3.2686,
+        2.0186
+      ],
+      "complete_p50_p95": [
+        2000,
+        2199.288
+      ]
+    }
+  },
+  "route/grid-0-100": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 5998.2195,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "retry": 2.6855,
+      "same": 82.0801,
+      "shock": 6819.9044,
+      "urgent": 8036.1817,
+      "wait": 7017.2006,
+      "wait_delta": [
+        3990.8808,
+        3691.0062,
+        4290.7554
+      ],
+      "waste": 6.875,
+      "waste_delta": [
+        -0.25,
+        -2.4019,
+        1.9019
+      ],
+      "complete_p50_p95": [
+        7890.343,
+        11473.647
+      ]
+    },
+    "current": {
+      "ahead": 2092.357,
+      "fail": 0,
+      "retry": 2.7832,
+      "same": 37.7441,
+      "shock": 2109.1519,
+      "urgent": 3960.2827,
+      "wait": 3026.3198,
+      "waste": 7.125,
+      "complete_p50_p95": [
+        2871.944,
+        10861.758
+      ]
+    },
+    "load": {
+      "ahead": 389.0916,
+      "fail": 0.0488,
+      "fail_delta": [
+        0.0488,
+        -0.0469,
+        0.1445
+      ],
+      "retry": 2.7344,
+      "same": 0.1953,
+      "shock": 1329.1344,
+      "urgent": 2303.1765,
+      "wait": 1346.134,
+      "wait_delta": [
+        -1680.1858,
+        -1929.218,
+        -1431.1536
+      ],
+      "waste": 7.125,
+      "waste_delta": [
+        0,
+        -2.2361,
+        2.2361
+      ],
+      "complete_p50_p95": [
+        1982.906,
+        3913.94
+      ]
+    },
+    "load0": {
+      "ahead": 341.4381,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "retry": 2.832,
+      "same": 0.2441,
+      "shock": 1270.8016,
+      "urgent": 2158.1834,
+      "wait": 1249.8107,
+      "wait_delta": [
+        -1776.5091,
+        -2007.0453,
+        -1545.9729
+      ],
+      "waste": 7.25,
+      "waste_delta": [
+        0.125,
+        -2.1781,
+        2.4281
+      ],
+      "complete_p50_p95": [
+        2000,
+        2199.288
+      ]
+    }
+  },
+  "route/grid-0-25": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 1195.0293,
+      "fail": 0,
+      "fail_delta": [
+        -0.0488,
+        -0.1445,
+        0.0469
+      ],
+      "retry": 2.6855,
+      "same": 82.0801,
+      "shock": 2124.5452,
+      "urgent": 3143.5576,
+      "wait": 2169.2934,
+      "wait_delta": [
+        517.2806,
+        403.0157,
+        631.5454
+      ],
+      "waste": 6.875,
+      "waste_delta": [
+        -1.25,
+        -3.7,
+        1.2
+      ],
+      "complete_p50_p95": [
+        2855.803,
+        4346.364
+      ]
+    },
+    "current": {
+      "ahead": 736.3673,
+      "fail": 0.0488,
+      "retry": 3.125,
+      "same": 42.2852,
+      "shock": 1383.4438,
+      "urgent": 2567.6584,
+      "wait": 1652.0129,
+      "waste": 8.125,
+      "complete_p50_p95": [
+        2142.13,
+        4347.674
+      ]
+    },
+    "load": {
+      "ahead": 386.0056,
+      "fail": 0.0488,
+      "fail_delta": [
+        0.0,
+        -0.1364,
+        0.1364
+      ],
+      "retry": 2.7344,
+      "same": 0.1953,
+      "shock": 1329.1344,
+      "urgent": 2291.2705,
+      "wait": 1338.6381,
+      "wait_delta": [
+        -313.3748,
+        -426.6317,
+        -200.1179
+      ],
+      "waste": 7.125,
+      "waste_delta": [
+        -1,
+        -3.5303,
+        1.5303
+      ],
+      "complete_p50_p95": [
+        1982.906,
+        3890.533
+      ]
+    },
+    "load0": {
+      "ahead": 341.4381,
+      "fail": 0,
+      "fail_delta": [
+        -0.0488,
+        -0.1445,
+        0.0469
+      ],
+      "retry": 2.832,
+      "same": 0.2441,
+      "shock": 1270.8016,
+      "urgent": 2157.6664,
+      "wait": 1249.5522,
+      "wait_delta": [
+        -402.4606,
+        -497.8749,
+        -307.0464
+      ],
+      "waste": 7.25,
+      "waste_delta": [
+        -0.875,
+        -3.3961,
+        1.6461
+      ],
+      "complete_p50_p95": [
+        2000,
+        2199.288
+      ]
+    }
+  },
+  "route/grid-0-50": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 2783.848,
+      "fail": 0,
+      "fail_delta": [
+        -0.0488,
+        -0.1445,
+        0.0469
+      ],
+      "retry": 2.6855,
+      "same": 82.0801,
+      "shock": 3682.6019,
+      "urgent": 4770.6093,
+      "wait": 3777.2286,
+      "wait_delta": [
+        1643.3388,
+        1479.3424,
+        1807.3352
+      ],
+      "waste": 6.875,
+      "waste_delta": [
+        -0.875,
+        -3.3473,
+        1.5973
+      ],
+      "complete_p50_p95": [
+        4531.508,
+        6645.038
+      ]
+    },
+    "current": {
+      "ahead": 1193.0853,
+      "fail": 0.0488,
+      "retry": 2.9785,
+      "same": 40.332,
+      "shock": 1583.2273,
+      "urgent": 3074.6944,
+      "wait": 2133.8898,
+      "waste": 7.75,
+      "complete_p50_p95": [
+        2457.377,
+        6563.385
+      ]
+    },
+    "load": {
+      "ahead": 387.0343,
+      "fail": 0.0488,
+      "fail_delta": [
+        0.0,
+        -0.1364,
+        0.1364
+      ],
+      "retry": 2.7344,
+      "same": 0.1953,
+      "shock": 1329.1344,
+      "urgent": 2293.5084,
+      "wait": 1340.2713,
+      "wait_delta": [
+        -793.6185,
+        -952.4711,
+        -634.766
+      ],
+      "waste": 7.125,
+      "waste_delta": [
+        -0.625,
+        -3.3143,
+        2.0643
+      ],
+      "complete_p50_p95": [
+        1982.906,
+        3890.533
+      ]
+    },
+    "load0": {
+      "ahead": 341.4381,
+      "fail": 0,
+      "fail_delta": [
+        -0.0488,
+        -0.1445,
+        0.0469
+      ],
+      "retry": 2.832,
+      "same": 0.2441,
+      "shock": 1270.8016,
+      "urgent": 2157.8875,
+      "wait": 1249.6628,
+      "wait_delta": [
+        -884.227,
+        -1019.3422,
+        -749.1118
+      ],
+      "waste": 7.25,
+      "waste_delta": [
+        -0.5,
+        -3.0633,
+        2.0633
+      ],
+      "complete_p50_p95": [
+        2000,
+        2199.288
+      ]
+    }
+  },
+  "route/grid-0-75": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 4390.5216,
+      "fail": 0,
+      "fail_delta": [
+        -0.0488,
+        -0.1445,
+        0.0469
+      ],
+      "retry": 2.6855,
+      "same": 82.0801,
+      "shock": 5251.2532,
+      "urgent": 6403.3494,
+      "wait": 5396.9355,
+      "wait_delta": [
+        2911.9466,
+        2702.6187,
+        3121.2746
+      ],
+      "waste": 6.875,
+      "waste_delta": [
+        0.125,
+        -2.1245,
+        2.3745
+      ],
+      "complete_p50_p95": [
+        6205.033,
+        9108.197
+      ]
+    },
+    "current": {
+      "ahead": 1533.528,
+      "fail": 0.0488,
+      "retry": 2.5879,
+      "same": 38.4277,
+      "shock": 1815.842,
+      "urgent": 3436.4497,
+      "wait": 2484.9888,
+      "waste": 6.75,
+      "complete_p50_p95": [
+        2666.123,
+        8317.279
+      ]
+    },
+    "load": {
+      "ahead": 388.0629,
+      "fail": 0.0488,
+      "fail_delta": [
+        0.0,
+        -0.1364,
+        0.1364
+      ],
+      "retry": 2.7344,
+      "same": 0.1953,
+      "shock": 1329.1344,
+      "urgent": 2301.027,
+      "wait": 1344.5449,
+      "wait_delta": [
+        -1140.4439,
+        -1327.8441,
+        -953.0437
+      ],
+      "waste": 7.125,
+      "waste_delta": [
+        0.375,
+        -2.2483,
+        2.9983
+      ],
+      "complete_p50_p95": [
+        1982.906,
+        3913.94
+      ]
+    },
+    "load0": {
+      "ahead": 341.4381,
+      "fail": 0,
+      "fail_delta": [
+        -0.0488,
+        -0.1445,
+        0.0469
+      ],
+      "retry": 2.832,
+      "same": 0.2441,
+      "shock": 1270.8016,
+      "urgent": 2158.0452,
+      "wait": 1249.7417,
+      "wait_delta": [
+        -1235.2472,
+        -1402.1182,
+        -1068.3762
+      ],
+      "waste": 7.25,
+      "waste_delta": [
+        0.5,
+        -2.0152,
+        3.0152
+      ],
+      "complete_p50_p95": [
+        2000,
+        2199.288
+      ]
+    }
+  },
+  "route/grid-100-0": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 2438.9332,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "retry": 2.6855,
+      "same": 82.0312,
+      "shock": 3336.0915,
+      "urgent": 4354.5507,
+      "wait": 3396.7419,
+      "wait_delta": [
+        1087.9491,
+        859.8553,
+        1316.0429
+      ],
+      "waste": 6.875,
+      "waste_delta": [
+        1.5,
+        -1.2247,
+        4.2247
+      ],
+      "complete_p50_p95": [
+        3793.991,
+        9721.296
+      ]
+    },
+    "current": {
+      "ahead": 1332.7728,
+      "fail": 0,
+      "retry": 2.0996,
+      "same": 36.1816,
+      "shock": 2481.5464,
+      "urgent": 3284.813,
+      "wait": 2308.7929,
+      "waste": 5.375,
+      "complete_p50_p95": [
+        2559.466,
+        6964.447
+      ]
+    },
+    "load": {
+      "ahead": 2249.5657,
+      "fail": 0.0488,
+      "fail_delta": [
+        0.0488,
+        -0.0469,
+        0.1445
+      ],
+      "retry": 3.125,
+      "same": 0.2441,
+      "shock": 3234.4456,
+      "urgent": 3962.0212,
+      "wait": 3105.7935,
+      "wait_delta": [
+        797.0006,
+        660.322,
+        933.6791
+      ],
+      "waste": 8.125,
+      "waste_delta": [
+        2.75,
+        0.5353,
+        4.9647
+      ],
+      "complete_p50_p95": [
+        3500.963,
+        8803.928
+      ]
+    },
+    "load0": {
+      "ahead": 2193.2502,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "retry": 2.7832,
+      "same": 0.2441,
+      "shock": 3286.7327,
+      "urgent": 4022.7851,
+      "wait": 3108.0176,
+      "wait_delta": [
+        799.2248,
+        669.5231,
+        928.9264
+      ],
+      "waste": 7.125,
+      "waste_delta": [
+        1.75,
+        -0.2703,
+        3.7703
+      ],
+      "complete_p50_p95": [
+        3470.704,
+        8410.527
+      ]
+    }
+  },
+  "route/grid-100-100": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 22193.5248,
+      "fail": 0.0488,
+      "fail_delta": [
+        0.0,
+        -0.1364,
+        0.1364
+      ],
+      "retry": 2.6855,
+      "same": 82.0312,
+      "shock": 22648.3354,
+      "urgent": 23649.3945,
+      "wait": 22921.4596,
+      "wait_delta": [
+        18719.3741,
+        17959.738,
+        19479.0101
+      ],
+      "waste": 7,
+      "waste_delta": [
+        1.625,
+        -1.0387,
+        4.2887
+      ],
+      "complete_p50_p95": [
+        26302.426,
+        57607.617
+      ]
+    },
+    "current": {
+      "ahead": 3163.9673,
+      "fail": 0.0488,
+      "retry": 2.0508,
+      "same": 21.9238,
+      "shock": 3434.9267,
+      "urgent": 5240.2039,
+      "wait": 4202.0856,
+      "waste": 5.375,
+      "complete_p50_p95": [
+        4140.547,
+        12227.732
+      ]
+    },
+    "load": {
+      "ahead": 2268.3537,
+      "fail": 0.0488,
+      "fail_delta": [
+        0.0,
+        -0.1364,
+        0.1364
+      ],
+      "retry": 3.125,
+      "same": 0.2441,
+      "shock": 3235.1806,
+      "urgent": 3986.6433,
+      "wait": 3127.4985,
+      "wait_delta": [
+        -1074.5871,
+        -1369.7555,
+        -779.4186
+      ],
+      "waste": 8.125,
+      "waste_delta": [
+        2.75,
+        0.4278,
+        5.0722
+      ],
+      "complete_p50_p95": [
+        3507.987,
+        8857.98
+      ]
+    },
+    "load0": {
+      "ahead": 2238.2149,
+      "fail": 0,
+      "fail_delta": [
+        -0.0488,
+        -0.1445,
+        0.0469
+      ],
+      "retry": 2.7832,
+      "same": 0.2441,
+      "shock": 3286.7327,
+      "urgent": 4043.1948,
+      "wait": 3140.7049,
+      "wait_delta": [
+        -1061.3807,
+        -1366.5774,
+        -756.184
+      ],
+      "waste": 7.125,
+      "waste_delta": [
+        1.75,
+        -0.5524,
+        4.0524
+      ],
+      "complete_p50_p95": [
+        3481.589,
+        8513.356
+      ]
+    }
+  },
+  "route/grid-100-25": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 8371.4844,
+      "fail": 0.0488,
+      "fail_delta": [
+        -0.0488,
+        -0.2155,
+        0.1178
+      ],
+      "retry": 2.6855,
+      "same": 82.0312,
+      "shock": 9143.3329,
+      "urgent": 10323.282,
+      "wait": 9347.3832,
+      "wait_delta": [
+        6406.7293,
+        5891.811,
+        6921.6476
+      ],
+      "waste": 7,
+      "waste_delta": [
+        1.25,
+        -1.345,
+        3.845
+      ],
+      "complete_p50_p95": [
+        9322.188,
+        20823.439
+      ]
+    },
+    "current": {
+      "ahead": 1927.7449,
+      "fail": 0.0977,
+      "retry": 2.1484,
+      "same": 28.8086,
+      "shock": 2745.4855,
+      "urgent": 3953.5629,
+      "wait": 2940.6539,
+      "waste": 5.75,
+      "complete_p50_p95": [
+        3464.65,
+        7143.214
+      ]
+    },
+    "load": {
+      "ahead": 2254.2627,
+      "fail": 0.0488,
+      "fail_delta": [
+        -0.0488,
+        -0.2155,
+        0.1178
+      ],
+      "retry": 3.125,
+      "same": 0.2441,
+      "shock": 3234.6294,
+      "urgent": 3968.1767,
+      "wait": 3111.2197,
+      "wait_delta": [
+        170.5658,
+        23.0918,
+        318.0399
+      ],
+      "waste": 8.125,
+      "waste_delta": [
+        2.375,
+        0.1204,
+        4.6296
+      ],
+      "complete_p50_p95": [
+        3506.418,
+        8803.928
+      ]
+    },
+    "load0": {
+      "ahead": 2204.5376,
+      "fail": 0,
+      "fail_delta": [
+        -0.0977,
+        -0.2319,
+        0.0366
+      ],
+      "retry": 2.7832,
+      "same": 0.2441,
+      "shock": 3286.7327,
+      "urgent": 4027.8875,
+      "wait": 3116.2126,
+      "wait_delta": [
+        175.5587,
+        22.8614,
+        328.2559
+      ],
+      "waste": 7.125,
+      "waste_delta": [
+        1.375,
+        -0.7934,
+        3.5434
+      ],
+      "complete_p50_p95": [
+        3481.589,
+        8410.527
+      ]
+    }
+  },
+  "route/grid-100-50": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 13899.4167,
+      "fail": 0.0488,
+      "fail_delta": [
+        -0.0488,
+        -0.2155,
+        0.1178
+      ],
+      "retry": 2.6855,
+      "same": 82.0312,
+      "shock": 14576.4025,
+      "urgent": 15799.4235,
+      "wait": 14849.4201,
+      "wait_delta": [
+        11504.7901,
+        10823.1121,
+        12186.4681
+      ],
+      "waste": 7,
+      "waste_delta": [
+        1.75,
+        -1.0101,
+        4.5101
+      ],
+      "complete_p50_p95": [
+        15054.785,
+        33293.091
+      ]
+    },
+    "current": {
+      "ahead": 2307.5287,
+      "fail": 0.0977,
+      "retry": 1.9531,
+      "same": 24.3164,
+      "shock": 2951.4975,
+      "urgent": 4381.7314,
+      "wait": 3344.63,
+      "waste": 5.25,
+      "complete_p50_p95": [
+        3854.144,
+        7835.309
+      ]
+    },
+    "load": {
+      "ahead": 2258.9597,
+      "fail": 0.0488,
+      "fail_delta": [
+        -0.0488,
+        -0.2155,
+        0.1178
+      ],
+      "retry": 3.125,
+      "same": 0.2441,
+      "shock": 3234.8131,
+      "urgent": 3974.3323,
+      "wait": 3116.646,
+      "wait_delta": [
+        -227.9841,
+        -401.2266,
+        -54.7415
+      ],
+      "waste": 8.125,
+      "waste_delta": [
+        2.875,
+        0.6562,
+        5.0938
+      ],
+      "complete_p50_p95": [
+        3507.987,
+        8857.98
+      ]
+    },
+    "load0": {
+      "ahead": 2215.825,
+      "fail": 0,
+      "fail_delta": [
+        -0.0977,
+        -0.2319,
+        0.0366
+      ],
+      "retry": 2.7832,
+      "same": 0.2441,
+      "shock": 3286.7327,
+      "urgent": 4032.99,
+      "wait": 3124.4075,
+      "wait_delta": [
+        -220.2226,
+        -390.2136,
+        -50.2316
+      ],
+      "waste": 7.125,
+      "waste_delta": [
+        1.875,
+        -0.2987,
+        4.0487
+      ],
+      "complete_p50_p95": [
+        3481.589,
+        8410.527
+      ]
+    }
+  },
+  "route/grid-100-75": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 18621.6238,
+      "fail": 0.0488,
+      "fail_delta": [
+        -0.0488,
+        -0.2155,
+        0.1178
+      ],
+      "retry": 2.6855,
+      "same": 82.0312,
+      "shock": 19272.0315,
+      "urgent": 20361.5014,
+      "wait": 19491.5626,
+      "wait_delta": [
+        15735.1651,
+        14988.6134,
+        16481.7169
+      ],
+      "waste": 7,
+      "waste_delta": [
+        1.25,
+        -1.5267,
+        4.0267
+      ],
+      "complete_p50_p95": [
+        20724.399,
+        45369.503
+      ]
+    },
+    "current": {
+      "ahead": 2684.1591,
+      "fail": 0.0977,
+      "retry": 2.1484,
+      "same": 22.8027,
+      "shock": 3183.0258,
+      "urgent": 4828.6358,
+      "wait": 3756.3975,
+      "waste": 5.75,
+      "complete_p50_p95": [
+        3996.891,
+        9840.293
+      ]
+    },
+    "load": {
+      "ahead": 2263.6567,
+      "fail": 0.0488,
+      "fail_delta": [
+        -0.0488,
+        -0.2155,
+        0.1178
+      ],
+      "retry": 3.125,
+      "same": 0.2441,
+      "shock": 3234.9969,
+      "urgent": 3980.4878,
+      "wait": 3122.0722,
+      "wait_delta": [
+        -634.3252,
+        -861.5687,
+        -407.0818
+      ],
+      "waste": 8.125,
+      "waste_delta": [
+        2.375,
+        0.0407,
+        4.7093
+      ],
+      "complete_p50_p95": [
+        3507.987,
+        8857.98
+      ]
+    },
+    "load0": {
+      "ahead": 2227.1124,
+      "fail": 0,
+      "fail_delta": [
+        -0.0977,
+        -0.2319,
+        0.0366
+      ],
+      "retry": 2.7832,
+      "same": 0.2441,
+      "shock": 3286.7327,
+      "urgent": 4038.0924,
+      "wait": 3132.6024,
+      "wait_delta": [
+        -623.7951,
+        -848.3256,
+        -399.2646
+      ],
+      "waste": 7.125,
+      "waste_delta": [
+        1.375,
+        -0.8762,
+        3.6262
+      ],
+      "complete_p50_p95": [
+        3481.589,
+        8410.527
+      ]
+    }
+  },
+  "route/grid-50-0": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 1390.418,
+      "fail": 0.0488,
+      "fail_delta": [
+        -0.1465,
+        -0.3591,
+        0.0662
+      ],
+      "retry": 2.5879,
+      "same": 82.0312,
+      "shock": 2309.8183,
+      "urgent": 3304.1801,
+      "wait": 2347.299,
+      "wait_delta": [
+        596.124,
+        385.9293,
+        806.3186
+      ],
+      "waste": 6.75,
+      "waste_delta": [
+        -1.875,
+        -4.5967,
+        0.8467
+      ],
+      "complete_p50_p95": [
+        2000,
+        8226.578
+      ]
+    },
+    "current": {
+      "ahead": 885.0242,
+      "fail": 0.1953,
+      "retry": 3.1738,
+      "same": 46.9727,
+      "shock": 1683.5539,
+      "urgent": 2617.3259,
+      "wait": 1751.175,
+      "waste": 8.625,
+      "complete_p50_p95": [
+        2000,
+        6314.473
+      ]
+    },
+    "load": {
+      "ahead": 1255.9353,
+      "fail": 0.0977,
+      "fail_delta": [
+        -0.0977,
+        -0.3327,
+        0.1374
+      ],
+      "retry": 3.3203,
+      "same": 0.1953,
+      "shock": 1962.6109,
+      "urgent": 2830.469,
+      "wait": 2043.2022,
+      "wait_delta": [
+        292.0271,
+        156.163,
+        427.8913
+      ],
+      "waste": 8.75,
+      "waste_delta": [
+        0.125,
+        -2.5911,
+        2.8411
+      ],
+      "complete_p50_p95": [
+        1886.859,
+        7631.449
+      ]
+    },
+    "load0": {
+      "ahead": 1172.2274,
+      "fail": 0.0977,
+      "fail_delta": [
+        -0.0977,
+        -0.3327,
+        0.1374
+      ],
+      "retry": 3.0273,
+      "same": 0.2441,
+      "shock": 1846.2764,
+      "urgent": 2749.0907,
+      "wait": 1960.659,
+      "wait_delta": [
+        209.484,
+        63.7527,
+        355.2153
+      ],
+      "waste": 8,
+      "waste_delta": [
+        -0.625,
+        -3.7153,
+        2.4653
+      ],
+      "complete_p50_p95": [
+        1890.294,
+        7442.781
+      ]
+    }
+  },
+  "route/grid-50-100": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 13861.9576,
+      "fail": 0.0977,
+      "fail_delta": [
+        0.0,
+        -0.1929,
+        0.1929
+      ],
+      "retry": 2.5391,
+      "same": 82.0312,
+      "shock": 14583.9478,
+      "urgent": 15675.0123,
+      "wait": 14768.4849,
+      "wait_delta": [
+        10765.2087,
+        9740.1557,
+        11790.2618
+      ],
+      "waste": 6.75,
+      "waste_delta": [
+        -1.125,
+        -3.8495,
+        1.5995
+      ],
+      "complete_p50_p95": [
+        10667.435,
+        46183.915
+      ]
+    },
+    "current": {
+      "ahead": 2964.7072,
+      "fail": 0.0977,
+      "retry": 2.9785,
+      "same": 36.5234,
+      "shock": 3089.3204,
+      "urgent": 5041.8452,
+      "wait": 4003.2762,
+      "waste": 7.875,
+      "complete_p50_p95": [
+        3929.875,
+        11524.39
+      ]
+    },
+    "load": {
+      "ahead": 1255.5183,
+      "fail": 0.0977,
+      "fail_delta": [
+        0.0,
+        -0.1929,
+        0.1929
+      ],
+      "retry": 3.3203,
+      "same": 0.1953,
+      "shock": 1965.8431,
+      "urgent": 2871.343,
+      "wait": 2063.4307,
+      "wait_delta": [
+        -1939.8455,
+        -2190.6971,
+        -1688.994
+      ],
+      "waste": 8.75,
+      "waste_delta": [
+        0.875,
+        -1.8774,
+        3.6274
+      ],
+      "complete_p50_p95": [
+        1890.33,
+        7777.413
+      ]
+    },
+    "load0": {
+      "ahead": 1189.2619,
+      "fail": 0.0977,
+      "fail_delta": [
+        0.0,
+        -0.1929,
+        0.1929
+      ],
+      "retry": 3.0273,
+      "same": 0.2441,
+      "shock": 1831.7543,
+      "urgent": 2796.9579,
+      "wait": 1993.1099,
+      "wait_delta": [
+        -2010.1663,
+        -2274.0825,
+        -1746.2502
+      ],
+      "waste": 8,
+      "waste_delta": [
+        0.125,
+        -2.8891,
+        3.1391
+      ],
+      "complete_p50_p95": [
+        1890.294,
+        7661.764
+      ]
+    }
+  },
+  "route/grid-50-25": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 4708.9764,
+      "fail": 0.0977,
+      "fail_delta": [
+        -0.0488,
+        -0.2642,
+        0.1665
+      ],
+      "retry": 2.5391,
+      "same": 82.0312,
+      "shock": 5589.1917,
+      "urgent": 6702.4064,
+      "wait": 5705.6914,
+      "wait_delta": [
+        3538.1101,
+        2975.7263,
+        4100.4939
+      ],
+      "waste": 6.75,
+      "waste_delta": [
+        -1,
+        -3.6016,
+        1.6016
+      ],
+      "complete_p50_p95": [
+        4038.442,
+        17120.704
+      ]
+    },
+    "current": {
+      "ahead": 1263.3423,
+      "fail": 0.1465,
+      "retry": 2.8809,
+      "same": 44.043,
+      "shock": 1931.7881,
+      "urgent": 3071.8203,
+      "wait": 2167.5813,
+      "waste": 7.75,
+      "complete_p50_p95": [
+        2586.593,
+        6111.188
+      ]
+    },
+    "load": {
+      "ahead": 1253.1066,
+      "fail": 0.0977,
+      "fail_delta": [
+        -0.0488,
+        -0.2642,
+        0.1665
+      ],
+      "retry": 3.3691,
+      "same": 0.1953,
+      "shock": 1966.2631,
+      "urgent": 2856.76,
+      "wait": 2054.9333,
+      "wait_delta": [
+        -112.648,
+        -261.1719,
+        35.8759
+      ],
+      "waste": 8.875,
+      "waste_delta": [
+        1.125,
+        -1.3657,
+        3.6157
+      ],
+      "complete_p50_p95": [
+        1886.859,
+        7777.413
+      ]
+    },
+    "load0": {
+      "ahead": 1181.5404,
+      "fail": 0.0977,
+      "fail_delta": [
+        -0.0488,
+        -0.2642,
+        0.1665
+      ],
+      "retry": 3.0273,
+      "same": 0.2441,
+      "shock": 1846.2764,
+      "urgent": 2759.7422,
+      "wait": 1970.6413,
+      "wait_delta": [
+        -196.94,
+        -360.6127,
+        -33.2673
+      ],
+      "waste": 8,
+      "waste_delta": [
+        0.25,
+        -2.6291,
+        3.1291
+      ],
+      "complete_p50_p95": [
+        1884.109,
+        7546.331
+      ]
+    }
+  },
+  "route/grid-50-50": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 8233.3086,
+      "fail": 0.0977,
+      "fail_delta": [
+        -0.0977,
+        -0.3327,
+        0.1374
+      ],
+      "retry": 2.5391,
+      "same": 82.0312,
+      "shock": 9131.5771,
+      "urgent": 10208.6577,
+      "wait": 9220.9832,
+      "wait_delta": [
+        6439.8625,
+        5626.8886,
+        7252.8364
+      ],
+      "waste": 6.75,
+      "waste_delta": [
+        -0.875,
+        -3.6274,
+        1.8774
+      ],
+      "complete_p50_p95": [
+        6138.107,
+        26687.514
+      ]
+    },
+    "current": {
+      "ahead": 1827.5344,
+      "fail": 0.1953,
+      "retry": 2.7832,
+      "same": 39.8438,
+      "shock": 2335.7505,
+      "urgent": 3734.7069,
+      "wait": 2781.1206,
+      "waste": 7.625,
+      "complete_p50_p95": [
+        3124.023,
+        7409.236
+      ]
+    },
+    "load": {
+      "ahead": 1241.6162,
+      "fail": 0.0977,
+      "fail_delta": [
+        -0.0977,
+        -0.3327,
+        0.1374
+      ],
+      "retry": 3.3691,
+      "same": 0.1953,
+      "shock": 1967.1803,
+      "urgent": 2873.6182,
+      "wait": 2057.6172,
+      "wait_delta": [
+        -723.5035,
+        -908.9376,
+        -538.0693
+      ],
+      "waste": 8.875,
+      "waste_delta": [
+        1.25,
+        -1.4146,
+        3.9146
+      ],
+      "complete_p50_p95": [
+        1886.859,
+        7754.896
+      ]
+    },
+    "load0": {
+      "ahead": 1185.3712,
+      "fail": 0.0977,
+      "fail_delta": [
+        -0.0977,
+        -0.3327,
+        0.1374
+      ],
+      "retry": 3.0273,
+      "same": 0.2441,
+      "shock": 1831.9171,
+      "urgent": 2771.684,
+      "wait": 1978.5276,
+      "wait_delta": [
+        -802.5931,
+        -987.8736,
+        -617.3125
+      ],
+      "waste": 8,
+      "waste_delta": [
+        0.375,
+        -2.4713,
+        3.2213
+      ],
+      "complete_p50_p95": [
+        1890.294,
+        7469.347
+      ]
+    }
+  },
+  "route/grid-50-75": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 11326.4013,
+      "fail": 0.0977,
+      "fail_delta": [
+        0.0,
+        -0.1929,
+        0.1929
+      ],
+      "retry": 2.5391,
+      "same": 82.0312,
+      "shock": 12223.2126,
+      "urgent": 13253.5651,
+      "wait": 12289.9832,
+      "wait_delta": [
+        8930.6597,
+        7972.9482,
+        9888.3711
+      ],
+      "waste": 6.75,
+      "waste_delta": [
+        -1.125,
+        -3.9807,
+        1.7307
+      ],
+      "complete_p50_p95": [
+        8404.996,
+        36445.684
+      ]
+    },
+    "current": {
+      "ahead": 2383.4427,
+      "fail": 0.0977,
+      "retry": 2.9785,
+      "same": 37.2559,
+      "shock": 2697.422,
+      "urgent": 4335.2043,
+      "wait": 3359.3235,
+      "waste": 7.875,
+      "complete_p50_p95": [
+        3530.821,
+        10197.304
+      ]
+    },
+    "load": {
+      "ahead": 1252.153,
+      "fail": 0.0977,
+      "fail_delta": [
+        0.0,
+        -0.1929,
+        0.1929
+      ],
+      "retry": 3.3691,
+      "same": 0.1953,
+      "shock": 1967.1803,
+      "urgent": 2876.0311,
+      "wait": 2064.0921,
+      "wait_delta": [
+        -1295.2314,
+        -1515.674,
+        -1074.7889
+      ],
+      "waste": 8.875,
+      "waste_delta": [
+        1,
+        -1.7608,
+        3.7608
+      ],
+      "complete_p50_p95": [
+        1886.859,
+        7754.896
+      ]
+    },
+    "load0": {
+      "ahead": 1183.4595,
+      "fail": 0.0977,
+      "fail_delta": [
+        0.0,
+        -0.1929,
+        0.1929
+      ],
+      "retry": 3.0273,
+      "same": 0.2441,
+      "shock": 1831.9171,
+      "urgent": 2788.232,
+      "wait": 1985.8458,
+      "wait_delta": [
+        -1373.4777,
+        -1613.2948,
+        -1133.6607
+      ],
+      "waste": 8,
+      "waste_delta": [
+        0.125,
+        -2.7652,
+        3.0152
+      ],
+      "complete_p50_p95": [
+        1890.294,
+        7442.781
+      ]
+    }
+  },
+  "route/independent": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 339.1537,
+      "fail": 0.0488,
+      "fail_delta": [
+        0.0,
+        -0.1364,
+        0.1364
+      ],
+      "retry": 3.0762,
+      "same": 83.3008,
+      "shock": 1201.1578,
+      "urgent": 2211.0267,
+      "wait": 1275.0902,
+      "wait_delta": [
+        -22.3718,
+        -111.121,
+        66.3774
+      ],
+      "waste": 8,
+      "waste_delta": [
+        -0.25,
+        -2.7916,
+        2.2916
+      ],
+      "complete_p50_p95": [
+        2000,
+        2018.133
+      ]
+    },
+    "current": {
+      "ahead": 344.8867,
+      "fail": 0.0488,
+      "retry": 3.1738,
+      "same": 41.9434,
+      "shock": 1335.0461,
+      "urgent": 2250.0373,
+      "wait": 1297.462,
+      "waste": 8.25,
+      "complete_p50_p95": [
+        1981.316,
+        2720.787
+      ]
+    },
+    "load": {
+      "ahead": 328.2379,
+      "fail": 0,
+      "fail_delta": [
+        -0.0488,
+        -0.1445,
+        0.0469
+      ],
+      "retry": 2.6855,
+      "same": 14.8438,
+      "shock": 1306.3675,
+      "urgent": 2206.9066,
+      "wait": 1267.5722,
+      "wait_delta": [
+        -29.8898,
+        -106.8628,
+        47.0833
+      ],
+      "waste": 6.875,
+      "waste_delta": [
+        -1.375,
+        -3.7578,
+        1.0078
+      ],
+      "complete_p50_p95": [
+        1960.988,
+        2798.844
+      ]
+    }
+  },
+  "route/large": {
+    "n": 32,
+    "EWMA": {
+      "ahead": 6047.8241,
+      "fail": 0.1953,
+      "fail_delta": [
+        0.1953,
+        -0.071,
+        0.4616
+      ],
+      "retry": 2.832,
+      "same": 82.6172,
+      "shock": 7364.3596,
+      "urgent": 8256.6956,
+      "wait": 7152.2598,
+      "wait_delta": [
+        4178.2834,
+        3724.2336,
+        4632.3332
+      ],
+      "waste": 7.75,
+      "waste_delta": [
+        0.75,
+        -2.5792,
+        4.0792
+      ],
+      "complete_p50_p95": [
+        7784.642,
+        11543.073
+      ]
+    },
+    "current": {
+      "ahead": 2004.709,
+      "fail": 0,
+      "retry": 2.7344,
+      "same": 37.4023,
+      "shock": 2426.891,
+      "urgent": 3943.2439,
+      "wait": 2973.9764,
+      "waste": 7,
+      "complete_p50_p95": [
+        2892.14,
+        9666.675
+      ]
+    },
+    "load": {
+      "ahead": 486.9896,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "retry": 3.3203,
+      "same": 0,
+      "shock": 1351.3659,
+      "urgent": 2274.0,
+      "wait": 1380.4948,
+      "wait_delta": [
+        -1593.4817,
+        -1907.6387,
+        -1279.3246
+      ],
+      "waste": 8.5,
+      "waste_delta": [
+        1.5,
+        -2.5099,
+        5.5099
+      ],
+      "complete_p50_p95": [
+        1994.034,
+        4931.201
+      ]
+    }
+  },
+  "route/large-independent": {
+    "n": 32,
+    "EWMA": {
+      "ahead": 347.1372,
+      "fail": 0.1953,
+      "fail_delta": [
+        0.1953,
+        -0.071,
+        0.4616
+      ],
+      "retry": 2.7344,
+      "same": 82.6172,
+      "shock": 1468.4323,
+      "urgent": 2368.0465,
+      "wait": 1357.5918,
+      "wait_delta": [
+        64.2097,
+        -74.835,
+        203.2544
+      ],
+      "waste": 7.5,
+      "waste_delta": [
+        1.25,
+        -2.278,
+        4.778
+      ],
+      "complete_p50_p95": [
+        2000,
+        3780.298
+      ]
+    },
+    "current": {
+      "ahead": 482.7352,
+      "fail": 0,
+      "retry": 2.4414,
+      "same": 43.8477,
+      "shock": 1480.262,
+      "urgent": 2104.029,
+      "wait": 1293.3821,
+      "waste": 6.25,
+      "complete_p50_p95": [
+        1994.1,
+        3322.942
+      ]
+    },
+    "load": {
+      "ahead": 486.9896,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "retry": 3.3203,
+      "same": 0,
+      "shock": 1351.3659,
+      "urgent": 2274.0,
+      "wait": 1380.4948,
+      "wait_delta": [
+        87.1126,
+        -59.06,
+        233.2853
+      ],
+      "waste": 8.5,
+      "waste_delta": [
+        2.25,
+        -2.0461,
+        6.5461
+      ],
+      "complete_p50_p95": [
+        1994.034,
+        4931.201
+      ]
+    }
+  },
+  "route/random-loss": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 6862.7124,
+      "fail": 5.5176,
+      "fail_delta": [
+        0.8789,
+        -0.3372,
+        2.095
+      ],
+      "retry": 10.2051,
+      "same": 83.1055,
+      "shock": 12038.0375,
+      "urgent": 9850.9231,
+      "wait": 8356.8177,
+      "wait_delta": [
+        3345.9241,
+        2783.3078,
+        3908.5404
+      ],
+      "waste": 40.25,
+      "waste_delta": [
+        3.875,
+        -1.7342,
+        9.4842
+      ],
+      "complete_p50_p95": [
+        7529.996,
+        16437.338
+      ]
+    },
+    "current": {
+      "ahead": 3837.1409,
+      "fail": 4.6387,
+      "retry": 9.5703,
+      "same": 55.4199,
+      "shock": 8004.1425,
+      "urgent": 6184.6463,
+      "wait": 5010.8936,
+      "waste": 36.375,
+      "complete_p50_p95": [
+        3141.944,
+        13042.547
+      ]
+    },
+    "load": {
+      "ahead": 2231.166,
+      "fail": 5.0781,
+      "fail_delta": [
+        0.4395,
+        -0.4219,
+        1.3008
+      ],
+      "retry": 9.7656,
+      "same": 33.1543,
+      "shock": 7794.4355,
+      "urgent": 4997.2466,
+      "wait": 3614.2063,
+      "wait_delta": [
+        -1396.6873,
+        -1868.7948,
+        -924.5799
+      ],
+      "waste": 38,
+      "waste_delta": [
+        1.625,
+        -2.5097,
+        5.7597
+      ],
+      "complete_p50_p95": [
+        2092.442,
+        10237.758
+      ]
+    }
+  },
+  "route/short": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 4790.1503,
+      "fail": 0.0488,
+      "fail_delta": [
+        0.0,
+        -0.1364,
+        0.1364
+      ],
+      "retry": 2.9297,
+      "same": 83.3496,
+      "shock": 4438.6502,
+      "urgent": 6653.4975,
+      "wait": 5721.8239,
+      "wait_delta": [
+        3485.037,
+        3226.4247,
+        3743.6493
+      ],
+      "waste": 7.625,
+      "waste_delta": [
+        0.375,
+        -1.9264,
+        2.6764
+      ],
+      "complete_p50_p95": [
+        6245.715,
+        11829.902
+      ]
+    },
+    "current": {
+      "ahead": 1329.2064,
+      "fail": 0.0488,
+      "retry": 2.7832,
+      "same": 46.875,
+      "shock": 2409.7617,
+      "urgent": 3144.3674,
+      "wait": 2236.7869,
+      "waste": 7.25,
+      "complete_p50_p95": [
+        2436.311,
+        7410.382
+      ]
+    },
+    "load": {
+      "ahead": 373.919,
+      "fail": 0,
+      "fail_delta": [
+        -0.0488,
+        -0.1445,
+        0.0469
+      ],
+      "retry": 2.5391,
+      "same": 15.1855,
+      "shock": 1380.4638,
+      "urgent": 2232.8604,
+      "wait": 1303.3897,
+      "wait_delta": [
+        -933.3972,
+        -1139.6452,
+        -727.1492
+      ],
+      "waste": 6.5,
+      "waste_delta": [
+        -0.75,
+        -3.2124,
+        1.7124
+      ],
+      "complete_p50_p95": [
+        1957.104,
+        2997.649
+      ]
+    }
+  },
+  "route/sixteen": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 6965.6684,
+      "fail": 0.0977,
+      "fail_delta": [
+        0.0488,
+        -0.1178,
+        0.2155
+      ],
+      "retry": 3.1738,
+      "same": 89.3555,
+      "shock": 5528.8026,
+      "urgent": 8735.3978,
+      "wait": 7850.5331,
+      "wait_delta": [
+        4177.2795,
+        3778.0128,
+        4576.5463
+      ],
+      "waste": 8.375,
+      "waste_delta": [
+        0.5,
+        -1.9663,
+        2.9663
+      ],
+      "complete_p50_p95": [
+        7680.672,
+        14708.577
+      ]
+    },
+    "current": {
+      "ahead": 2744.6486,
+      "fail": 0.0488,
+      "retry": 3.0273,
+      "same": 57.9102,
+      "shock": 3509.1646,
+      "urgent": 4601.8586,
+      "wait": 3673.2536,
+      "waste": 7.875,
+      "complete_p50_p95": [
+        3815.676,
+        9784.237
+      ]
+    },
+    "load": {
+      "ahead": 2255.4081,
+      "fail": 0.0488,
+      "fail_delta": [
+        0.0,
+        -0.1364,
+        0.1364
+      ],
+      "retry": 2.5879,
+      "same": 52.7344,
+      "shock": 3290.2754,
+      "urgent": 4249.2584,
+      "wait": 3252.3332,
+      "wait_delta": [
+        -420.9204,
+        -700.9855,
+        -140.8553
+      ],
+      "waste": 6.75,
+      "waste_delta": [
+        -1.125,
+        -3.7815,
+        1.5315
+      ],
+      "complete_p50_p95": [
+        3900.411,
+        6105.181
+      ]
+    }
+  },
+  "route/stable": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 4790.1503,
+      "fail": 0.0488,
+      "fail_delta": [
+        0.0,
+        -0.1364,
+        0.1364
+      ],
+      "retry": 2.9297,
+      "same": 83.3496,
+      "shock": 4438.6502,
+      "urgent": 6653.4975,
+      "wait": 5721.8239,
+      "wait_delta": [
+        3925.486,
+        3708.0426,
+        4142.9294
+      ],
+      "waste": 7.625,
+      "waste_delta": [
+        0.625,
+        -1.5921,
+        2.8421
+      ],
+      "complete_p50_p95": [
+        6245.715,
+        11829.902
+      ]
+    },
+    "current": {
+      "ahead": 883.5023,
+      "fail": 0.0488,
+      "retry": 2.6855,
+      "same": 46.582,
+      "shock": 1740.7066,
+      "urgent": 2709.1735,
+      "wait": 1796.3379,
+      "waste": 7,
+      "complete_p50_p95": [
+        2072.206,
+        5469.274
+      ]
+    },
+    "load": {
+      "ahead": 346.4458,
+      "fail": 0,
+      "fail_delta": [
+        -0.0488,
+        -0.1445,
+        0.0469
+      ],
+      "retry": 2.4902,
+      "same": 14.9902,
+      "shock": 1325.8908,
+      "urgent": 2208.1764,
+      "wait": 1277.3111,
+      "wait_delta": [
+        -519.0268,
+        -667.2916,
+        -370.762
+      ],
+      "waste": 6.375,
+      "waste_delta": [
+        -0.625,
+        -2.9495,
+        1.6995
+      ],
+      "complete_p50_p95": [
+        1953.327,
+        2901.619
+      ]
+    }
+  },
+  "route/stale": {
+    "n": 32,
+    "EWMA": {
+      "ahead": 22717.4937,
+      "fail": 0,
+      "fail_delta": [
+        -0.1953,
+        -0.4616,
+        0.071
+      ],
+      "retry": 3.6133,
+      "same": 82.6172,
+      "shock": 22939.0743,
+      "urgent": 24074.9798,
+      "wait": 23396.2367,
+      "wait_delta": [
+        19315.1362,
+        18215.2197,
+        20415.0527
+      ],
+      "waste": 9.25,
+      "waste_delta": [
+        1.25,
+        -2.4828,
+        4.9828
+      ],
+      "complete_p50_p95": [
+        26811.844,
+        57454.321
+      ]
+    },
+    "current": {
+      "ahead": 3125.0746,
+      "fail": 0.1953,
+      "retry": 2.9297,
+      "same": 21.4844,
+      "shock": 3437.4637,
+      "urgent": 5037.1265,
+      "wait": 4081.1005,
+      "waste": 8,
+      "complete_p50_p95": [
+        4092.261,
+        11777.19
+      ]
+    },
+    "load": {
+      "ahead": 2095.7537,
+      "fail": 0,
+      "fail_delta": [
+        -0.1953,
+        -0.4616,
+        0.071
+      ],
+      "retry": 2.832,
+      "same": 0,
+      "shock": 3363.1823,
+      "urgent": 4268.3632,
+      "wait": 3182.0585,
+      "wait_delta": [
+        -899.0421,
+        -1238.0219,
+        -560.0622
+      ],
+      "waste": 7.25,
+      "waste_delta": [
+        -0.75,
+        -4.5649,
+        3.0649
+      ],
+      "complete_p50_p95": [
+        3528.675,
+        8833.516
+      ]
+    }
+  },
+  "route/stale-independent": {
+    "n": 32,
+    "EWMA": {
+      "ahead": 2596.3516,
+      "fail": 0,
+      "fail_delta": [
+        -0.0977,
+        -0.2891,
+        0.0938
+      ],
+      "retry": 3.6133,
+      "same": 82.6172,
+      "shock": 3800.9595,
+      "urgent": 4657.3036,
+      "wait": 3626.8276,
+      "wait_delta": [
+        1347.3993,
+        1012.3296,
+        1682.4689
+      ],
+      "waste": 9.25,
+      "waste_delta": [
+        2.5,
+        -0.9804,
+        5.9804
+      ],
+      "complete_p50_p95": [
+        3899.063,
+        11713.669
+      ]
+    },
+    "current": {
+      "ahead": 1520.1506,
+      "fail": 0.0977,
+      "retry": 2.5391,
+      "same": 38.0859,
+      "shock": 2436.1985,
+      "urgent": 3038.7061,
+      "wait": 2279.4283,
+      "waste": 6.75,
+      "complete_p50_p95": [
+        2392.014,
+        7177.861
+      ]
+    },
+    "load": {
+      "ahead": 2076.3668,
+      "fail": 0,
+      "fail_delta": [
+        -0.0977,
+        -0.2891,
+        0.0938
+      ],
+      "retry": 2.832,
+      "same": 0,
+      "shock": 3302.7425,
+      "urgent": 4242.8588,
+      "wait": 3159.6128,
+      "wait_delta": [
+        880.1845,
+        697.6483,
+        1062.7207
+      ],
+      "waste": 7.25,
+      "waste_delta": [
+        0.5,
+        -2.4819,
+        3.4819
+      ],
+      "complete_p50_p95": [
+        3526.789,
+        8833.516
+      ]
+    }
+  },
+  "route/sustained": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 4803.2023,
+      "fail": 0.0488,
+      "fail_delta": [
+        -0.0977,
+        -0.2891,
+        0.0938
+      ],
+      "retry": 2.9297,
+      "same": 83.3496,
+      "shock": 4446.3461,
+      "urgent": 6670.8021,
+      "wait": 5737.0022,
+      "wait_delta": [
+        2325.0119,
+        1914.6372,
+        2735.3866
+      ],
+      "waste": 7.625,
+      "waste_delta": [
+        -1.125,
+        -3.7118,
+        1.4618
+      ],
+      "complete_p50_p95": [
+        6262.84,
+        11829.902
+      ]
+    },
+    "current": {
+      "ahead": 2457.2219,
+      "fail": 0.1465,
+      "retry": 3.2715,
+      "same": 50.1953,
+      "shock": 4830.1577,
+      "urgent": 4366.7587,
+      "wait": 3411.9903,
+      "waste": 8.75,
+      "complete_p50_p95": [
+        3131.392,
+        13178.889
+      ]
+    },
+    "load": {
+      "ahead": 558.9695,
+      "fail": 0.0977,
+      "fail_delta": [
+        -0.0488,
+        -0.2155,
+        0.1178
+      ],
+      "retry": 2.832,
+      "same": 18.1152,
+      "shock": 1661.4378,
+      "urgent": 2434.7102,
+      "wait": 1496.8399,
+      "wait_delta": [
+        -1915.1504,
+        -2288.7968,
+        -1541.5041
+      ],
+      "waste": 7.5,
+      "waste_delta": [
+        -1.25,
+        -3.7736,
+        1.2736
+      ],
+      "complete_p50_p95": [
+        1980.431,
+        4786.085
+      ]
+    }
+  },
+  "route/tight": {
+    "n": 64,
+    "EWMA": {
+      "ahead": 6997.3655,
+      "fail": 0.0977,
+      "fail_delta": [
+        0.0488,
+        -0.1178,
+        0.2155
+      ],
+      "retry": 3.2715,
+      "same": 83.252,
+      "shock": 7108.2778,
+      "urgent": 8901.3927,
+      "wait": 7949.3791,
+      "wait_delta": [
+        836.3016,
+        656.4345,
+        1016.1687
+      ],
+      "waste": 8.625,
+      "waste_delta": [
+        1.875,
+        -0.6126,
+        4.3626
+      ],
+      "complete_p50_p95": [
+        8000,
+        13533.28
+      ]
+    },
+    "current": {
+      "ahead": 6127.3968,
+      "fail": 0.0488,
+      "retry": 2.5879,
+      "same": 43.5059,
+      "shock": 7136.8675,
+      "urgent": 8098.7582,
+      "wait": 7113.0775,
+      "waste": 6.75,
+      "complete_p50_p95": [
+        8000,
+        10041.929
+      ]
+    },
+    "load": {
+      "ahead": 5959.9468,
+      "fail": 0,
+      "fail_delta": [
+        -0.0488,
+        -0.1445,
+        0.0469
+      ],
+      "retry": 3.0762,
+      "same": 20.8984,
+      "shock": 6995.6612,
+      "urgent": 7998.5244,
+      "wait": 6979.2356,
+      "wait_delta": [
+        -133.8419,
+        -226.1044,
+        -41.5795
+      ],
+      "waste": 7.875,
+      "waste_delta": [
+        1.125,
+        -1.1075,
+        3.3575
+      ],
+      "complete_p50_p95": [
+        8000,
+        8000
+      ]
+    }
+  }
+}

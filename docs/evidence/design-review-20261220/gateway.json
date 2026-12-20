@@ -1,0 +1,74 @@
+{
+  "active_before_race": {
+    "1": 20,
+    "10": 10,
+    "11": 14,
+    "12": 21,
+    "13": 7,
+    "14": 10,
+    "15": 10,
+    "16": 250,
+    "2": 11,
+    "3": 10,
+    "4": 5,
+    "5": 7,
+    "6": 8,
+    "7": 5,
+    "8": 6,
+    "9": 9
+  },
+  "gaps": {
+    "GET": {
+      "later": 1,
+      "outside_span": 124,
+      "superseded": 120,
+      "to_0.1s": 159,
+      "to_0.5s": 790,
+      "to_1s": 12,
+      "to_2s": 2,
+      "to_30s": 3,
+      "to_5s": 5,
+      "unmatched": 148
+    },
+    "queue_head": {
+      "later": 3,
+      "outside_span": 2,
+      "superseded": 38,
+      "to_0.1s": 55,
+      "to_0.5s": 184,
+      "to_10s": 2,
+      "to_1s": 114,
+      "to_2s": 18,
+      "to_30s": 17,
+      "unmatched": 415
+    }
+  },
+  "get": {
+    "200_canceled": 1010,
+    "206_canceled": 458,
+    "206_completed": 1002,
+    "206_expired": 1
+  },
+  "race_services": 9,
+  "races": {
+    "backup": 345,
+    "backup_waste_bytes": 83913441,
+    "none": 3,
+    "none_waste_bytes": 2142182,
+    "primary": 80,
+    "primary_waste_bytes": 17304338
+  },
+  "totals": {
+    "block_demand_handoff": 2215,
+    "block_race_finished": 428,
+    "block_race_started": 428,
+    "empty_canceled_200": 7,
+    "excluded_handoffs": 3,
+    "excluded_requests": 41,
+    "files": 1076,
+    "local_blocks_reused": 1131,
+    "playback_timing": 2314,
+    "request_finished": 2512,
+    "retained_bytes": 63445988582
+  }
+}

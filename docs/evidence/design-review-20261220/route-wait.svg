@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1050" height="378" viewBox="0 0 1050 378" role="img" aria-labelledby="title desc">
+<title id="title">三组历史回放中每块平均逾期等待</title>
+<desc id="desc">三列均为秒，左两列刻度为零至两秒，右列为零至二十二秒。最快优先在左两列更好，线路骤减时平均等二十点五秒，平滑策略等十二点九四秒。</desc>
+<rect width="1050" height="378" rx="14" fill="#f6f9fc"/>
+<g font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="16" fill="#172a43">
+<text x="24" y="36" font-size="22" font-weight="700">线路骤减时，最快优先失去了优势</text>
+<text x="24" y="64" fill="#43556b">每块平均逾期等待（秒） · 越短越好 · 右列单独使用 0–22 秒刻度</text>
+<text x="24" y="145">历史最快优先</text>
+<text x="24" y="187">平滑函数</text>
+<text x="24" y="229">关闭显式探索</text>
+<text x="24" y="271">更集中分配</text>
+<text x="24" y="313">自适应调温</text>
+<text x="200" y="103" font-weight="600">21 路 · 5 块</text>
+<path d="M200 114v211" stroke="#cbd5df"/><text x="200" y="349" text-anchor="middle" fill="#43556b">0</text>
+<path d="M296 114v211" stroke="#cbd5df"/><text x="296" y="349" text-anchor="middle" fill="#43556b">1</text>
+<path d="M392 114v211" stroke="#cbd5df"/><text x="392" y="349" text-anchor="middle" fill="#43556b">2</text>
+<rect x="200" y="129" width="49.535" height="20" rx="3" fill="#4d6584"/><text x="256.535" y="145">0.516</text>
+<rect x="200" y="171" width="146.249" height="20" rx="3" fill="#00776f"/><text x="353.249" y="187">1.523</text>
+<rect x="200" y="213" width="145.020" height="20" rx="3" fill="#00776f"/><text x="352.020" y="229">1.511</text>
+<rect x="200" y="255" width="132.746" height="20" rx="3" fill="#00776f"/><text x="339.746" y="271">1.383</text>
+<rect x="200" y="297" width="145.116" height="20" rx="3" fill="#00776f"/><text x="352.116" y="313">1.512</text>
+<text x="482" y="103" font-weight="600">7 路 · 5 块</text>
+<path d="M482 114v211" stroke="#cbd5df"/><text x="482" y="349" text-anchor="middle" fill="#43556b">0</text>
+<path d="M578 114v211" stroke="#cbd5df"/><text x="578" y="349" text-anchor="middle" fill="#43556b">1</text>
+<path d="M674 114v211" stroke="#cbd5df"/><text x="674" y="349" text-anchor="middle" fill="#43556b">2</text>
+<rect x="482" y="129" width="0.000" height="20" rx="3" fill="#4d6584"/><text x="489.000" y="145">0.000</text>
+<rect x="482" y="171" width="131.876" height="20" rx="3" fill="#00776f"/><text x="620.876" y="187">1.374</text>
+<rect x="482" y="213" width="124.861" height="20" rx="3" fill="#00776f"/><text x="613.861" y="229">1.301</text>
+<rect x="482" y="255" width="71.575" height="20" rx="3" fill="#00776f"/><text x="560.575" y="271">0.746</text>
+<rect x="482" y="297" width="107.613" height="20" rx="3" fill="#00776f"/><text x="596.613" y="313">1.121</text>
+<text x="764" y="103" font-weight="600">12 路 · 3 块 · 线路骤减</text>
+<path d="M764 114v211" stroke="#cbd5df"/><text x="764" y="349" text-anchor="middle" fill="#43556b">0</text>
+<path d="M860 114v211" stroke="#cbd5df"/><text x="860" y="349" text-anchor="middle" fill="#43556b">11</text>
+<path d="M956 114v211" stroke="#cbd5df"/><text x="956" y="349" text-anchor="middle" fill="#43556b">22</text>
+<rect x="764" y="129" width="178.865" height="20" rx="3" fill="#4d6584"/><text x="949.865" y="145">20.495</text>
+<rect x="764" y="171" width="112.904" height="20" rx="3" fill="#00776f"/><text x="883.904" y="187">12.937</text>
+<rect x="764" y="213" width="112.751" height="20" rx="3" fill="#00776f"/><text x="883.751" y="229">12.919</text>
+<rect x="764" y="255" width="123.011" height="20" rx="3" fill="#00776f"/><text x="894.011" y="271">14.095</text>
+<rect x="764" y="297" width="114.910" height="20" rx="3" fill="#00776f"/><text x="885.910" y="313">13.167</text>
+</g>
+</svg>

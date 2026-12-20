@@ -1,0 +1,161 @@
+{
+  "ranges": {
+    "vsOne": {
+      "2": {"n":120,"median":[0.8796,0.9259],"byRound":[[0.6353,0.5025],[0.9832,0.9866],[0.7915,0.9072],[1.0836,1.1164]],"elapsedMS":[[535.2,1631.7],[614.1,1867.3]],"bothReused":112,"reusedMedian":[0.8663,0.9185],"active":[2,1],"reading":[1.787,1]},
+      "3": {"n":120,"median":[0.8139,0.7854],"byRound":[[0.6011,0.5507],[0.8521,0.9674],[0.8296,0.8676],[0.9928,0.8408]],"elapsedMS":[[557.8,1709.2],[614.1,1867.3]],"bothReused":108,"reusedMedian":[0.749,0.6934],"active":[3,1],"reading":[2.187,1]},
+      "4": {"n":120,"median":[0.753,0.6101],"byRound":[[0.4839,0.3779],[0.9602,1.4785],[0.6706,0.6519],[0.868,0.5311]],"elapsedMS":[[548.4,1762.7],[614.1,1867.3]],"bothReused":104,"reusedMedian":[0.6557,0.4156],"active":[4,1],"reading":[2.384,1]}
+    },
+    "singleVsThree": {
+      "4": {"n":90,"median":[0.9953,0.9911],"byRound":[[0.9522,0.8938],[1.0223,0.99],[1.0012,1.0019]],"elapsedMS":[[328.6,1509.9],[325.2,1522.7]],"bothReused":78,"reusedMedian":[0.9911,0.99],"active":[4,1.163],"reading":[2.695,1]},
+      "6": {"n":90,"median":[0.9858,0.9777],"byRound":[[0.92,0.8856],[1.0067,1.0025],[0.9811,0.999]],"elapsedMS":[[331.1,1550.8],[344.9,1520.9]],"bothReused":72,"reusedMedian":[0.9739,0.9578],"active":[6,2],"reading":[3.947,1.666]},
+      "8": {"n":90,"median":[1.0142,1.0033],"byRound":[[1.0515,0.9866],[0.9335,0.9756],[1.044,1.0327]],"elapsedMS":[[357.1,1591],[356.9,1723.2]],"bothReused":66,"reusedMedian":[1.0332,0.9988],"active":[8,3],"reading":[6.13,2.398]},
+      "12": {"n":90,"median":[1.0109,1.0221],"byRound":[[0.996,0.9813],[1.1583,1.1992],[0.9945,0.9976]],"elapsedMS":[[588.2,1533.3],[593,1546.5]],"bothReused":54,"reusedMedian":[1.0377,1.0172],"active":[12,4],"reading":[10.569,3.567]}
+    },
+    "vsEight": {
+      "12": {"n":480,"median":[1.0573,1.1253],"byRound":[[1.1193,1.2359],[1.019,1.0284],[1.0228,1.0139],[1.1701,1.2398],[1.0408,1.1327]],"elapsedMS":[[333.8,1466.6],[309.8,1447.6]],"bothReused":420,"reusedMedian":[1.0578,1.1308],"active":[12,8],"reading":[8.535,5.503]},
+      "16": {"n":480,"median":[1.1583,1.2551],"byRound":[[1.3025,1.489],[1.1506,1.1682],[1.1082,1.194],[1.0793,1.1073],[1.1074,1.3388]],"elapsedMS":[[484.1,1479.6],[309.8,1447.6]],"bothReused":400,"reusedMedian":[1.1472,1.2551],"active":[16,8],"reading":[11.885,5.503]},
+      "24": {"n":480,"median":[1.7114,3.0021],"byRound":[[1.6258,3.0093],[1.8382,3.2179],[1.1383,1.1874],[2.0745,3.98],[1.6538,3.0512]],"elapsedMS":[[572.6,1507.4],[309.8,1447.6]],"bothReused":359,"reusedMedian":[1.6459,2.817],"active":[24,8],"reading":[18.918,5.503]},
+      "32": {"n":480,"median":[1.9219,3.501],"byRound":[[1.9576,3.393],[1.8414,3.4184],[1.2322,1.6633],[2.0298,3.7386],[2.1166,4.1962]],"elapsedMS":[[619.9,1778.1],[309.8,1447.6]],"bothReused":320,"reusedMedian":[1.769,3.228],"active":[31.999,8],"reading":[25.148,5.503]}
+    }
+  },
+  "history": {
+    "counts": {
+      "attempts": 49853,
+      "busy": 4970,
+      "noPrior": 230,
+      "failed": 463,
+      "partial": 221
+    },
+    "paths": 51,
+    "largestPath": 979,
+    "all": {
+      "n": 4056,
+      "ratio": 0.9176,
+      "plainMAE": 2300.16,
+      "scaledMAE": 8970.22,
+      "plainMedian": 947.04,
+      "scaledMedian": 4018.44,
+      "closer": 3555
+    },
+    "comparisons": {
+      "100": {
+        "pairs": 674,
+        "changed": 208,
+        "scored": 192,
+        "full": 187,
+        "plainFaster": 110,
+        "scaledFaster": 77,
+        "failures": [
+          4,
+          4
+        ],
+        "trialMs": [
+          3314.33,
+          3695.01
+        ]
+      },
+      "250": {
+        "pairs": 1128,
+        "changed": 350,
+        "scored": 324,
+        "full": 309,
+        "plainFaster": 199,
+        "scaledFaster": 110,
+        "failures": [
+          11,
+          9
+        ],
+        "trialMs": [
+          3599.08,
+          4189.44
+        ]
+      },
+      "1000": {
+        "pairs": 2115,
+        "changed": 718,
+        "scored": 643,
+        "full": 576,
+        "plainFaster": 358,
+        "scaledFaster": 218,
+        "failures": [
+          46,
+          51
+        ],
+        "trialMs": [
+          5612.66,
+          6588.52
+        ]
+      },
+      "2000": {
+        "pairs": 2533,
+        "changed": 954,
+        "scored": 848,
+        "full": 743,
+        "plainFaster": 466,
+        "scaledFaster": 277,
+        "failures": [
+          69,
+          85
+        ],
+        "trialMs": [
+          6199.04,
+          7372.04
+        ]
+      }
+    },
+    "soloHistory": {
+      "n": 3203,
+      "ratio": 0.7424,
+      "plainMAE": 3852.55,
+      "scaledMAE": 13936.89,
+      "plainMedian": 2050.36,
+      "scaledMedian": 6579.94,
+      "closer": 2751
+    },
+    "one": {
+      "n": 2465,
+      "ratio": 0.8718,
+      "plainMAE": 2019.35,
+      "scaledMAE": 5112.31,
+      "plainMedian": 932.44,
+      "scaledMedian": 3283.15,
+      "closer": 2120
+    },
+    "several": {
+      "n": 1591,
+      "ratio": 0.9728,
+      "plainMAE": 2735.23,
+      "scaledMAE": 14947.42,
+      "plainMedian": 962.81,
+      "scaledMedian": 5631.86,
+      "closer": 1435
+    },
+    "recent": {
+      "n": 3437,
+      "ratio": 0.8929,
+      "plainMAE": 1994.98,
+      "scaledMAE": 8179.18,
+      "plainMedian": 842.6,
+      "scaledMedian": 3837.04,
+      "closer": 3068
+    },
+    "sustained": {
+      "n": 2239,
+      "ratio": 0.7819,
+      "plainMAE": 2367.12,
+      "scaledMAE": 12071.2,
+      "plainMedian": 965.33,
+      "scaledMedian": 5080.72,
+      "closer": 2129
+    },
+    "excludingLargest": {
+      "n": 3077,
+      "ratio": 0.9191,
+      "plainMAE": 2541.35,
+      "scaledMAE": 9811.49,
+      "plainMedian": 1097.36,
+      "scaledMedian": 4319.52,
+      "closer": 2675
+    }
+  }
+}

@@ -4,6 +4,8 @@
 
 `docs/` 根目录维护现行使用说明、设计和开发约定；按下表选择入口。历史报告记录当时的构建、条件和结果，当前默认值和验收要求以现行文档为准。
 
+[设计取舍](engineering-tradeoffs.md) · [回放与消融](validation/architecture-ablation.md) · [离线复算](../experiments/design-review/README.md) · [维护记录](maintenance.md)
+
 ## 使用与现行设计
 
 | 内容 | 入口 |

@@ -130,14 +130,14 @@ Still Wanna Dance（SWD）是面向 VRChat WannaDance 的视频加速与管理�
 
 **应该给视频留多少空间？** 按可用磁盘空间设置即可。开启视频保留后，SWD 会优先留下常点歌曲的视频，方便下次直接从本机播放。在一份历史点歌样本中，按 60 天半衰期评分，20 GiB 的预算平均能覆盖每天约 51% 的不同歌曲，50 GiB 约为 68%。[查看不同预算的回测结果](docs/research/cache-priority.md)
 
-在一次 1 Mbps 限速的实机测试中，下一首歌还在预加载时，正式播放器接手了同一下载任务，玩家正常切歌并继续播放。冷启动、本地命中、多人同步和退出恢复也都有逐项记录。[慢网切歌实测](docs/acceptance/live-acceptance-20261028-01.md) · [实机验证汇总](docs/live-acceptance-backlog.md)
+**切歌时，预加载的内容还能用吗？** 能。在一次 1 Mbps 限速实测中，播放器接手了尚未完成的预加载，切歌和播放正常。[慢网切歌实测](docs/acceptance/live-acceptance-20261028-01.md) · [实机验证汇总](docs/live-acceptance-backlog.md)
 
 ## 帮助与参与
 
 - [使用指南](docs/console.md) · [队列预加载](docs/queue-prefetch.md) · [升级与备份](docs/packaging.md#覆盖升级与备份)
 - [提交问题或建议](https://github.com/SW26010/still-wanna-dance/issues)时请附操作步骤、预期和实际结果。该页面公开可见，请勿上传诊断包或提交个人信息。
 - 本地排查时，可在「关于 → 使用帮助 → 反馈问题」点击「生成诊断包」。SWD 将 ZIP 保存到当前实例的 `diagnostics/` 目录，在页面显示完整路径，并在资源管理器中选中文件。[诊断包](docs/logging.md#收集诊断信息)可能包含敏感信息，请妥善保管，谨慎分享。
-- [完整文档](docs/README.md)
+- [完整文档](docs/README.md) · [设计取舍](docs/engineering-tradeoffs.md) · [回放与消融](docs/validation/architecture-ablation.md)
 
 <a id="从源码构建"></a>
 

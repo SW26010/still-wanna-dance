@@ -1,0 +1,419 @@
+{
+  "log": {
+    "attempts": {
+      "with_marker": {
+        "3": 85,
+        "4": 6
+      },
+      "without_marker": {
+        "2": 383,
+        "3": 114,
+        "4": 28,
+        "5": 13,
+        "6": 5
+      }
+    },
+    "days": {
+      "2026-12-12": {
+        "beyond_two": 7,
+        "chains": 48,
+        "failed": 49,
+        "joined": 1987,
+        "readable": 48,
+        "repeated_failures": 7
+      },
+      "2026-12-13": {
+        "beyond_two": 150,
+        "chains": 454,
+        "failed": 566,
+        "joined": 2392,
+        "readable": 542,
+        "repeated_failures": 150
+      },
+      "2026-12-14": {
+        "beyond_two": 19,
+        "chains": 21,
+        "failed": 23,
+        "joined": 1912,
+        "readable": 23
+      },
+      "2026-12-15": {
+        "beyond_two": 2,
+        "chains": 15,
+        "failed": 17,
+        "joined": 1062,
+        "readable": 16
+      },
+      "2026-12-16": {
+        "beyond_two": 8,
+        "chains": 20,
+        "failed": 21,
+        "joined": 2054,
+        "readable": 20,
+        "repeated_failures": 2
+      },
+      "2026-12-17": {
+        "beyond_two": 24,
+        "chains": 25,
+        "failed": 27,
+        "joined": 1850,
+        "readable": 27
+      },
+      "2026-12-18": {
+        "beyond_two": 26,
+        "chains": 35,
+        "failed": 35,
+        "joined": 2080,
+        "readable": 35,
+        "repeated_failures": 1
+      },
+      "2026-12-19": {
+        "beyond_two": 15,
+        "chains": 16,
+        "failed": 16,
+        "joined": 1829,
+        "readable": 16
+      }
+    },
+    "delays": {
+      "after_failure": [
+        727,
+        5168.5,
+        34037.3
+      ],
+      "after_second_failure": [
+        160,
+        4379.5,
+        37844.1
+      ],
+      "dispatch_skew": [
+        15166,
+        0.0,
+        0.5
+      ],
+      "first_failure": [
+        634,
+        10156.6,
+        30000.9
+      ],
+      "next_start": [
+        634,
+        0.54,
+        1.32
+      ],
+      "remaining": [
+        634,
+        5168.5,
+        34037.3
+      ],
+      "to_readable": [
+        634,
+        24084.3,
+        55819.5
+      ],
+      "with_dispatch_logging": [
+        104,
+        4404.0,
+        27273.0
+      ],
+      "without_dispatch_logging": [
+        476,
+        3765.3,
+        30287.7
+      ]
+    },
+    "first_seconds": {
+      "10": 1,
+      "13": 1,
+      "15": 1,
+      "16": 2,
+      "19": 1,
+      "2": 2,
+      "20": 93,
+      "30": 219,
+      "5": 314
+    },
+    "majority_ms": [
+      171.52,
+      3787.85
+    ],
+    "majority_over_3s": 2,
+    "majority_pairs": 33,
+    "max_failed_probability": 0.0019377,
+    "outcomes": {
+      "all": {
+        "failed": 754,
+        "full": 13492,
+        "other": 920
+      },
+      "lowest": {
+        "full": 65,
+        "other": 3
+      },
+      "majority": {
+        "full": 33,
+        "other": 1
+      },
+      "prior_first": {
+        "full": 37,
+        "other": 1
+      },
+      "prior_ten": {
+        "failed": 3,
+        "full": 154,
+        "other": 9
+      }
+    },
+    "previous_leaders": [
+      [
+        1,
+        23,
+        195.3,
+        34,
+        374.9,
+        62
+      ],
+      [
+        2,
+        1,
+        1118.9,
+        4,
+        5043.7,
+        288
+      ],
+      [
+        3,
+        1,
+        1020.8,
+        6,
+        328.5,
+        1
+      ],
+      [
+        4,
+        6,
+        723.3,
+        45,
+        993.6,
+        1
+      ],
+      [
+        5,
+        45,
+        289.1,
+        80,
+        528.9,
+        1
+      ],
+      [
+        6,
+        80,
+        422.1,
+        21,
+        452.3,
+        1
+      ],
+      [
+        12,
+        3,
+        547.9,
+        191,
+        420.8,
+        1
+      ],
+      [
+        13,
+        191,
+        404.3,
+        9,
+        280.5,
+        1
+      ],
+      [
+        14,
+        9,
+        368.3,
+        13,
+        261.2,
+        11
+      ],
+      [
+        15,
+        2,
+        1176.7,
+        2,
+        1985.2,
+        92
+      ],
+      [
+        16,
+        2,
+        798.0,
+        1,
+        2388.6,
+        57
+      ],
+      [
+        17,
+        76,
+        518.9,
+        39,
+        272.2,
+        1
+      ],
+      [
+        18,
+        39,
+        170.6,
+        41,
+        267.2,
+        1
+      ]
+    ],
+    "prior_ten_cases": [
+      {
+        "attempts": [
+          [
+            -0.01,
+            14965.5,
+            -1
+          ],
+          [
+            14965.43,
+            19355.5,
+            1
+          ]
+        ],
+        "distinct_ips": 2,
+        "prior": [
+          3,
+          1,
+          1422.7
+        ],
+        "probability": 0.000992,
+        "ready_ms": 19355.5,
+        "retry_ms": null
+      },
+      {
+        "attempts": [
+          [
+            -0.07,
+            30000.9,
+            -1
+          ],
+          [
+            30001.44,
+            31190.9,
+            0
+          ],
+          [
+            31190.89,
+            34232.1,
+            1
+          ]
+        ],
+        "distinct_ips": 3,
+        "prior": [
+          7,
+          1,
+          1827.3
+        ],
+        "probability": 0.000942,
+        "ready_ms": 34232.7,
+        "retry_ms": 31190.9
+      },
+      {
+        "attempts": [
+          [
+            -0.03,
+            30000.1,
+            -1
+          ],
+          [
+            30000.62,
+            33862.6,
+            1
+          ]
+        ],
+        "distinct_ips": 2,
+        "prior": [
+          9,
+          1,
+          1904.0
+        ],
+        "probability": 0.000977,
+        "ready_ms": 33863.1,
+        "retry_ms": null
+      }
+    ],
+    "readable_by_ms": {
+      "1000": 24,
+      "10000": 570,
+      "3000": 143,
+      "30000": 672,
+      "5000": 351
+    },
+    "slowest_majority": {
+      "age_ms": 10916.6,
+      "current_ms": 21528.2,
+      "last_ms": 124.25,
+      "probability": 0.56545,
+      "ready_ms": 21529.0
+    },
+    "totals": {
+      "bounded": 15168,
+      "distinct_ips": 634,
+      "first_ip_changed": 634,
+      "full_sample": 13419,
+      "initial_events": 15175,
+      "no_sample": 27,
+      "race_backup": 48,
+      "race_primary": 5,
+      "sample_within_10ms": 13347,
+      "serial_readable": 674,
+      "sessions_with_initial": 9,
+      "shifted_candidates": 0,
+      "with_dispatch_logging": 106,
+      "without_dispatch_logging": 486
+    },
+    "windows": {
+      "10": {
+        "chains": 634,
+        "failures": 754,
+        "joined": 15166
+      },
+      "2": {
+        "chains": 623,
+        "failures": 753,
+        "joined": 15131
+      },
+      "25": {
+        "chains": 593,
+        "failures": 754,
+        "joined": 15166
+      }
+    }
+  },
+  "trial": {
+    "age_ms": 812.2,
+    "baseline_success": 23,
+    "elapsed_ms": [
+      30012.06,
+      1691.87,
+      779.54
+    ],
+    "failure_round": 22,
+    "leader_picks": 17,
+    "leader_success": 16,
+    "prior_ms": [
+      2104.74,
+      1877.82,
+      2118.8,
+      2048.96
+    ],
+    "probability": 0.895047,
+    "rounds": 24,
+    "skew_us": 89,
+    "timeout_body": 950432
+  }
+}

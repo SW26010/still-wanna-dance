@@ -1,5 +1,7 @@
 # 在途块升级为 Blocking 时，双路竞速的收益边界
 
+可用[公开统计](../evidence/design-review-20261220/race.json)复算 32 次轨迹回放和九组共享出口模拟的策略均值差。[后续日志复核](../validation/architecture-ablation.md#第二条连接的代价)另列实际竞速交付方和废弃字节。
+
 **阶段决定（2026-12-09）。** 普通直连块在途升为 Blocking 时，有合格备选就立即竞速。后文的“现行条件评分”和“生产评分”都是本次取舍之前的试验基线。它们在模拟的共享瓶颈中保护了其他请求，业务日志尚不能量化这类瓶颈的发生率。当前实现接受多读正文的代价，移除了剩余时间和出口争用评分。[当前运行规则](../download-upstream-routing.md#在途块升级为-blocking)
 
 直接竞速的入口回归涵盖旧路只剩一个字节、仍在等待响应头、任一路先失败和重复读者共用同一个块名额。定向回归连续五轮通过，下载执行和调度两包的完整测试与 Windows 定向竞态检测通过。[下载入口回归](../../internal/cacheproxy/block_promotion_race_test.go) · [调度晋升回归](../../internal/blocksched/reads_test.go)

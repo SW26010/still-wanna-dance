@@ -1,0 +1,139 @@
+{
+  "counts": {
+    "prefetch": 510,
+    "linked": 510,
+    "samples": 25253,
+    "startedBehind": 16615,
+    "stillBehind": 16235,
+    "restartedBeforeResponse": 4
+  },
+  "all": {
+    "blocks": 15806,
+    "covered": 13929,
+    "hits": 1924,
+    "media": 336,
+    "coveredMedia": 293,
+    "delayMedianMs": 372848
+  },
+  "bySession": [
+    [
+      335,
+      280
+    ],
+    [
+      515,
+      342
+    ],
+    [
+      611,
+      598
+    ],
+    [
+      631,
+      499
+    ],
+    [
+      835,
+      724
+    ],
+    [
+      967,
+      925
+    ],
+    [
+      1159,
+      994
+    ],
+    [
+      1177,
+      1053
+    ],
+    [
+      1213,
+      830
+    ],
+    [
+      1289,
+      1111
+    ],
+    [
+      1322,
+      1113
+    ],
+    [
+      1335,
+      1219
+    ],
+    [
+      1345,
+      1305
+    ],
+    [
+      1523,
+      1445
+    ],
+    [
+      1549,
+      1491
+    ]
+  ],
+  "distinctBlocks": 15802,
+  "second": {
+    "blocks": 13191,
+    "covered": 11684,
+    "hits": 1564,
+    "media": 329,
+    "coveredMedia": 289,
+    "delayMedianMs": 361573
+  },
+  "later": {
+    "blocks": 2615,
+    "covered": 2245,
+    "hits": 360,
+    "media": 148,
+    "coveredMedia": 128,
+    "delayMedianMs": 448899
+  },
+  "byAhead": {
+    "300": {
+      "blocks": 126,
+      "covered": 88,
+      "hits": 0,
+      "media": 15,
+      "coveredMedia": 11,
+      "delayMedianMs": 257918
+    },
+    "400": {
+      "blocks": 756,
+      "covered": 660,
+      "hits": 47,
+      "media": 58,
+      "coveredMedia": 50,
+      "delayMedianMs": 312195
+    },
+    "450": {
+      "blocks": 1035,
+      "covered": 914,
+      "hits": 137,
+      "media": 96,
+      "coveredMedia": 83,
+      "delayMedianMs": 363898
+    },
+    "500": {
+      "blocks": 13889,
+      "covered": 12267,
+      "hits": 1740,
+      "media": 327,
+      "coveredMedia": 286,
+      "delayMedianMs": 378563
+    }
+  },
+  "awayFromUpdates": {
+    "blocks": 14764,
+    "covered": 13012,
+    "hits": 1817,
+    "media": 331,
+    "coveredMedia": 291,
+    "delayMedianMs": 372243
+  }
+}

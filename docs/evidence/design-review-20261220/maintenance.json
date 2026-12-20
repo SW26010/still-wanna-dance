@@ -1,0 +1,173 @@
+{
+  "changes": {
+    "138076a8": {
+      "docs_files": 3,
+      "source_added": 66,
+      "source_files": 4,
+      "source_removed": 85,
+      "test_added": 41,
+      "test_files": 2,
+      "test_removed": 103
+    },
+    "310de851": {
+      "docs_files": 2,
+      "source_added": 2,
+      "source_files": 1,
+      "source_removed": 3,
+      "test_added": 16,
+      "test_files": 2,
+      "test_removed": 12
+    },
+    "874fd12c": {
+      "docs_files": 2,
+      "source_added": 162,
+      "source_files": 8,
+      "source_removed": 13,
+      "test_added": 166,
+      "test_files": 3,
+      "test_removed": 0
+    },
+    "aed2f8c4": {
+      "source_added": 285,
+      "source_files": 27,
+      "source_removed": 936,
+      "test_added": 840,
+      "test_files": 95,
+      "test_removed": 1515
+    }
+  },
+  "history": {
+    "cmd/still-wanna-dance-console": {
+      "added": 77,
+      "commits": 4,
+      "removed": 102
+    },
+    "cmd/still-wanna-dance-replay": {
+      "added": 3,
+      "commits": 1,
+      "removed": 0
+    },
+    "internal/applog": {
+      "added": 23,
+      "commits": 3,
+      "removed": 25
+    },
+    "internal/apppaths": {
+      "added": 4,
+      "commits": 1,
+      "removed": 3
+    },
+    "internal/blocksched": {
+      "added": 411,
+      "commits": 7,
+      "removed": 256
+    },
+    "internal/buildinfo": {
+      "added": 1,
+      "commits": 1,
+      "removed": 1
+    },
+    "internal/cacheproxy": {
+      "added": 5633,
+      "commits": 47,
+      "removed": 2130
+    },
+    "internal/catalogmeta": {
+      "added": 26,
+      "commits": 3,
+      "removed": 94
+    },
+    "internal/catalogsync": {
+      "added": 18,
+      "commits": 1,
+      "removed": 8
+    },
+    "internal/console": {
+      "added": 2647,
+      "commits": 49,
+      "removed": 963
+    },
+    "internal/desktop": {
+      "added": 281,
+      "commits": 10,
+      "removed": 128
+    },
+    "internal/legal": {
+      "added": 1,
+      "commits": 1,
+      "removed": 1
+    },
+    "internal/playbacksource": {
+      "added": 92,
+      "commits": 2,
+      "removed": 10
+    },
+    "internal/proxyengine": {
+      "added": 11,
+      "commits": 1,
+      "removed": 4
+    },
+    "internal/upstreamcheck": {
+      "added": 243,
+      "commits": 7,
+      "removed": 370
+    },
+    "internal/upstreamnet": {
+      "added": 1199,
+      "commits": 5,
+      "removed": 64
+    },
+    "internal/upstreamrequest": {
+      "added": 425,
+      "commits": 11,
+      "removed": 126
+    },
+    "internal/upstreamstate": {
+      "added": 808,
+      "commits": 8,
+      "removed": 669
+    },
+    "internal/vrclog": {
+      "added": 913,
+      "commits": 12,
+      "removed": 197
+    }
+  },
+  "tags": {
+    "v1.2.3": {
+      "revision": "d7be45246d572567935a288e5a9ec34d60ec660a",
+      "source_files": 305,
+      "source_lines": 39619,
+      "test_files": 495,
+      "test_lines": 84751
+    },
+    "v1.5.0": {
+      "revision": "fc21306175964fe211a8e65c089424f1d4f2ae65",
+      "source_files": 314,
+      "source_lines": 42333,
+      "test_files": 497,
+      "test_lines": 89731
+    },
+    "v1.6.0": {
+      "revision": "36f5933ebe289743445403956a6abffc6d0bdf14",
+      "source_files": 320,
+      "source_lines": 44763,
+      "test_files": 499,
+      "test_lines": 92383
+    },
+    "v1.6.3": {
+      "revision": "1ee5ffc970f77c5d09e8eb5475fff8f9c8129241",
+      "source_files": 322,
+      "source_lines": 44814,
+      "test_files": 500,
+      "test_lines": 92553
+    },
+    "v1.7.0-rc.2": {
+      "revision": "874fd12c282f2f035adeb07269cba371efbb7e8d",
+      "source_files": 331,
+      "source_lines": 47284,
+      "test_files": 511,
+      "test_lines": 95985
+    }
+  }
+}

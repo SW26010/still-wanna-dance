@@ -2523,6 +2523,13 @@
       "bytes": 1325521,
       "sha256": "a170373b53f231f5d19aee5a8419cf313ba282f39d4c61c7830e2f437f9a9496",
       "reason": "离线 WebUI 在桌面侧栏展开和收起时同步调整正文宽度，两个方向使用相同的减速曲线。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1325896,
+      "sha256": "f7ce921f97413039c23dd8a0b19f2136974b991ac0ed9ed027f84ff62470e0c7",
+      "reason": "离线 WebUI 同步伸缩视频需求时间轴和标题，曲库标签切换及封面与列表切换复用导航动效。"
     }
   ]
 }

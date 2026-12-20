@@ -9,11 +9,10 @@ type Props = {
   onPick: (blocks: BlockView[], x: number, y: number, pinned: boolean, target: HTMLCanvasElement) => void;
   onLeave: (event: MouseEvent<HTMLElement>) => void;
 };
-export function BlockDemandView({ showHeading, ...props }: Props & { showHeading: boolean }) {
+export function BlockDemandView(props: Props) {
   const focus = useFocusRecovery();
   const demands = props.data.demandRows;
   return <section {...focus} tabIndex={-1} className="block-demand-view" aria-label="视频需求视图">
-    <div className="demand-view-heading" hidden={!showHeading}><Text weight="semibold" size={300}>需求视图</Text><Caption1>{demands.length} 项需求</Caption1></div>
     {demands.length ? <div className="demand-list" role="list" aria-label="视频需求列表">
       {demands.map((demand, index) => <DemandRow key={demand.id} {...props} demand={demand} position={index + 1} total={demands.length} />)}
     </div> : <p className="demand-empty">当前没有使用需求。</p>}

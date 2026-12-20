@@ -57,6 +57,46 @@ async function setup(page: Page, count = 48) {
   return { ...api, at, blocks, emit, detail, streams, totalStreams, panel, canvas, viewport, axis, xAt, open, hidePanel };
 }
 
+test('timeline clips the full canvas and heading together until collapse finishes', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const f = await setup(page);
+  const fold = f.panel.locator('#block-timeline-content');
+  await expect(f.panel.getByText('状态展示：更新中', {exact:true})).toBeVisible();
+  await expect(fold).toBeAttached();
+  const measureMidpoint = async (name: string) => {
+    const sizes = await f.panel.getByRole('button',{name}).evaluate(async button => {
+      const region = document.getElementById('block-timeline-content')!;
+      button.click();
+      await Promise.resolve();
+      const motion = region.getAnimations().find(a => a instanceof CSSTransition && a.transitionProperty === 'grid-template-rows');
+      if (!motion) throw Error('Missing timeline transition');
+      const duration = Number(motion.effect!.getTiming().duration);
+      motion.currentTime = duration / 2;
+      const canvas = region.querySelector('canvas')!.offsetHeight;
+      const heading = region.querySelector<HTMLElement>('.demand-view-heading')!.offsetHeight;
+      const clipped = region.offsetHeight;
+      const full = region.querySelector('.timeline-body')!.scrollHeight;
+      motion.finish();
+      return {duration, canvas, heading, clipped, full};
+    });
+    expect(sizes.duration).toBe(200);
+    expect(sizes.clipped).toBeGreaterThan(0);
+    expect(sizes.clipped).toBeLessThan(sizes.full);
+    return {canvas: sizes.canvas, heading: sizes.heading};
+  };
+  const opening = await measureMidpoint('展开时间轴视图');
+  const expanded = await fold.evaluate(region => ({
+    canvas: region.querySelector('canvas')!.offsetHeight,
+    heading: region.querySelector<HTMLElement>('.demand-view-heading')!.offsetHeight,
+  }));
+  expect(expanded.canvas).toBeGreaterThan(0);
+  expect(expanded.heading).toBeGreaterThan(0);
+  expect(opening).toEqual(expanded);
+  expect(await measureMidpoint('收起时间轴视图')).toEqual(expanded);
+  await expect(fold).toBeHidden();
+  await expect(f.canvas).toBeHidden();
+});
+
 test('block details use engine byte offsets for custom sizes and tails', async ({ page }) => {
   const f = await setup(page, 1);
   const tail = block(2, f.at, { byteOffset: 1048576, bytes: 123, totalBlocks: 3 }); // 512 KiB blocks.
@@ -1702,11 +1742,12 @@ test('untimed spacing adapts to width and count, caps overlap and releases overf
   await expect.poll(async () => (await readPaint()).length).toBe(12);
   paint = await readPaint(); expect(paint[0].x).toBe(24); expect(paint[1].x - paint[0].x).toBe(22);
   expect(await f.canvas.evaluate(c => c.clientHeight)).toBe(canvasHeight);
-  const gap = await f.panel.evaluate(panel => {
+  const gaps = await f.panel.evaluate(panel => {
     const canvas = panel.querySelector('.timeline-canvas')!.getBoundingClientRect(), list = panel.querySelector('.block-demand-view')!.getBoundingClientRect();
-    return list.top - canvas.bottom;
+    const heading = panel.querySelector('.demand-view-heading')!.getBoundingClientRect();
+    return [heading.top - canvas.bottom, list.top - heading.bottom];
   });
-  expect(gap).toBe(0);
+  expect(gaps).toEqual([0,0]);
   await expect(f.panel.getByRole('slider')).toHaveCount(0);
 });
 

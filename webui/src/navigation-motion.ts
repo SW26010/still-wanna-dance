@@ -36,6 +36,11 @@ export function useNavigationIndicator(layout: RefObject<HTMLElement | null>, se
   }, [layout, selected, visible]);
 }
 
+function fadeIn(body: HTMLElement) {
+  const fade = body.animate([{opacity: 0.15}, {opacity: 1}], {duration, easing: 'cubic-bezier(.25,.1,.5,1)'});
+  return () => fade.cancel();
+}
+
 export function usePageMotion(main: RefObject<HTMLElement | null>, page: string) {
   const previous = useRef(page);
   useLayoutEffect(() => {
@@ -43,13 +48,12 @@ export function usePageMotion(main: RefObject<HTMLElement | null>, page: string)
     previous.current = page;
     if (reducedMotion()) return;
     const body = main.current?.querySelector<HTMLElement>(':scope > [data-page-body]:not([hidden])');
-    const fade = body?.animate([{opacity: 0.15}, {opacity: 1}], {duration, easing: 'cubic-bezier(.25,.1,.5,1)'});
-    return () => fade?.cancel();
+    if (body) return fadeIn(body);
   }, [main, page]);
 }
 
 // Follow the rendered tab order for clicks, keyboard selection and history navigation.
-export function useTabMotion(activeId: string | null) {
+export function useTabMotion(activeId: string | null, layout?: string) {
   const previous = useRef<string | null>(null);
   useLayoutEffect(() => {
     const fromId = previous.current;
@@ -60,10 +64,11 @@ export function useTabMotion(activeId: string | null) {
     const panelId = to?.getAttribute('aria-controls');
     const panel = panelId && document.getElementById(panelId);
     if (!from || !to || !panel) return;
+    if (from === to) return fadeIn(panel);
     const forward = from.compareDocumentPosition(to) & Node.DOCUMENT_POSITION_FOLLOWING;
     const offset = forward ? tokens.spacingHorizontalM : `calc(-1 * ${tokens.spacingHorizontalM})`;
     const slide = panel.animate([{transform: `translateX(${offset})`}, {transform: 'translateX(0)'}],
       {duration, easing: motionTokens.curveDecelerateMax});
     return () => slide.cancel();
-  }, [activeId]);
+  }, [activeId, layout]);
 }

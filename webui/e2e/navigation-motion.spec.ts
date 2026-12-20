@@ -20,6 +20,10 @@ for (const reducedMotion of ['no-preference','reduce'] as const) {
           seen.add(animation);
           const first=effect.getKeyframes()[0];
           if(target.matches('[role=tabpanel]')){
+            if(first.opacity!==undefined){
+              records.push([target.id,'fade',first.opacity,effect.getTiming().duration].join(':'));
+              continue;
+            }
             // Resolve the first frame's var()/calc() in the same theme without sampling the moving panel.
             const probe=document.createElement('span');
             probe.style.cssText='position:absolute;visibility:hidden;animation:none;transition:none';
@@ -32,7 +36,7 @@ for (const reducedMotion of ['no-preference','reduce'] as const) {
           if(target.matches('[data-page-body]'))records.push('page:'+first.opacity);
           if(target.matches('.fui-NavItem')&&effect.pseudoElement==='::after')records.push('indicator');
         }
-      }).observe(document.body,{subtree:true,attributes:true,attributeFilter:['aria-current','hidden','aria-selected']});
+      }).observe(document.body,{subtree:true,attributes:true,attributeFilter:['aria-current','hidden','aria-selected','aria-label']});
       return records;
     });
     await page.getByRole('tab',{name:'存储',exact:true}).click();
@@ -42,11 +46,17 @@ for (const reducedMotion of ['no-preference','reduce'] as const) {
     const help=page.getByRole('tab',{name:'使用帮助',exact:true});
     await help.click();
     await expect(help).toHaveAttribute('aria-selected','true');
+    await navigate(page,'曲库');
+    await page.getByRole('tab',{name:'按资源'}).click();
+    await page.getByRole('tab',{name:'按歌曲'}).click();
+    for(const name of ['切换到列表视图','切换到封面视图'])await page.getByRole('button',{name}).click();
     const records=await motions.jsonValue();
     expect(records.sort()).toEqual(reducedMotion==='reduce'?[]:[
       'settings-panel-storage:12:opaque:200',
       'settings-panel-application:-12:opaque:200',
       'about-panel:12:opaque:200','indicator','page:0.15',
+      'library-results:12:opaque:200','library-results:-12:opaque:200','indicator','page:0.15',
+      'library-results:fade:0.15:200','library-results:fade:0.15:200',
     ].sort());
   });
 }

@@ -1,6 +1,6 @@
-import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Badge, Button, Caption1, Card, CardHeader, CardPreview, Popover, PopoverSurface, Spinner, Subtitle2, Text, ToggleButton, Tooltip } from '@fluentui/react-components';
-import { ArrowStepInRight16Regular, ChevronDown20Regular, ChevronLeft20Regular, ChevronRight20Regular, Dismiss20Regular, LayerDiagonal16Regular, Pin20Regular, ZoomIn16Regular, ZoomOut16Regular } from '@fluentui/react-icons';
+import { ArrowStepInRight16Regular, ChevronLeft20Regular, ChevronRight20Regular, Dismiss20Regular, LayerDiagonal16Regular, Pin20Regular, ZoomIn16Regular, ZoomOut16Regular } from '@fluentui/react-icons';
 import { scaleLinear } from 'd3-scale';
 import { select } from 'd3-selection';
 import { zoom, zoomIdentity, zoomTransform } from 'd3-zoom';
@@ -54,7 +54,7 @@ export function BlockTimeline({ visible }: { visible: boolean }) {
       <Text className="block-demand-cache">缓存 {app.stopped || cacheBytes == null ? '—' : cacheBytes < 1073741824 ? `${(cacheBytes / 1048576).toFixed(1)} MiB` : gib(cacheBytes)}</Text>
       {prefetchFailures > 0 && <Caption1 role="status">队列预加载：{prefetchFailures} 首失败，自动重试</Caption1>}
       <Caption1 className="block-demand-capacity">块任务 {taskCounts ? taskCounts.used.toLocaleString() : '—'} / {data?.capacity || 4096} | 下载 {taskCounts ? taskCounts.active : '—'} / {app.status.data?.activeSettings.downloadConcurrencySoftLimit ?? '—'}</Caption1>
-    </div>} action={<Tooltip content={toggleLabel} relationship="label"><Button size="small" appearance="subtle" icon={expanded ? <ChevronDown20Regular /> : <ChevronRight20Regular />} aria-label={toggleLabel} aria-expanded={expanded} aria-controls="block-timeline-content" onClick={() => setExpanded(value => !value)} /></Tooltip>} />
+    </div>} action={<Tooltip content={toggleLabel} relationship="label"><Button size="small" appearance="subtle" icon={<ChevronRight20Regular className="timeline-chevron" />} aria-label={toggleLabel} aria-expanded={expanded} aria-controls="block-timeline-content" onClick={() => setExpanded(value => !value)} /></Tooltip>} />
     {data && <CardPreview><TimelineViewport data={data} active={active} expanded={expanded} /></CardPreview>}
   </Card></div>;
 }
@@ -98,8 +98,24 @@ const TimelineViewport = memo(function TimelineViewport({ data, active, expanded
   const [reducedMotion, setReducedMotion] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [paintTime, setPaintTime] = useState(data.at);
   const [palette, setPalette] = useState<TimelinePalette>();
-  const timed = useMemo(() => indexTimed(expanded ? data.blocks.values() : []), [data.blocks, expanded]);
-  const untimed = useMemo(() => expanded ? [...data.blocks.values()].filter(b => !b.at).sort((a, b) => a.resource.localeCompare(b.resource) || a.block - b.block) : [], [data.blocks, expanded]);
+  // Stop painting immediately, but keep the canvas and heading at full height until the fold finishes.
+  const fold = useRef<HTMLDivElement>(null);
+  const [retained, setRetained] = useState(expanded);
+  const present = expanded || retained;
+  useLayoutEffect(() => {
+    if (expanded) { setRetained(true); return; }
+    const transition = fold.current?.getAnimations().find(a => a instanceof CSSTransition && a.transitionProperty === 'grid-template-rows');
+    if (!transition) { setRetained(false); return; }
+    const release = () => setRetained(false);
+    transition.addEventListener('finish', release);
+    transition.addEventListener('cancel', release);
+    return () => {
+      transition.removeEventListener('finish', release);
+      transition.removeEventListener('cancel', release);
+    };
+  }, [expanded]);
+  const timed = useMemo(() => indexTimed(present ? data.blocks.values() : []), [data.blocks, present]);
+  const untimed = useMemo(() => present ? [...data.blocks.values()].filter(b => !b.at).sort((a, b) => a.resource.localeCompare(b.resource) || a.block - b.block) : [], [data.blocks, present]);
   const untimedBounds = untimedLayout(width, untimed.length, blockSize), visibleUntimedOffset = Math.min(untimedOffset, untimedBounds.maxOffset);
   const latest = useRef({ data, active, expanded, view, timed, untimed, untimedOffset: visibleUntimedOffset, selection, width, palette, reducedMotion, blockSize, layers });
   latest.current = { data, active, expanded, view, timed, untimed, untimedOffset: visibleUntimedOffset, selection, width, palette, reducedMotion, blockSize, layers };
@@ -367,7 +383,8 @@ const TimelineViewport = memo(function TimelineViewport({ data, active, expanded
   const { center, span } = viewAt(view, data.at, data.downloadGraceMS);
   const followingNow = view.follow && view.offset === 0;
   return <div {...focus} tabIndex={-1} className="block-timeline" data-follow={view.follow} data-span={Math.round(span)} data-center={Math.round(center)} data-block-size={blockSize} data-layers={layers ? 3 : 1}>
-    <div id="block-timeline-content" hidden={!expanded}>
+    <div id="block-timeline-content" ref={fold} inert={!expanded}>
+    <div className="timeline-body" hidden={!present}>
     <div className="timeline-toolbar" hidden={!data.blocks.size}>
       <div className="timeline-legend">
         {timed.length > 0 && <>
@@ -396,8 +413,10 @@ const TimelineViewport = memo(function TimelineViewport({ data, active, expanded
       </div>
     </div>
     <canvas ref={canvas} hidden={!data.blocks.size} className="timeline-canvas" style={{ height: timelineLayout(layers, !!timed.length, !!untimed.length, blockSize).height }} tabIndex={0} role="group" aria-label={`块需求${timed.length ? '时间轴' : '列表'}，${data.blocks.size} 个块，${timed.length && layers ? '三层' : '单层'}。左右键选择块，Home 和 End 跳到首尾，${timed.length ? '加减号缩放，' : ''}Escape 关闭详情。`} onPointerMove={event => pointer(event)} onPointerLeave={scheduleClose} onClick={event => pointer(event, true)} onKeyDown={navigate} />
+    {!empty && <div className="demand-view-heading"><Text weight="semibold" size={300}>需求视图</Text><Caption1>{data.demandRows.length} 项需求</Caption1></div>}
     </div>
-    {palette && <BlockDemandView showHeading={expanded && !empty} data={data} size={blockSize} palette={palette} active={active} reducedMotion={reducedMotion} selected={selectedID} onLeave={scheduleClose} onPick={(blocks, x, y, pinned, target) => {
+    </div>
+    {palette && <BlockDemandView data={data} size={blockSize} palette={palette} active={active} reducedMotion={reducedMotion} selected={selectedID} onLeave={scheduleClose} onPick={(blocks, x, y, pinned, target) => {
       demandHover.current = { ids: blocks.map(b => b.id), target };
       if (!active || selection?.pinned && !pinned) return;
       clearHoverTimers();

@@ -2,6 +2,7 @@ import {StorageConfirmationNotice} from './storage-directory';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Badge,Button,Field,SearchBox,Link,MenuItem,Select,Tab,TabList,Table,TableHeader,TableRow,TableHeaderCell,TableBody,TableCell,TableCellLayout,Text,ToggleButton,Tooltip,tokens,useRestoreFocusTarget} from '@fluentui/react-components';
 import {useApp,useFocusRecovery,useResource,useRunToggle} from './hooks';
+import {useTabMotion} from './navigation-motion';
 import {usePageFeedback} from './page-feedback';
 import {APIError,request} from './api';
 import {Feedback,Notification,RecordDetails} from './ui';
@@ -52,6 +53,7 @@ function LibraryView({visible,anchor,browserAnchor,onNavigate}:{visible:boolean;
   };
   const [pending,setPending]=useState(false);
   const [list,toggleCovers]=useRunToggle('swd-library-list-run'),covers=!list;
+  useTabMotion(visible?'library-tab-'+view:null,view==='songs'&&covers?'covers':'list');
   const [coverDetails,setCoverDetails]=useState<string>();
   const history=useVRCX();
   const [preview,setPreview]=useState<PreviewSelection>();
@@ -189,7 +191,7 @@ function LibraryView({visible,anchor,browserAnchor,onNavigate}:{visible:boolean;
         <div className="actions"><Button disabled={history.locked} onClick={()=>void importHistory()}>导入历史</Button><Button disabled={history.locked} onClick={()=>void history.dismiss()}>忽略</Button></div>
         {history.pending&&<p role="status">正在处理 VRCX 历史…</p>}
       </Feedback><Feedback error>{history.message}</Feedback></div>}
-      <div className="toolbar spread"><div className="inline library-view-options"><TabList aria-label="曲库视图" selectedValue={view} onTabSelect={(_,v)=>navigate({view:v.value==='resources'?'resources':'songs',offset:0,filter:'',sort:'score',direction:'descending'})}><Tab id="library-tab-songs" aria-controls="library-results" value="songs">按歌曲</Tab><Tab id="library-tab-resources" aria-controls="library-results" value="resources">按资源</Tab></TabList>
+      <div className="toolbar spread"><div className="inline library-view-options"><TabList className="page-tabs" aria-label="曲库视图" selectedValue={view} onTabSelect={(_,v)=>navigate({view:v.value==='resources'?'resources':'songs',offset:0,filter:'',sort:'score',direction:'descending'})}><Tab id="library-tab-songs" aria-controls="library-results" value="songs">按歌曲</Tab><Tab id="library-tab-resources" aria-controls="library-results" value="resources">按资源</Tab></TabList>
         <Tooltip content={covers?'切换到列表视图':'切换到封面视图'} relationship="label"><Button size="small" appearance="subtle" className={view==='songs'?undefined:'library-view-toggle-hidden'} icon={covers?<TextBulletListRegular/>:<GridRegular/>} aria-label={covers?'切换到列表视图':'切换到封面视图'} aria-controls="library-results" onClick={toggleCovers}/></Tooltip></div>
       <form className="inline library-search" onSubmit={e=>{e.preventDefault();navigate({q:search.trim(),filter,offset:0});if(query.q===search.trim()&&query.filter===filter&&offset===0)page.refresh();}}>
         <div className="inline library-search-query">

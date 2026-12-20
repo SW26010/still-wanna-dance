@@ -158,7 +158,15 @@ form.actions { align-items: flex-end; }
 /* Let the column shrink below the canvas's previously measured pixel width. */
 .block-demand-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacingVerticalS); padding: var(--spacingVerticalS) var(--spacingHorizontalM); }
 .demand-view-heading, .demand-row-heading { display: flex; align-items: center; gap: var(--spacingHorizontalS); min-width: 0; }
-.demand-view-heading { justify-content: space-between; }
+.demand-view-heading { justify-content: space-between; padding: var(--spacingVerticalS) var(--spacingHorizontalM) 0; }
+#block-timeline-content { display: grid; grid-template-rows: 1fr; }
+#block-timeline-content[inert] { grid-template-rows: 0fr; }
+.timeline-body { min-height: 0; min-width: 0; overflow: clip; }
+[aria-expanded="true"] .timeline-chevron { transform: rotate(90deg); }
+@media (prefers-reduced-motion: no-preference) {
+  #block-timeline-content { transition: grid-template-rows var(--durationNormal) var(--curveDecelerateMid); }
+  .timeline-chevron { transition: transform var(--durationNormal) var(--curveDecelerateMid); }
+}
 .demand-list { transition-property: none; }
 .demand-row-slot { padding-bottom: var(--spacingVerticalS); box-sizing: border-box; }
 .demand-row { border: 1px solid; border-radius: var(--borderRadiusMedium); box-sizing: border-box; overflow: hidden; background: var(--timeline-background); }

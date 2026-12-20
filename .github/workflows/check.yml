@@ -286,13 +286,15 @@ jobs:
       - name: Prepare verified ZIP and EXE digests
         shell: pwsh
         run: |
-          $manifest = Get-Content -Raw -LiteralPath "artifacts/still-wanna-dance-${{ needs.validation.outputs.asset_tag }}-release.json" | ConvertFrom-Json
-          $portable = $manifest.assets | Where-Object kind -eq 'portable'
-          @(
-            "$($portable.sha256)  $($portable.name)"
-            "$($manifest.executableSHA256)  SWD.exe"
-          ) | Set-Content -LiteralPath "$env:RUNNER_TEMP/swd-subjects.sha256" -Encoding ascii
-      - name: Attest the portable ZIP and its SWD.exe
+          node --input-type=module -e "
+            import fs from 'node:fs';
+            import path from 'node:path';
+            import { releaseNames, releaseSubjects } from './scripts/release.mjs';
+            const file = releaseNames(process.env.RELEASE_TAG).manifest;
+            const manifest = JSON.parse(fs.readFileSync(path.join('artifacts', file), 'utf8'));
+            fs.writeFileSync(path.join(process.env.RUNNER_TEMP, 'swd-subjects.sha256'), releaseSubjects(manifest));
+          "
+      - name: Attest both portable ZIPs and their executables
         id: provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
@@ -343,12 +345,13 @@ jobs:
             const { pathToFileURL } = require('node:url');
             const path = require('node:path');
             const fs = require('node:fs');
-            const { checkReleaseManifest, releaseNames } = await import(pathToFileURL(path.resolve('scripts/release.mjs')));
+            const { checkReleaseManifest, releaseNames, releaseFiles } = await import(pathToFileURL(path.resolve('scripts/release.mjs')));
             const { sha256 } = await import(pathToFileURL(path.resolve('scripts/release-source.mjs')));
             const tag = process.env.RELEASE_TAG;
             const names = releaseNames(tag);
             const manifest = checkReleaseManifest(JSON.parse(fs.readFileSync(path.join('artifacts', names.manifest), 'utf8')));
-            if (manifest.kind !== process.env.SWD_RELEASE_KIND || manifest.tag !== tag || manifest.revision !== context.sha || manifest.repository !== `${context.repo.owner}/${context.repo.repo}`) throw Error('Release does not match this workflow commit');
+            if (manifest.schemaVersion !== 2 || manifest.kind !== process.env.SWD_RELEASE_KIND || manifest.tag !== tag || manifest.revision !== context.sha || manifest.repository !== `${context.repo.owner}/${context.repo.repo}`) throw Error('Release does not match this workflow commit');
+            core.setOutput('files', releaseFiles(tag).map(file => 'artifacts/' + file).join('\n'));
             for (const asset of manifest.assets) {
               const file = path.join('artifacts', asset.name);
               if (fs.statSync(file).size !== asset.bytes || sha256(file) !== asset.sha256) throw Error(`Corrupt artifact: ${asset.name}`);
@@ -379,12 +382,7 @@ jobs:
           make_latest: 'false'
           overwrite_files: false
           fail_on_unmatched_files: true
-          files: |
-            artifacts/still-wanna-dance-${{ needs.validation.outputs.asset_tag }}-windows-amd64-portable.zip
-            artifacts/still-wanna-dance-${{ needs.validation.outputs.asset_tag }}-windows-amd64-portable.zip.sha256
-            artifacts/still-wanna-dance-${{ needs.validation.outputs.asset_tag }}-corresponding-source.tar.gz
-            artifacts/still-wanna-dance-${{ needs.validation.outputs.asset_tag }}-corresponding-source.tar.gz.sha256
-            artifacts/still-wanna-dance-${{ needs.validation.outputs.asset_tag }}-release.json
+          files: ${{ steps.destination.outputs.files }}
       - name: Publish and verify public delivery
         uses: actions/github-script@v9
         env:
@@ -397,11 +395,11 @@ jobs:
             const fs = require('node:fs');
             const { pathToFileURL } = require('node:url');
             const { sha256 } = await import(pathToFileURL(path.resolve('scripts/release-source.mjs')));
-            const { releaseNames, checkReleaseManifest, renderReleaseSummary } = await import(pathToFileURL(path.resolve('scripts/release.mjs')));
+            const { releaseNames, releaseFiles, checkReleaseManifest, renderReleaseSummary } = await import(pathToFileURL(path.resolve('scripts/release.mjs')));
             const names = releaseNames(process.env.RELEASE_TAG);
             const release_id = Number(process.env.RELEASE_ID);
             const { data: release } = await github.rest.repos.getRelease({ ...context.repo, release_id });
-            const expected = [names.portable, names.portable + '.sha256', names.source, names.source + '.sha256', names.manifest];
+            const expected = releaseFiles(process.env.RELEASE_TAG);
             if (release.tag_name !== process.env.RELEASE_TAG || release.assets.length !== expected.length) throw Error('Unexpected release delivery');
             for (const name of expected) {
               const asset = release.assets.find(asset => asset.name === name);

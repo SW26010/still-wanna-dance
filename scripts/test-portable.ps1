@@ -39,6 +39,7 @@ function Read-Build($executable) {
     if ($LASTEXITCODE -ne 0 -or !$value.version -or $value.revision -cnotmatch '^[a-f0-9]{40}$' -or !$value.builtAtUtc -or $value.target -cne 'windows/amd64' -or $value.toolchain -notmatch '^go\d') { throw 'Incomplete executable build identity.' }
     $source = Get-Content -LiteralPath (Join-Path (Split-Path -Parent $executable) 'licenses/SOURCE.json') -Raw | ConvertFrom-Json
     $sourceVersion = if ($source.kind -cin @('formal', 'prerelease')) { $source.tag } else { $source.version }
+    if ($source.withMihomo -ne $value.withMihomo) { throw 'Executable/source variant mismatch.' }
     if ($value.version -cne $sourceVersion -or $value.revision -cne $source.revision -or $value.kind -cne $source.kind -or $value.kind -cnotin @('development', 'formal', 'prerelease')) { throw 'Executable/source identity mismatch.' }
     if (($value.kind -cin @('formal', 'prerelease') -and $value.dirty) -or ($value.kind -ceq 'development' -and $value.dirty -ne $source.dirty)) { throw 'Executable source cleanliness mismatch.' }
     return $value

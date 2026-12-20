@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { withTemp, repository } from './release-source.mjs';
-import { assetURL, releaseNames, renderReleaseNotes, renderReleaseSummary, checkReleaseManifest, downloadAssets, downloadPreviousPortable, verifyRelease } from './release.mjs';
+import { assetURL, releaseNames, releaseFiles, releaseSubjects, renderReleaseNotes, renderReleaseSummary, checkReleaseManifest, downloadAssets, downloadPreviousPortable, verifyRelease } from './release.mjs';
 
 const content = Buffer.from('test asset');
 const hash = crypto.createHash('sha256').update(content).digest('hex');
@@ -15,6 +15,49 @@ function fixture(tag = 'v1.2.3') {
   const names = releaseNames(tag);
   return { schemaVersion: 1, kind: 'formal', repository, tag, revision: 'a'.repeat(40), target: 'windows/amd64', toolchain: 'go1.25.0', executableSHA256: hash, modules: [], acceptedRisks: [], independentRebuild: { verified: true, executableSHA256: hash, bitReproducible: false }, assets: ['portable', 'source'].map(kind => ({ kind, name: names[kind], sha256: hash, bytes: content.length, url: assetURL(tag, names[kind]) })) };
 }
+const fullContent = Buffer.from('with Mihomo');
+const fullHash = crypto.createHash('sha256').update(fullContent).digest('hex');
+function dualFixture(tag = 'v1.7.0-rc.3') {
+  const { executableSHA256, modules, independentRebuild, assets, ...shared } = fixture(tag);
+  const name = releaseNames(tag)['portable-with-mihomo'];
+  return { ...shared, schemaVersion: 2, kind: 'prerelease', assets: [
+    { ...assets[0], withMihomo: false, executableSHA256, modules, independentRebuild },
+    { kind: 'portable-with-mihomo', name, url: assetURL(tag, name), sha256: fullHash, bytes: fullContent.length, withMihomo: true,
+      executableSHA256: 'b'.repeat(64), modules: [{ path: 'github.com/metacubex/mihomo' }],
+      independentRebuild: { ...independentRebuild, executableSHA256: 'c'.repeat(64) } },
+    assets[1],
+  ] };
+}
+
+test('one release names both downloads and binds each program to its own dependency and rebuild evidence', () => {
+  const manifest = dualFixture();
+  const [standard, full, source] = manifest.assets;
+  assert.doesNotThrow(() => checkReleaseManifest(manifest));
+  assert.equal(standard.name, 'still-wanna-dance-v1.7.0-rc.3-windows-amd64-portable.zip');
+  assert.equal(full.name, 'still-wanna-dance-v1.7.0-rc.3-windows-amd64-portable-with-mihomo.zip');
+  assert.equal(releaseFiles(manifest.tag).length, 7);
+  for (const kind of ['formal', 'prerelease']) {
+    const notes = renderReleaseNotes({ ...manifest, kind });
+    for (const asset of manifest.assets) assert.ok(notes.includes(`](${asset.url})`));
+    assert.match(notes, /默认版支持直连和外部 SOCKS5，内置 Mihomo 版.*Clash.*切换节点/);
+  }
+  const summary = renderReleaseSummary(manifest, 'proof', 'v1.6.3');
+  const subjects = releaseSubjects(manifest).trim().split('\n');
+  assert.equal(subjects.length, 4);
+  for (const a of [standard, full]) {
+    assert.ok(summary.includes(a.name) && summary.includes(a.executableSHA256));
+    assert.ok(subjects.includes(`${a.sha256}  ${a.name}`));
+    assert.ok(subjects.includes(`${a.executableSHA256}  ${a.kind}/SWD.exe`));
+  }
+  assert.ok(!summary.includes(full.independentRebuild.executableSHA256));
+  assert.throws(() => releaseSubjects(fixture()), /Both desktop/);
+  for (const patch of [{ name: standard.name }, { withMihomo: false }, { modules: [] }, { independentRebuild: null }, { sha256: standard.sha256 }, { executableSHA256: standard.executableSHA256 }]) {
+    assert.throws(() => checkReleaseManifest({ ...manifest, assets: [standard, { ...full, ...patch }, source] }));
+  }
+  assert.throws(() => checkReleaseManifest({ ...manifest, assets: [standard, source] }));
+  assert.throws(() => checkReleaseManifest({ ...manifest, assets: [{ ...standard, modules: full.modules }, full, source] }));
+});
+
 test('formal notes lead with authored highlights and link to the matching downloads', () => {
   const manifest = fixture();
   const highlights = '## 本次更新\n\n- 新增曲库预览。';
@@ -104,17 +147,18 @@ test('publish an RC once, then retry only public verification of the locked asse
   const workflow = fs.readFileSync(new URL('../.github/workflows/check.yml', import.meta.url), 'utf8');
   const script = workflow.split('Publish and verify public delivery')[1].split('script: |')[1];
   const publish = new (async () => {}).constructor('context', 'core', 'github', 'require', 'exec', 'process', script);
-  const manifest = { ...fixture('v1.7.0-rc.1'), kind: 'prerelease' };
+  const manifest = dualFixture();
   const files = new Map([[releaseNames(manifest.tag).manifest, JSON.stringify(manifest)]]);
   for (const asset of manifest.assets) {
-    files.set(asset.name, content);
-    files.set(asset.name + '.sha256', hash + '  ' + asset.name);
+    files.set(asset.name, asset.withMihomo ? fullContent : content);
+    files.set(asset.name + '.sha256', asset.sha256 + '  ' + asset.name);
   }
   const assets = Array.from(files, ([name, bytes]) => {
     fs.writeFileSync(path.join(temp, name), bytes);
     return { name, size: Buffer.byteLength(bytes), digest: 'sha256:' + crypto.createHash('sha256').update(bytes).digest('hex'), state: 'uploaded' };
   });
   const release = { tag_name: manifest.tag, draft: true, immutable: false, assets };
+  assert.deepEqual(assets.map(a => a.name).sort(), releaseFiles(manifest.tag).sort());
   const updates = [], summaries = [];
   const repos = {
     getRelease: async () => ({ data: release }),
@@ -128,6 +172,9 @@ test('publish an RC once, then retry only public verification of the locked asse
   const run = (exec = async () => {}) => publish({ repo: {} }, core, { rest: { repos } }, local, { exec }, { env });
   await assert.rejects(run(), /Missing build attestation/);
   env.ATTESTATION_URL = 'https://github.com/' + repository + '/attestations/1';
+  release.assets = assets.filter(a => !a.name.includes('with-mihomo'));
+  await assert.rejects(run(), /Unexpected release delivery/);
+  release.assets = assets;
   assets[0].digest += '0';
   await assert.rejects(run(), /asset mismatch/);
   assets[0].digest = assets[0].digest.slice(0, -1);
@@ -141,12 +188,12 @@ test('publish an RC once, then retry only public verification of the locked asse
   assert.match(summaries[0], /v1\.6\.3/);
 }));
 
-test('public asset-only CLI needs neither a toolchain nor another rebuild', () => withTemp(temp => {
-  const m = fixture();
+test('public asset-only CLI checks all seven downloads without a toolchain or another rebuild', () => withTemp(temp => {
+  const m = dualFixture();
   const manifest = path.join(temp, 'manifest.json'), preload = path.join(temp, 'fetch.mjs');
   fs.writeFileSync(manifest, JSON.stringify(m));
   const files = [
-    ...m.assets.flatMap(a => [[a.url, content.toString()], [a.url + '.sha256', `${a.sha256}  ${a.name}\n`]]),
+    ...m.assets.flatMap(a => [[a.url, (a.withMihomo ? fullContent : content).toString()], [a.url + '.sha256', `${a.sha256}  ${a.name}\n`]]),
     [assetURL(m.tag, releaseNames(m.tag).manifest), JSON.stringify(m)],
   ];
   fs.writeFileSync(preload, `const files = new Map(${JSON.stringify(files)}); globalThis.fetch = async url => files.has(url) ? new Response(files.get(url)) : new Response('missing', {status: 404});`);

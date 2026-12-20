@@ -5,20 +5,42 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { run, goEnv, sha256, readJSON, writeJSON, filesUnder, withTemp, cleanRevision, createSource, extractSource, extractArchive, executableInfo, checkExecutable, rebuild, repository, desktopEntry, desktopBuildFlags } from './release-source.mjs';
+import { run, goEnv, sha256, readJSON, writeJSON, filesUnder, withTemp, cleanRevision, createSource, extractSource, extractArchive, executableInfo, checkExecutable, rebuildVariants, repository, desktopEntry, desktopBuildFlags, standard, withMihomo, variants } from './release-source.mjs';
 import { validateNotices } from './release-notices.mjs';
 import { assetTag, checkBuildMetadata, isFastPrerelease, releaseKind, versionTag } from './build-info.mjs';
-import { runGo } from './go-patches.mjs';
+import { mihomoPatch, runGo } from './go-patches.mjs';
 
 export const assetURL = (tag, name) => `https://github.com/${repository}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(name)}`;
 export function releaseNames(tag) {
   const base = `still-wanna-dance-${assetTag(tag)}`;
-  return { portable: base + '-windows-amd64-portable.zip', source: base + '-corresponding-source.tar.gz', manifest: base + '-release.json', notes: base + '-release-notes.md' };
+  const zips = Object.fromEntries(variants.map(({ kind }) => [kind, `${base}-windows-amd64-${kind}.zip`]));
+  return { ...zips, source: base + '-corresponding-source.tar.gz', manifest: base + '-release.json', notes: base + '-release-notes.md' };
+}
+export function releaseFiles(tag) {
+  const names = releaseNames(tag);
+  const downloads = [...variants.map(v => names[v.kind]), names.source];
+  return [...downloads.flatMap(name => [name, name + '.sha256']), names.manifest];
+}
+// Earlier releases bound their sole binary at the top level.
+function portableBuilds(manifest) {
+  return (manifest.schemaVersion === 1 ? [standard] : variants).map(variant => {
+    const asset = manifest.assets.find(a => a.kind === variant.kind);
+    return { variant, asset, evidence: manifest.schemaVersion === 1 ? manifest : asset };
+  });
+}
+export function releaseSubjects(manifest) {
+  checkReleaseManifest(manifest);
+  if (manifest.schemaVersion !== 2) throw Error('Both desktop variants are required for publication');
+  return portableBuilds(manifest).flatMap(({ asset }) => [
+    `${asset.sha256}  ${asset.name}`,
+    `${asset.executableSHA256}  ${asset.kind}/SWD.exe`,
+  ]).join('\n') + '\n';
 }
 // Retained only to verify existing artifacts; new releases have no accepted go-lzo risk.
 const legacyAcceptedRisk = { module: 'github.com/rasky/go-lzo', version: 'v0.0.0-20200203143853-96a758eda86e', status: 'accepted-nonblocking', acceptedOn: '2026-10-12', evidence: 'source/docs/issue-30-license-audit.md' };
 export function renderReleaseNotes({ kind, tag, revision, assets }, versionNotes = '', buildRunURL) {
   const portable = assets.find(asset => asset.kind === 'portable');
+  const full = assets.find(asset => asset.kind === withMihomo.kind);
   const source = assets.find(asset => asset.kind === 'source');
   const docs = `https://github.com/${repository}/blob/${revision}`;
   const links = [`[校验文件与验证来源](${docs}/docs/verify-download.md)`];
@@ -30,16 +52,17 @@ export function renderReleaseNotes({ kind, tag, revision, assets }, versionNotes
   const sections = [
     versionNotes.trim(),
     kind === 'prerelease' ? `> ${warning}试用前请先备份配置和数据库。` : '## 下载',
-    `[下载 Windows 64 位便携版](${portable.url})，解压后运行 \`SWD/SWD.exe\`。`,
+    full ? '默认版支持直连和外部 SOCKS5，内置 Mihomo 版还可导入 Clash 配置并在 SWD 内切换节点。' : '',
+    full ? `Windows 64 位便携包　[下载默认版](${portable.url}) · [下载内置 Mihomo 版](${full.url})\n\n任选一个解压，运行 \`SWD/SWD.exe\`。`
+      : `[下载 Windows 64 位便携版](${portable.url})，解压后运行 \`SWD/SWD.exe\`。`,
     links.join(' · '),
   ];
   return sections.filter(Boolean).join('\n\n') + '\n';
 }
 
-// Only called after the public release and all five downloads have been verified.
+// Only called after the public release and all downloads have been verified.
 export function renderReleaseSummary(manifest, attestationURL, previousTag) {
-  const { tag, kind, revision, assets, executableSHA256 } = manifest;
-  const portable = assets.find(asset => asset.kind === 'portable');
+  const { tag, kind, revision } = manifest;
   const repo = `https://github.com/${repository}`;
   return [
     `## [SWD ${tag}](${repo}/releases/tag/${tag}) 发布验证`,
@@ -49,38 +72,53 @@ export function renderReleaseSummary(manifest, attestationURL, previousTag) {
       : '- 工具、完整产品测试和六组竞态检查均已通过。',
     '- 仓库检查、对应源码离线重建和便携包启动验证均已通过。',
     previousTag ? `- 已验证从 ${previousTag} 覆盖升级。` : '- 本次未验证跨版本升级。',
-    '- 已确认发布标签和附件已锁定，五个公开附件均已下载并核对。',
-    '', `**${portable.name}** 的 SHA256`, '', '```', portable.sha256, '```',
-    '', '**SWD.exe** 的 SHA256', '', '```', executableSHA256, '```', '',
+    ...(manifest.schemaVersion === 2 ? ['- 已验证两个版本共用配置并保留加密节点。'] : []),
+    '- 已确认发布标签和附件已锁定，全部公开附件均已下载并核对。',
+    ...portableBuilds(manifest).flatMap(({ variant, asset, evidence }) => [
+      '', `### ${variant.withMihomo ? '内置 Mihomo 版' : '默认版'}`,
+      '', `**${asset.name}** 的 SHA256`, '', '```', asset.sha256, '```',
+      '', '**SWD.exe** 的 SHA256', '', '```', evidence.executableSHA256, '```', '',
+    ]),
   ].join('\n');
 }
 
 const moduleIdentity = modules => JSON.stringify([...modules].map(m => [m.path, m.version, m.sum, m.patchSHA256]).sort((a, b) => a[0].localeCompare(b[0])));
 
 export function checkReleaseManifest(m) {
-  if (m.schemaVersion !== 1 || !['formal', 'prerelease'].includes(m.kind) || m.repository !== repository || !versionTag.test(m.tag) || (m.kind === 'formal' && releaseKind(m.tag) !== 'formal') || !/^[a-f0-9]{40}$/.test(m.revision) || m.target !== 'windows/amd64' || !/^go\d+\.\d+/.test(m.toolchain) || (JSON.stringify(m.acceptedRisks) !== '[]' && JSON.stringify(m.acceptedRisks) !== JSON.stringify([legacyAcceptedRisk]))) throw Error('Invalid formal release identity');
+  const legacy = m.schemaVersion === 1;
+  const risks = JSON.stringify(m.acceptedRisks);
+  if (![1, 2].includes(m.schemaVersion) || !['formal', 'prerelease'].includes(m.kind) || m.repository !== repository || !versionTag.test(m.tag) || (m.kind === 'formal' && releaseKind(m.tag) !== 'formal') || !/^[a-f0-9]{40}$/.test(m.revision) || m.target !== 'windows/amd64' || !/^go\d+\.\d+/.test(m.toolchain) || (risks !== '[]' && !(legacy && risks === JSON.stringify([legacyAcceptedRisk])))) throw Error('Invalid formal release identity');
   const names = releaseNames(m.tag);
-  if (!Array.isArray(m.assets) || m.assets.length !== 2) throw Error('Both Portable and corresponding source are required');
-  if (!/^[a-f0-9]{64}$/.test(m.executableSHA256) || !Array.isArray(m.modules) || m.independentRebuild?.verified !== true || m.independentRebuild?.bitReproducible !== false || !/^[a-f0-9]{64}$/.test(m.independentRebuild?.executableSHA256)) throw Error('Missing independent build evidence');
-  for (const kind of ['portable', 'source']) {
+  const kinds = legacy ? ['portable', 'source'] : [...variants.map(v => v.kind), 'source'];
+  if (!Array.isArray(m.assets) || m.assets.length !== kinds.length) throw Error('Missing portable or corresponding source');
+  for (const kind of kinds) {
     const a = m.assets.find(a => a.kind === kind);
     if (!a || a.name !== names[kind] || a.url !== assetURL(m.tag, a.name) || !/^[a-f0-9]{64}$/.test(a.sha256) || !Number.isSafeInteger(a.bytes) || a.bytes < 1) throw Error(`Invalid ${kind} asset`);
+  }
+  const executables = new Set(), archives = new Set();
+  for (const { variant, asset, evidence } of portableBuilds(m)) {
+    if (!/^[a-f0-9]{64}$/.test(evidence.executableSHA256) || !Array.isArray(evidence.modules) || evidence.independentRebuild?.verified !== true || evidence.independentRebuild?.bitReproducible !== false || !/^[a-f0-9]{64}$/.test(evidence.independentRebuild?.executableSHA256)) throw Error('Missing independent build evidence');
+    if (!legacy && (asset.withMihomo !== variant.withMihomo || asset.modules.some(mod => mod.path === mihomoPatch.module) !== variant.withMihomo)) throw Error('Portable variant mismatch');
+    if (executables.has(evidence.executableSHA256) || archives.has(asset.sha256)) throw Error('Duplicate desktop delivery');
+    executables.add(evidence.executableSHA256);
+    archives.add(asset.sha256);
   }
   return m;
 }
 
-export function checkDelivery(folder, manifest, sourceAsset, sourceRoot, acceptedRisks = [], kind = 'formal') {
+export function checkDelivery(folder, manifest, sourceAsset, sourceRoot, acceptedRisks = [], kind = 'formal', variant = standard) {
   const info = executableInfo(path.join(folder, 'SWD.exe'));
-  checkExecutable(info, manifest);
+  checkExecutable(info, manifest, true, variant);
   validateNotices(sourceRoot, info.modules);
   const expected = readJSON(fileURLToPath(new URL('./portable-files.json', import.meta.url))).sort();
   if (JSON.stringify(filesUnder(folder)) !== JSON.stringify(expected)) throw Error('Unexpected Portable layout or missing legal/source files');
   const record = readJSON(path.join(folder, 'licenses/SOURCE.json'));
+  if (manifest.schemaVersion === 2 && (record.schemaVersion !== 2 || record.withMihomo !== variant.withMihomo)) throw Error('Portable/source variant mismatch');
   if (record.kind !== kind || record.tag !== manifest.tag || record.revision !== manifest.revision || record.sourceSHA256 !== sourceAsset.sha256 || record.sourceURL !== assetURL(manifest.tag, sourceAsset.name) || record.executableSHA256 !== sha256(path.join(folder, 'SWD.exe')) || JSON.stringify(record.acceptedRisks) !== JSON.stringify(acceptedRisks)) throw Error('Portable/source identity mismatch');
   // Windows packaging/verification also exercises the runtime diagnostic, before any app startup.
   // Other hosts still inspect real EXE VCS/module settings above, without executing foreign code.
   if (process.platform === 'win32') {
-    checkBuildMetadata(JSON.parse(run(path.join(folder, 'SWD.exe'), ['-build-info'])), { kind, version: manifest.tag, revision: manifest.revision, dirty: false, toolchain: manifest.toolchain, target: manifest.target });
+    checkBuildMetadata(JSON.parse(run(path.join(folder, 'SWD.exe'), ['-build-info'])), { kind, version: manifest.tag, revision: manifest.revision, dirty: false, toolchain: manifest.toolchain, target: manifest.target, withMihomo: record.withMihomo });
     if (run(path.join(folder, 'SWD.exe'), ['-show-terms']) !== fs.readFileSync(path.join(sourceRoot, 'internal/legal/TERMS.txt'), 'utf8')) throw Error('Embedded terms differ from corresponding source');
   }
   for (const name of ['LICENSE', 'LICENSE-MIT', 'LICENSING.md']) if (sha256(path.join(folder, 'licenses', name)) !== sha256(path.join(sourceRoot, name))) throw Error(`Delivered license differs from source: ${name}`);
@@ -93,10 +131,10 @@ export function checkDelivery(folder, manifest, sourceAsset, sourceRoot, accepte
   return info;
 }
 
-export function checkPortableArchive({ archive, destination, source, sourceAsset, sourceRoot, executableSHA256, modules, acceptedRisks = [], kind = 'formal' }) {
+export function checkPortableArchive({ archive, destination, source, sourceAsset, sourceRoot, executableSHA256, modules, acceptedRisks = [], kind = 'formal', variant = standard }) {
   extractArchive(archive, destination, 'SWD');
   const folder = path.join(destination, 'SWD');
-  const info = checkDelivery(folder, source, sourceAsset, sourceRoot, acceptedRisks, kind);
+  const info = checkDelivery(folder, source, sourceAsset, sourceRoot, acceptedRisks, kind, variant);
   if (sha256(path.join(folder, 'SWD.exe')) !== executableSHA256 || moduleIdentity(info.modules) !== moduleIdentity(modules)) throw Error('Release/binary identity mismatch');
   return info;
 }
@@ -111,7 +149,7 @@ export function createRelease({ root, tag, outputDir, previousZip }) {
   if (previousZip) previousZip = path.resolve(previousZip);
   const kind = process.env.GITHUB_ACTIONS === 'true' && process.env.SWD_RELEASE_KIND === 'formal' ? 'formal' : 'prerelease';
   const revision = cleanRevision(root, tag), names = releaseNames(tag);
-  const outputs = [names.portable, names.portable + '.sha256', names.source, names.source + '.sha256', names.notes, names.manifest];
+  const outputs = [...releaseFiles(tag), names.notes];
   for (const name of outputs) if (fs.existsSync(path.join(outputDir, name))) throw Error(`Output already exists: ${name}`);
   return withTemp(temp => {
     // A clean checkout excludes ignored local Go files or embedded assets too.
@@ -125,32 +163,46 @@ export function createRelease({ root, tag, outputDir, previousZip }) {
     const source = createSource({ root: checkout, tag, outputDir: results });
     const bundle = extractSource(source.archive, path.join(temp, 'unpacked'));
     const deliveredSource = readJSON(path.join(bundle, 'source-manifest.json'));
-    if (deliveredSource.tag !== tag || deliveredSource.revision !== revision || deliveredSource.toolchain !== source.manifest.toolchain) throw Error('Release/source version mismatch');
-    const folder = path.join(temp, 'portable/SWD'), licenses = path.join(folder, 'licenses'); fs.mkdirSync(licenses, { recursive: true });
-    const env = goEnv({ GOPROXY: pathToFileURL(path.join(bundle, 'proxy')).href, GOSUMDB: 'off', GONOPROXY: 'none', GONOSUMDB: 'none', GOPRIVATE: '', GOMODCACHE: path.join(temp, 'modules'), GOCACHE: path.join(temp, 'build') });
-    console.log('Building pinned desktop executable...');
-    runGo(['build', ...desktopBuildFlags({ kind, version: tag }), '-buildvcs=true', '-o', path.join(folder, 'SWD.exe'), desktopEntry], checkout, env);
-    for (const name of ['LICENSE', 'LICENSE-MIT', 'LICENSING.md']) fs.copyFileSync(path.join(checkout, name), path.join(licenses, name));
-    run('pwsh', ['-NoProfile', '-File', path.join(checkout, 'scripts/package-notices.ps1'), '-Executable', path.join(folder, 'SWD.exe'), '-Output', path.join(licenses, 'THIRD-PARTY-NOTICES.txt')], checkout, goEnv());
+    if (deliveredSource.schemaVersion !== 2 || deliveredSource.tag !== tag || deliveredSource.revision !== revision || deliveredSource.toolchain !== source.manifest.toolchain) throw Error('Release/source version mismatch');
     const sourceAsset = { kind: 'source', name: names.source, sha256: source.sha256, bytes: fs.statSync(source.archive).size, url: assetURL(tag, names.source) };
-    const record = { schemaVersion: 1, kind, tag, revision, sourceURL: sourceAsset.url, sourceSHA256: source.sha256, executableSHA256: sha256(path.join(folder, 'SWD.exe')), acceptedRisks: [] };
-    writeJSON(path.join(licenses, 'SOURCE.json'), record);
-    fs.writeFileSync(path.join(licenses, 'SOURCE.txt'), `Complete Corresponding Source / 完整对应源码\nVersion: ${tag}\nCommit: ${revision}\nDownload: ${sourceAsset.url}\nSHA256: ${source.sha256}\n\nDownload the source asset from the same official GitHub Release as this ZIP.\nThe automatic GitHub Source code ZIP/TAR is not a substitute. Extract the\nsource asset and follow BUILD.txt (recorded Go toolchain, Node.js 22+, pinned pnpm, tar).\nMirrors must retain notices and provide this matching source with equivalent\naccess. For offline redistribution supply the matching source archive too;\na network-only link is not an offline source-delivery plan. See LICENSING.md.\n`);
-    const info = checkDelivery(folder, deliveredSource, sourceAsset, path.join(bundle, 'source'), [], kind);
-    console.log('Rebuilding independently from delivered source with fresh caches...');
-    const built = rebuild({ bundle, output: path.join(temp, 'rebuilt.exe') }); compareRebuild(info, built);
-    const zip = path.join(results, names.portable);
-    run('pwsh', ['-NoProfile', '-File', path.join(checkout, 'scripts/archive-portable.ps1'), '-Folder', folder, '-Zip', zip], checkout);
-    fs.writeFileSync(zip + '.sha256', `${sha256(zip)}  ${names.portable}\n`);
-    console.log('Checking packaged ZIP identity and source binding...');
-    checkPortableArchive({ archive: zip, destination: path.join(temp, 'packaged'), source: deliveredSource, sourceAsset, sourceRoot: path.join(bundle, 'source'), executableSHA256: record.executableSHA256, modules: info.modules, kind });
-    console.log('Checking actual Portable ZIP in an isolated consent-gated process...');
-    // Retain diagnostics in the original repository, outside both temporary roots.
-    run('pwsh', ['-NoProfile', '-File', path.join(checkout, 'scripts/test-portable.ps1'), '-Zip', zip, '-EvidenceDir', path.join(root, 'artifacts/portable-smoke')], checkout, {}, { stdio: 'inherit' });
-    if (previousZip) run('pwsh', ['-NoProfile', '-File', path.join(checkout, 'scripts/test-portable-upgrade.ps1'), '-PreviousZip', previousZip, '-Zip', zip, '-EvidenceDir', path.join(root, 'artifacts/portable-upgrade')], checkout, {}, { stdio: 'inherit' });
-    const portableAsset = { kind: 'portable', name: names.portable, sha256: sha256(zip), bytes: fs.statSync(zip).size, url: assetURL(tag, names.portable) };
-    fs.writeFileSync(zip + '.sha256', `${portableAsset.sha256}  ${names.portable}\n`);
-    const manifest = { schemaVersion: 1, kind, repository, tag, revision, target: source.manifest.target, toolchain: source.manifest.toolchain, executableSHA256: record.executableSHA256, modules: info.modules, acceptedRisks: [], independentRebuild: { verified: true, executableSHA256: built.executableSHA256, bitReproducible: false }, assets: [portableAsset, sourceAsset] };
+    const env = goEnv({ GOPROXY: pathToFileURL(path.join(bundle, 'proxy')).href, GOSUMDB: 'off', GONOPROXY: 'none', GONOSUMDB: 'none', GOPRIVATE: '', GOMODCACHE: path.join(temp, 'modules'), GOCACHE: path.join(temp, 'build') });
+    const sourceRoot = path.join(bundle, 'source');
+    const packagedExe = variant => path.join(temp, 'packaged', variant.kind, 'SWD', 'SWD.exe');
+    const packages = variants.map(variant => {
+      const folder = path.join(temp, variant.kind, 'SWD'), licenses = path.join(folder, 'licenses');
+      fs.mkdirSync(licenses, { recursive: true });
+      const exe = path.join(folder, 'SWD.exe');
+      console.log(`Building ${variant.kind}...`);
+      runGo(['build', ...desktopBuildFlags({ kind, version: tag }, variant), '-buildvcs=true', '-o', exe, desktopEntry], checkout, env);
+      for (const name of ['LICENSE', 'LICENSE-MIT', 'LICENSING.md']) fs.copyFileSync(path.join(checkout, name), path.join(licenses, name));
+      run('pwsh', ['-NoProfile', '-File', path.join(checkout, 'scripts/package-notices.ps1'), '-Executable', exe, '-Output', path.join(licenses, 'THIRD-PARTY-NOTICES.txt')], checkout, goEnv());
+      const record = { schemaVersion: 2, kind, tag, revision, withMihomo: variant.withMihomo, sourceURL: sourceAsset.url, sourceSHA256: source.sha256, executableSHA256: sha256(exe), acceptedRisks: [] };
+      writeJSON(path.join(licenses, 'SOURCE.json'), record);
+      fs.writeFileSync(path.join(licenses, 'SOURCE.txt'), `Complete Corresponding Source / 完整对应源码\nVersion: ${tag}\nCommit: ${revision}\nBuild: ${variant.kind}\nDownload: ${sourceAsset.url}\nSHA256: ${source.sha256}\n\nDownload the source asset from the same official GitHub Release as this ZIP.\nThe automatic GitHub Source code ZIP/TAR is not a substitute. Extract the\nsource asset and follow BUILD.txt (recorded Go toolchain, Node.js 22+, pinned pnpm, tar).\nMirrors must retain notices and provide this matching source with equivalent\naccess. For offline redistribution supply the matching source archive too;\na network-only link is not an offline source-delivery plan. See LICENSING.md.\n`);
+      const info = checkDelivery(folder, deliveredSource, sourceAsset, sourceRoot, [], kind, variant);
+      const name = names[variant.kind], zip = path.join(results, name);
+      run('pwsh', ['-NoProfile', '-File', path.join(checkout, 'scripts/archive-portable.ps1'), '-Folder', folder, '-Zip', zip], checkout);
+      const asset = { kind: variant.kind, name, sha256: sha256(zip), bytes: fs.statSync(zip).size, url: assetURL(tag, name), withMihomo: variant.withMihomo, executableSHA256: record.executableSHA256, modules: info.modules };
+      fs.writeFileSync(zip + '.sha256', `${asset.sha256}  ${name}\n`);
+      console.log(`Checking ${name} and its binding to the corresponding source...`);
+      checkPortableArchive({ archive: zip, destination: path.join(temp, 'packaged', variant.kind), source: deliveredSource, sourceAsset, sourceRoot, executableSHA256: asset.executableSHA256, modules: asset.modules, kind, variant });
+      return { variant, asset, info, zip };
+    });
+    console.log('Rebuilding both variants independently from delivered source with fresh caches...');
+    const rebuilt = rebuildVariants(bundle, packages.map(({ variant }) => ({ variant, output: path.join(temp, variant.kind + '-rebuilt.exe') })));
+    for (const [i, { variant, asset, info, zip }] of packages.entries()) {
+      compareRebuild(info, rebuilt[i]);
+      asset.independentRebuild = { verified: true, executableSHA256: rebuilt[i].executableSHA256, bitReproducible: false };
+      console.log(`Checking ${asset.name} in an isolated consent-gated process...`);
+      const checkZip = (script, evidence, args = []) => run('pwsh', ['-NoProfile', '-File', path.join(checkout, 'scripts', script), ...args, '-Zip', zip, '-EvidenceDir', path.join(root, 'artifacts', evidence, variant.kind)], checkout, {}, { stdio: 'inherit' });
+      checkZip('test-portable.ps1', 'portable-smoke');
+      if (previousZip) checkZip('test-portable-upgrade.ps1', 'portable-upgrade', ['-PreviousZip', previousZip]);
+    }
+    console.log('Switching between the verified executables with a shared temporary configuration...');
+    runGo(['test', '-tags=' + standard.tags, './internal/console', '-run=^TestPortableVariantSwitch$', '-count=1', '-v'], checkout, goEnv({
+      SWD_STANDARD_EXE: packagedExe(standard), SWD_MIHOMO_EXE: packagedExe(withMihomo), SWD_VARIANT_VERSION: tag,
+    }), { stdio: 'inherit' });
+    const manifest = { schemaVersion: 2, kind, repository, tag, revision, target: source.manifest.target, toolchain: source.manifest.toolchain, acceptedRisks: [], assets: [...packages.map(p => p.asset), sourceAsset] };
     checkReleaseManifest(manifest);
     writeJSON(path.join(results, names.manifest), manifest);
     const notesFile = path.join(checkout, 'docs', 'releases', tag + '.md');
@@ -173,10 +225,17 @@ export function verifyRelease({ manifest, directory }) {
     const sourceAsset = manifest.assets.find(a => a.kind === 'source');
     const bundle = extractSource(path.join(directory, sourceAsset.name), path.join(temp, 'source'));
     const source = readJSON(path.join(bundle, 'source-manifest.json'));
-    if (source.tag !== manifest.tag || source.revision !== manifest.revision || source.toolchain !== manifest.toolchain) throw Error('Release/source version mismatch');
-    const info = checkPortableArchive({ archive: path.join(directory, manifest.assets.find(a => a.kind === 'portable').name), destination: path.join(temp, 'portable'), source, sourceAsset, sourceRoot: path.join(bundle, 'source'), executableSHA256: manifest.executableSHA256, modules: manifest.modules, acceptedRisks: manifest.acceptedRisks, kind: manifest.kind });
-    const built = rebuild({ bundle, output: path.join(temp, 'rebuilt.exe') }); compareRebuild(info, built);
-    return { tag: manifest.tag, revision: manifest.revision, verified: true, executableSHA256: manifest.executableSHA256 };
+    if (source.schemaVersion !== manifest.schemaVersion || source.tag !== manifest.tag || source.revision !== manifest.revision || source.toolchain !== manifest.toolchain) throw Error('Release/source version mismatch');
+    const builds = portableBuilds(manifest);
+    const originals = builds.map(({ variant, asset, evidence }) => checkPortableArchive({
+      archive: path.join(directory, asset.name), destination: path.join(temp, variant.kind), source, sourceAsset,
+      sourceRoot: path.join(bundle, 'source'), executableSHA256: evidence.executableSHA256, modules: evidence.modules,
+      acceptedRisks: manifest.acceptedRisks, kind: manifest.kind, variant,
+    }));
+    const rebuilt = rebuildVariants(bundle, builds.map(({ variant }) => ({ variant, output: path.join(temp, variant.kind + '-rebuilt.exe') })));
+    originals.forEach((info, index) => compareRebuild(info, rebuilt[index]));
+    const hashes = Object.fromEntries(builds.map(({ asset, evidence }) => [asset.name, evidence.executableSHA256]));
+    return { tag: manifest.tag, revision: manifest.revision, verified: true, executableSHA256: manifest.schemaVersion === 1 ? manifest.executableSHA256 : hashes };
   });
 }
 

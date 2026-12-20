@@ -21,7 +21,8 @@
   <a href="https://github.com/SW26010/still-wanna-dance/releases"><strong>下载程序</strong></a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="docs/console.md">使用指南</a> ·
-  <a href="https://github.com/SW26010/still-wanna-dance/issues">反馈问题</a>
+  <a href="https://github.com/SW26010/still-wanna-dance/issues">反馈问题</a> ·
+  <a href="SECURITY.md">报告安全漏洞</a>
 </p>
 
 Still Wanna Dance（SWD）是面向 VRChat WannaDance 的视频加速与管理工具，提前准备播放内容，减少重复下载与播放等待。

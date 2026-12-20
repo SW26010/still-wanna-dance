@@ -21,7 +21,8 @@
   <a href="https://github.com/SW26010/still-wanna-dance/releases"><strong>Download</strong></a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="docs/console.md">User guide</a> ·
-  <a href="https://github.com/SW26010/still-wanna-dance/issues">Report an issue</a>
+  <a href="https://github.com/SW26010/still-wanna-dance/issues">Report an issue</a> ·
+  <a href="SECURITY.md#security-policy">Report a vulnerability</a>
 </p>
 
 Still Wanna Dance (SWD) is an open-source video playback companion: **prepare the room queue ahead of time and reuse local files on repeat plays** to reduce downloading and waiting. Manage it in your browser while the app runs in the Windows system tray.

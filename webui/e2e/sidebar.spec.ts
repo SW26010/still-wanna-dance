@@ -81,6 +81,44 @@ test('narrow left drawer traps focus, restores trigger on Escape, and follows se
   await page.screenshot({path:info.outputPath('drawer-forced-colors.png'),animations:'disabled'});
 });
 
+test('desktop content resizes throughout sidebar collapse and expansion',async({page})=>{
+  await mockAPI(page);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.goto('/#/settings');
+  const sidebar=page.locator('.navigation-sidebar');
+  const content=page.locator('.page-content');
+  await page.getByRole('tab',{name:'常规',exact:true}).waitFor();
+  const expanded=(await content.boundingBox())!.width;
+  const collapsed=expanded+(await sidebar.boundingBox())!.width-(await page.getByRole('button',{name:'收起页面导航'}).boundingBox())!.width;
+  for(const name of ['收起页面导航','展开页面导航']){
+    const toggle=page.getByRole('button',{name,exact:true});
+    // Seek the transition rather than depending on when Playwright samples a frame.
+    const {width,timing}=await toggle.evaluate(async button=>{
+      const side=button.closest('.navigation-sidebar')!;
+      button.click();
+      await Promise.resolve();
+      const transition=side.getAnimations().find(a=>a instanceof CSSTransition&&a.transitionProperty==='width');
+      const drawer=side.querySelector('.inline-navigation')?.getAnimations().find(({effect})=>
+        effect instanceof KeyframeEffect && effect.getKeyframes().some(frame=>'transform' in frame));
+      if(!transition||!drawer)throw Error('Missing sidebar or drawer motion');
+      const timing=[transition,drawer].map(animation=>{
+        const {duration,easing}=animation.effect!.getTiming();
+        return {duration,easing};
+      });
+      transition.currentTime=Number(timing[0].duration)/2;
+      const width=document.querySelector('.page-content')!.getBoundingClientRect().width;
+      transition.finish();
+      return {width,timing};
+    });
+    expect(timing[0]).toEqual({duration:200,easing:'cubic-bezier(0, 0, 0, 1)'});
+    expect(timing[1]).toEqual(timing[0]);
+    expect(width).toBeGreaterThan(expanded);
+    expect(width).toBeLessThan(collapsed);
+    if(name==='收起页面导航')await expect(page.getByRole('navigation',{name:'页面导航'})).toHaveCount(0);
+  }
+  await expect.poll(async()=>(await content.boundingBox())!.width).toBeCloseTo(expanded,1);
+});
+
 test('desktop sidebar toggles by keyboard without losing focus or content',async({page},info)=>{
   await mockAPI(page);await page.setViewportSize({width:1280,height:900});
   await page.emulateMedia({colorScheme:'light'});

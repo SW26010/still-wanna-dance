@@ -1,8 +1,19 @@
 import {useLayoutEffect, useRef, type RefObject} from 'react';
-import {motionTokens, tokens} from '@fluentui/react-components';
+import {createPresenceComponent, motionTokens, tokens} from '@fluentui/react-components';
 
 const duration = motionTokens.durationNormal;
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Keep the inline drawer and the adjacent content on the same curve in both directions.
+export const SidebarMotion = createPresenceComponent<{dir: 'ltr' | 'rtl'}>(({dir}) => {
+  const hidden = {transform: dir === 'rtl' ? 'translateX(100%)' : 'translateX(-100%)', opacity: 0};
+  const shown = {transform: 'translateX(0)', opacity: 1};
+  const timing = {duration, easing: motionTokens.curveDecelerateMid};
+  return {
+    enter: {...timing, keyframes: [hidden, shown]},
+    exit: {...timing, keyframes: [shown, hidden]},
+  };
+});
 
 export function useNavigationIndicator(layout: RefObject<HTMLElement | null>, selected: string, visible: boolean) {
   const previous = useRef<HTMLElement | null>(null);

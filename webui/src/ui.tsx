@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PropsWithChildren, type Ref, type FocusEventHandler, type ReactNode, type ReactElement, type MouseEventHandler } from 'react';
-import { useNavigationIndicator } from './navigation-motion';
+import { SidebarMotion, useNavigationIndicator } from './navigation-motion';
 import { FluentProvider, webLightTheme, webDarkTheme, Card, CardHeader, Image, Subtitle1, Subtitle2, Link, MessageBar, MessageBarBody, ProgressBar, NavDrawer, NavDrawerHeader, NavDrawerBody, NavItem, Hamburger, useRestoreFocusTarget } from '@fluentui/react-components';
 import { bootstrap } from './bootstrap';
 import { Badge, Button, Tooltip, Toaster, Toast, ToastTitle, ToastBody, ToastFooter, ToastTrigger, useToastController, useId, Popover, PopoverTrigger, PopoverSurface } from '@fluentui/react-components';
@@ -110,7 +110,9 @@ export function NavigationLayout({children,items,selected,label='页面导航'}:
   return <div className="navigation-layout" ref={layout}>
     <div className="navigation-sidebar">
       <div className="navigation-toggle"><Hamburger {...restoreFocusTarget} aria-label={(!narrow&&expanded?'收起':'展开')+label} aria-expanded={narrow?open:expanded} onClick={()=>narrow?setOpen(true):setExpanded(value=>!value)}/></div>
-      <NavDrawer className={narrow?undefined:'inline-navigation'} type={narrow?'overlay':'inline'} position="start" open={narrow?open:expanded} selectedValue={selected} onOpenChange={(_,data)=>setOpen(data.open)} onNavItemSelect={()=>setOpen(false)} aria-label={label}>
+      <NavDrawer className={narrow?undefined:'inline-navigation'} type={narrow?'overlay':'inline'} position="start" open={narrow?open:expanded}
+        surfaceMotion={narrow?undefined:{children:(_,props)=><SidebarMotion {...props}/>}}
+        selectedValue={selected} onOpenChange={(_,data)=>setOpen(data.open)} onNavItemSelect={()=>setOpen(false)} aria-label={label}>
         {narrow&&<NavDrawerHeader><Hamburger aria-label={'收起'+label} onClick={()=>setOpen(false)}/></NavDrawerHeader>}
         <NavDrawerBody className="navigation-items">{items.map(item=><NavItem key={item.value} className={item.value==='settings'?'navigation-secondary-start':undefined} value={item.value} href={item.href} disabled={item.disabled} aria-current={selected===item.value?'page':undefined} onClick={item.onClick}>{item.label}</NavItem>)}</NavDrawerBody>
       </NavDrawer>

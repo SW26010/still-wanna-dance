@@ -2516,6 +2516,13 @@
       "bytes": 1325209,
       "sha256": "ca9124a66fb33a90b8d9be3369c853c74896ddfbf565050887c5f52fc4f560ed",
       "reason": "离线 WebUI 增加侧栏选中条移动、页面淡入和设置与关于标签页的定向滑动，并遵循系统减少动态效果偏好。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1325521,
+      "sha256": "a170373b53f231f5d19aee5a8419cf313ba282f39d4c61c7830e2f437f9a9496",
+      "reason": "离线 WebUI 在桌面侧栏展开和收起时同步调整正文宽度，两个方向使用相同的减速曲线。"
     }
   ]
 }

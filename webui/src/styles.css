@@ -9,7 +9,13 @@ body { margin: 0; }
 .navigation-layout { --navigation-top: calc(var(--spacingVerticalXXL) + var(--navigation-header-height, 0px)); display: flex; align-items: flex-start; gap: var(--spacingHorizontalXXL); }
 .navigation-sidebar { position: sticky; top: var(--navigation-top); height: max(0px, calc(100dvh - var(--navigation-top) - var(--spacingVerticalXXL))); display: flex; flex-direction: column; gap: var(--spacingVerticalS); flex-shrink: 0; }
 .navigation-toggle { flex-shrink: 0; }
-.navigation-sidebar > .inline-navigation { width: 144px; flex: 1; min-height: 0; }
+.navigation-sidebar { --navigation-width: 144px; }
+.navigation-sidebar > .inline-navigation { width: var(--navigation-width); flex: 1; min-height: 0; }
+@media (width > 640px) and (prefers-reduced-motion: no-preference) {
+  /* Match SidebarMotion while reserving space for the toggle. */
+  .navigation-sidebar { width: var(--navigation-width); transition: width var(--durationNormal) var(--curveDecelerateMid); }
+  .navigation-sidebar:has(.navigation-toggle [aria-expanded="false"]) { width: 32px; }
+}
 .page-content { flex: 1; min-width: 0; }
 .shell .brand { display: flex; align-items: center; gap: var(--spacingHorizontalM); }
 .brand-logo { flex-shrink: 0; }

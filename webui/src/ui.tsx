@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PropsWithChildren, type Ref, type FocusEventHandler, type ReactNode, type ReactElement, type MouseEventHandler } from 'react';
+import { useNavigationIndicator } from './navigation-motion';
 import { FluentProvider, webLightTheme, webDarkTheme, Card, CardHeader, Image, Subtitle1, Subtitle2, Link, MessageBar, MessageBarBody, ProgressBar, NavDrawer, NavDrawerHeader, NavDrawerBody, NavItem, Hamburger, useRestoreFocusTarget } from '@fluentui/react-components';
 import { bootstrap } from './bootstrap';
 import { Badge, Button, Tooltip, Toaster, Toast, ToastTitle, ToastBody, ToastFooter, ToastTrigger, useToastController, useId, Popover, PopoverTrigger, PopoverSurface } from '@fluentui/react-components';
@@ -91,6 +92,7 @@ type NavigationEntry={value:string;label:string;href?:string;disabled?:boolean;o
 export function NavigationLayout({children,items,selected,label='页面导航'}:PropsWithChildren<{items:NavigationEntry[];selected:string;label?:string}>) {
   const [narrow,setNarrow]=useState(()=>matchMedia('(max-width: 640px)').matches), [open,setOpen]=useState(false), [expanded,setExpanded]=useState(true);
   const layout=useRef<HTMLDivElement>(null);
+  useNavigationIndicator(layout, selected, !narrow && expanded);
   const restoreFocusTarget=useRestoreFocusTarget();
   useLayoutEffect(()=>{
     const element=layout.current,header=element?.parentElement?.querySelector(':scope > header');

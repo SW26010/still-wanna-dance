@@ -18,7 +18,7 @@ export function RecoverySettings({visible,anchor,onTabSelect}:{visible:boolean;a
   },[resource.data]);
   const unavailable=app.busy||app.stopped||!!resource.error||!!resource.data?.unavailable;
   const error=resource.error||resource.data?.unavailable;
-  return <div hidden={!visible}>
+  return <div data-page-body hidden={!visible}>
     <Feedback error>{error!==bootstrap.recovery?.reason?error:undefined}</Feedback>
     {!resource.data&&!resource.error&&<Spinner label="正在读取配置…"/>}
     {resource.data?.settings&&<RecoveryEditor data={resource.data} loadedRevision={resource.loadedRevision} unavailable={unavailable} visible={visible} anchor={anchor} onTabSelect={onTabSelect}/>}

@@ -2509,6 +2509,13 @@
       "bytes": 1323832,
       "sha256": "747182728c09f5f6bef5f5902a7bced719fe96a02ac7ddca1a90d37694d0df9d",
       "reason": "离线 WebUI 在重新确认使用条款时区分条款版本更新与同意记录无法验证。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1325209,
+      "sha256": "ca9124a66fb33a90b8d9be3369c853c74896ddfbf565050887c5f52fc4f560ed",
+      "reason": "离线 WebUI 增加侧栏选中条移动、页面淡入和设置与关于标签页的定向滑动，并遵循系统减少动态效果偏好。"
     }
   ]
 }

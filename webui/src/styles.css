@@ -212,7 +212,11 @@ form.actions { align-items: flex-end; }
   }
 }
 .navigation-items { display:flex; flex-direction:column; min-height:0; }
-.navigation-items > .fui-NavItem { flex-shrink:0; }
+.navigation-items > .fui-NavItem { flex-shrink:0; transition-property:none; overflow:visible; }
+.navigation-items > .fui-NavItem::after { animation-name:none; }
+@media (prefers-reduced-motion: no-preference) {
+  .page-tabs .fui-Tab::after { transition-duration:var(--durationNormal); transition-timing-function:cubic-bezier(.2,0,.2,1); }
+}
 .navigation-secondary-start { margin-block-start:auto; }
 
 /* Page layout only; controls retain Fluent's size, appearance and focus behavior. */

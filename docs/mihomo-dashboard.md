@@ -1,6 +1,8 @@
 # Mihomo 与 zashboard 的职责
 
-SWD 将外部 SOCKS5 和内嵌 Mihomo 都视为一个逻辑代理出口。代理模式不再展开节点候选、保留五节点活跃子集、按节点测速排序或维护节点吞吐历史。直连 IP 的发现、推荐、迟滞与自动测速保持原有规则。
+本文适用于内置 Mihomo 版（`with_mihomo`）。默认版支持直连和外部 SOCKS5，未链接 Mihomo 内核和 zashboard 资源。切换版本时的配置处理见[配置生命周期](settings-lifecycle.md)。
+
+SWD 将外部 SOCKS5 和内置 Mihomo 都视为一个逻辑代理出口。节点管理、健康检查和选择由 Mihomo 负责。直连选路与采样规则见[上游通道](upstream-channels.md)。
 
 ## 配置和运行
 

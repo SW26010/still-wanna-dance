@@ -1,8 +1,8 @@
 # 完整对应源码
 
-正式 Windows amd64 发行必须将 Portable ZIP 与独立的完整对应源码包放在**同一个 GitHub Release**。GitHub 自动生成的 Source code ZIP/TAR 不含依赖源码，不能替代本包。源码入口、工具链、构建参数和所有依赖固定到同一版本，重建结果按构建参数和模块身份核对，EXE 字节一致性超出此项校验范围。
+正式 Windows amd64 发行必须将两个 Portable ZIP 与一份完整对应源码包放在**同一个 GitHub Release**。GitHub 自动生成的 Source code ZIP/TAR 不含依赖源码，不能替代本包。源码入口、工具链、构建参数和所有依赖固定到同一版本，重建结果按构建参数和模块身份核对，EXE 字节一致性超出此项校验范围。
 
-正式交付使用 `scripts/package-portable.ps1 -ReleaseTag v1.2.3`，它会生成、重建并验证成对的二进制/源码；下面的 `create` 是只生成源码的低层命令，发行校验由打包入口完成。完整流程与公开附件检查见[打包说明](packaging.md)。
+正式交付使用 `scripts/package-portable.ps1 -ReleaseTag v1.2.3`，它会生成并验证两个便携包，从同一份源码分别重建两个程序；下面的 `create` 是只生成源码的低层命令，发行校验由打包入口完成。完整流程与公开附件检查见[打包说明](packaging.md)。
 
 源码包由干净工作区的版本标签生成：
 
@@ -14,13 +14,13 @@ node scripts/release-source.mjs create --tag v1.2.3 --output artifacts
 
 Windows 使用 PowerShell 7.3+ 自带的 .NET ZIP/TAR 标准库创建、列举和解包源码档案，保留 Unicode 文件名，不依赖系统 `tar.exe` 的代码页转换。TAR 条目以结构化名称和类型接受同一预检，路径穿越、控制字符、重复条目、链接和特殊文件仍在解包前拒绝；其它系统继续使用标准 tar。上游 ZIP 仍先校验固定 SHA256，既不改写归档，也不剔除非 ASCII 文件。
 
-按生产入口及相同构建标签重新列出实际编译依赖，仅下载这些模块的完整 `.zip`，放入本地 Go proxy。同时只查询整个固定模块图的 `.mod`、`.info` 元数据和版本清单，支持只读离线解析，不再下载未使用模块的 ZIP。清单中的 `sourceIncluded` 区分源码与仅图元数据；未取得的未使用模块 ZIP 校验和允许为 `null`，不伪造已交付源码，所有实际交付文件仍记录 SHA256。完整源码模块必须有 Go h1，EXE 引用仅元数据模块时拒绝。没有裁剪原模块 ZIP，保证 Go 校验和和原许可完整。一般用途的 Go、Node.js、tar、编译器/代码生成工具及操作系统不随源码包安装。
+按生产入口分别列出默认版与内置 Mihomo 版的实际编译依赖，取并集后仅下载这些模块的完整 `.zip`，放入本地 Go proxy。同时只查询整个固定模块图的 `.mod`、`.info` 元数据和版本清单，支持只读离线解析，不再下载未使用模块的 ZIP。清单中的 `sourceIncluded` 区分源码与仅图元数据；未取得的未使用模块 ZIP 校验和允许为 `null`，不伪造已交付源码，所有实际交付文件仍记录 SHA256。完整源码模块必须有 Go h1，EXE 引用仅元数据模块时拒绝。没有裁剪原模块 ZIP，保证 Go 校验和和原许可完整。一般用途的 Go、Node.js、tar、编译器/代码生成工具及操作系统不随源码包安装。
 
-2026-10-31 起，Mihomo `v1.19.32` 的 AnyTLS 关闭竞态使用[仓库内补丁](../patches/README.md)。源码仍交付原始完整模块 ZIP，另交付修改文件、来源说明和统一构建入口；`goPatches` 分别记录原模块校验和、原文件哈希和补丁哈希。构建入口核验后在隔离副本上应用，使用临时 `-modfile`，不改共享缓存或交付的 `go.mod/go.sum`。EXE 元数据明确保留该替换，发布校验仅接受这一已审查修改；其他替换仍拒绝。离线重建从包内 ZIP 和修改文件重新产生副本，并核对补丁身份。
+2026-10-31 起，Mihomo `v1.19.32` 的 AnyTLS 关闭竞态使用[仓库内补丁](../patches/README.md)。源码仍交付原始完整模块 ZIP，另交付修改文件、来源说明和统一构建入口；`goPatches` 分别记录原模块校验和、原文件哈希和补丁哈希。构建入口核验后在隔离副本上应用，使用临时 `-modfile`，不改共享缓存或交付的 `go.mod/go.sum`。仅内置版的 EXE 元数据保留该替换，发布校验仅接受这一已审查修改；其他替换仍拒绝。离线重建从包内 ZIP 和修改文件重新产生副本，并核对补丁身份。
 
 完整模块 ZIP 也不自动证明“首选修改形式”齐全：SQLite Go 模块省略嵌套的 `vendor_libsqlite3` 生成工具，实际 SQLite C 原稿也需另取。因此 `docs/licenses/source-inputs.json` 固定补充输入的版本、提交、选定路径和哈希：只从 modernc SQLite 固定 Git 提交导出 `vendor_libsqlite3/` 三个文件及 `LICENSE`，另保留对应的 SQLite 3.50.4 原始源码 ZIP。源码包 `upstream/` 保存这两个档案，不再重复交付整个 modernc SQLite 仓库。导出关闭 Git 换行转换，避免 Windows/Linux 生成不同归档。Go 模块 ZIP 内已有 Makefile、生成代码和条件参数；修改 SQLite 原稿时结合补充的生成辅助程序参考这些命令，需另装相应通用 C/Go 生成工具。普通桌面重建使用已交付的 Go 输入，不需要重新生成 SQLite。
 
-Mihomo 已接入桌面节点导入及单一策略组出口；[issue #14 验证记录](validation/issue-14-validation.md#实际桌面发行链)记录了实际桌面 EXE 的依赖、对应源码与离线重建证据，以及后续修复的验证范围。桌面生产构建、依赖收集和离线重建统一使用官方 `-tags=no_easytier`，排除 SWD 不支持的 EasyTier 及其 WASM，无需 Fork。发行检查同时核对 EXE 的构建标签和模块身份，每次发布仍须按实际版本重新验证。若将来确需启用 EasyTier，仍须另行核实并交付对应源码；指定 Git SHA 不可读取时，仍须单独核对上游源码发布情况。其他内嵌 `.wasm/.syso/.a/.dll` 的原始源码交付仍须复核，见[专项记录](licenses/README.md)。
+内置 Mihomo 版支持桌面节点导入及单一策略组出口。[issue #14 验证记录](validation/issue-14-validation.md#实际桌面发行链)记录了实际桌面 EXE 的依赖、对应源码与离线重建证据，以及后续修复的验证范围。源码清单 v2 的 `productionFlags` 分别记录两版构建参数。默认版使用 `-tags=no_easytier`，内置版使用 `-tags=no_easytier,with_mihomo`。两版都排除 EasyTier 及其 WASM。发行检查同时核对 EXE 的构建标签和模块身份，每次发布仍须按实际版本重新验证。若将来确需启用 EasyTier，仍须另行核实并交付对应源码；指定 Git SHA 不可读取时，仍须单独核对上游源码发布情况。其他内嵌 `.wasm/.syso/.a/.dll` 的原始源码交付仍须复核，见[专项记录](licenses/README.md)。
 
 产物 `still-wanna-dance-v1.2.3-corresponding-source.tar.gz` 解压为：
 
@@ -39,7 +39,10 @@ SWD-source/
 
 ```powershell
 node source/scripts/release-source.mjs rebuild --bundle . --output ../SWD-rebuilt.exe
+node source/scripts/release-source.mjs rebuild --bundle . --variant portable-with-mihomo --output ../SWD-with-mihomo.exe
 ```
+
+第一条命令重建默认版，第二条重建内置 Mihomo 版。历史单包源码按其自带的 `BUILD.txt` 操作。发布校验使用独立于原始构建的全新缓存，在同一次离线前端校验后分别重建两版并比对各自的模块。
 
 重建使用全新模块/编译缓存，`GOPROXY=file:...` 且没有联网 fallback，禁止自动下载工具链、Go workspace 覆盖和外部隐式 Go 构建参数；以 Windows amd64、CGO=0 和生产参数构建。没有 `.git`，因此显式关闭 VCS 自动标记，并由共用构建参数注入清单版本和提交；程序明确显示为「对应源码重建」，构建时间取本次重建时间。重建后核对模块版本、校验和、工具链与目标，确认输入没有被修改。若缺少依赖、必要输入或校验失败则停止。与原 EXE 比较时允许 VCS 标记及构建时间等差异，不要求 EXE SHA256 相同。
 
@@ -59,7 +62,7 @@ pnpm v11 的 `projects/` 仅保存构建机项目链接，归档前清除；包�
 
 ## zashboard 静态面板
 
-源码包另含 dashboard/source（完整固定上游源码）与 dashboard/store（冻结锁的完整 npm 包及注册表元数据）。收集时仅在临时 fetch 副本声明 Windows/Linux/macOS 的 x64/arm64（Linux glibc 和 musl），不修改随包保存的上游源码或锁。版本、源码/发行包摘要和重建 pnpm 版本由 internal/dashboard/release.json 固定；scripts/dashboard-source.mjs 在收集和清单验证中执行检查。安装禁用生命周期脚本，保留 no-downgrade；两项精确旧版本的 provenance 例外依据见 [核对记录](licenses/zashboard/dependency-trust.md)，不放宽其他包。
+只有内置版嵌入面板。共用源码包另含 dashboard/source（完整固定上游源码）与 dashboard/store（冻结锁的完整 npm 包及注册表元数据）。收集时仅在临时 fetch 副本声明 Windows/Linux/macOS 的 x64/arm64（Linux glibc 和 musl），不修改随包保存的上游源码或锁。版本、源码/发行包摘要和重建 pnpm 版本由 internal/dashboard/release.json 固定；scripts/dashboard-source.mjs 在收集和清单验证中执行检查。安装禁用生命周期脚本，保留 no-downgrade；两项精确旧版本的 provenance 例外依据见 [核对记录](licenses/zashboard/dependency-trust.md)，不放宽其他包。
 
 上游 `package.json` 声明 pnpm 11.20.0，而本发行的 `rebuildPackageManager` 固定为 11.25.0。收集先检查实际 pnpm 版本，并显式让 pnpm 不按上游声明下载或切换版本；使用 Corepack 时也禁用项目版本切换和工具下载，要求事先安装所需版本。该设置对源码收集的子进程生效，不依赖宿主封装器或热缓存。上游源码和锁文件保持原样。
 

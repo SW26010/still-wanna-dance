@@ -35,11 +35,11 @@ Windows 路径选择器的普通检查包含实际 Shell 选项、初始目录�
 
 启动配置修复的真实进程／浏览器检查可设置 `SWD_RECOVERY_BROWSER_EVIDENCE` 为隔离输出目录，再执行 `./scripts/with-test-temp.ps1 node scripts/go-patches.mjs test -tags=no_easytier ./cmd/still-wanna-dance-console -run '^TestApplicationRecoveryAfterInvalidConfiguration$' -count=1 -v`。覆盖损坏 JSON 只读、预算矛盾与多个无效字段保留原值、保存、重启到新会话、320px 布局与退出。替代进程不接受条款，不启动游戏或修改 hosts；普通 Go 测试不设置此变量时仅验证恢复入口与退出且保持配置不变。
 
-恢复页与正常设置共用表单的操作联调可设置 `SWD_RECOVERY_SETTINGS_BROWSER_EVIDENCE`，执行 `./scripts/with-test-temp.ps1 node scripts/go-patches.mjs test -tags=no_easytier ./internal/console -run '^TestRecoverySharedSettingsBrowser$' -count=1 -v`。隔离目录替代路径选择结果，真实创建数据库及校验／加密保存 Mihomo 配置；权限助手使用私有 hosts 夹具，验证取消后保留草稿、重试提交及退出清理，不触及系统 hosts。
+恢复页与正常设置共用表单的操作联调可设置 `SWD_RECOVERY_SETTINGS_BROWSER_EVIDENCE`，执行 `./scripts/with-test-temp.ps1 node scripts/go-patches.mjs test '-tags=no_easytier,with_mihomo' ./internal/console -run '^TestRecoverySharedSettingsBrowser$' -count=1 -v`。隔离目录替代路径选择结果，真实创建数据库及校验／加密保存 Mihomo 配置；权限助手使用私有 hosts 夹具，验证取消后保留草稿、重试提交及退出清理，不触及系统 hosts。
 
 恢复页关闭与真实托盘清理可设置 `SWD_RECOVERY_EXIT_BROWSER_EVIDENCE` 为隔离输出目录，再执行 `./scripts/with-test-temp.ps1 node scripts/go-patches.mjs test -tags=no_easytier ./cmd/still-wanna-dance-console -run '^TestRecoveryTrayExitsAfterBrowserCloses$' -count=1 -v`。使用私有损坏配置、真实 Windows 托盘与 Edge 两个页面，关闭页面后等待实际 60 秒，检查托盘运行循环返回、HTTP 服务结束及配置租约释放。替代实例登记，不竞争正在使用的桌面实例，不启动业务服务或更改 hosts。
 
-Mihomo 完整配置的真实浏览器联调可设置 `SWD_MIHOMO_CONFIG_BROWSER_EVIDENCE` 为隔离输出目录，再运行 `./scripts/with-test-temp.ps1 node scripts/go-patches.mjs test -tags=no_easytier ./internal/console -run '^TestMihomoConfigurationBrowser$' -count=1 -v`，覆盖浏览器文件选择、文件／URL 的保存时自动检查、Base64 显式检查复用、检查失败不保存、原文加密／展示元数据普通保存、摘要刷新重载及待重启。只使用回环配置服务器、隔离数据和测试节点，不修改系统 hosts。
+Mihomo 完整配置的真实浏览器联调可设置 `SWD_MIHOMO_CONFIG_BROWSER_EVIDENCE` 为隔离输出目录，再运行 `./scripts/with-test-temp.ps1 node scripts/go-patches.mjs test '-tags=no_easytier,with_mihomo' ./internal/console -run '^TestMihomoConfigurationBrowser$' -count=1 -v`，覆盖浏览器文件选择、文件／URL 的保存时自动检查、Base64 显式检查复用、检查失败不保存、原文加密／展示元数据普通保存、摘要刷新重载及待重启。只使用回环配置服务器、隔离数据和测试节点，不修改系统 hosts。
 
 加速启停与退出策略的真实浏览器联调可设置 `SWD_HOSTS_BROWSER_EVIDENCE` 为隔离输出目录，并以同一入口运行 `node scripts/go-patches.mjs test -tags=no_easytier ./internal/console -run '^TestHostsPolicyBrowser$' -count=1 -v`。测试使用回环网关和私有 hosts 文件，不修改系统 hosts。Windows CI 同时运行此检查和上述设置联调。
 
@@ -105,11 +105,11 @@ Go、Node、pnpm、Edge 和 race GCC 与 [`check` 工作流](../.github/workflow
 
 | 范围 | 完成条件与现有入口 |
 | --- | --- |
-| 产品与工具检查 | 冻结锁文件安装前端依赖，运行前端一致性检查和完整浏览器套件、全部 `scripts/*.test.mjs`、Go `./...` 的 test/vet/build、gofmt、仓库产物策略及 Python 证据工具测试；Go 检查统一使用 `scripts/go-patches.mjs` 和 `no_easytier`，产品构建使用 `CGO_ENABLED=0` |
+| 产品与工具检查 | 冻结锁文件安装前端依赖，运行前端一致性检查和完整浏览器套件、全部 `scripts/*.test.mjs`、Go `./...` 的 test/vet/build、gofmt、仓库产物策略及 Python 证据工具测试；Go 检查统一使用 `scripts/go-patches.mjs`，默认版使用 `no_easytier`。桌面入口、构建信息和 Console 包再加 `with_mihomo` 运行 test/vet/build。产品构建使用 `CGO_ENABLED=0` |
 | 前后端联调 | 运行本页的真实 Console 双浏览器设置检查；保存、持久化、重启等其他受影响流程复用对应隔离联调，不能用内存浏览器夹具代替 |
 | 完整 Windows race | 设置匹配 CI 的 `CC`，使用预检的 `-Scope race` 完成全部六组和其余 Go 包；分组入口与分配规则见下文 `test-race-shard.ps1`，保留完整执行结果和跳过项 |
 | 正式包预演 | 按[打包入口](packaging.md)完成必要对应源码收集、全新缓存离线重建和实际 ZIP 启动；打包不再嵌套工具或业务全量测试 |
-| 历史版本升级 | 使用实际前一发行包和隔离持久数据验证覆盖升级；涉及数据库、配置或持久化格式变化时，另完成对应历史格式迁移验证。 |
+| 历史版本升级 | 使用实际前一发行包和隔离持久数据分别验证升级至两版，并用两个新包的程序验证同一份配置往返；涉及数据库、配置或持久化格式变化时，另完成对应历史格式迁移验证。 |
 
 Windows CI 上的 cacheproxy 普通测试整包耗时曾达到 Go 默认的 10 分钟上限。产品预检为普通 Go 测试设置每包 15 分钟的期限，保留各用例自身的等待期限和完整检查范围。
 
@@ -161,6 +161,7 @@ go fmt ./cmd/... ./internal/...
 ./scripts/with-test-temp.ps1 node scripts/go-patches.mjs test -tags=no_easytier ./cmd/... ./internal/...
 ./scripts/with-test-temp.ps1 node scripts/go-patches.mjs vet -tags=no_easytier ./cmd/... ./internal/...
 node scripts/go-patches.mjs build -tags=no_easytier -o bin/SWD.exe ./cmd/still-wanna-dance-console
+./scripts/with-test-temp.ps1 node scripts/go-patches.mjs test '-tags=no_easytier,with_mihomo' ./cmd/still-wanna-dance-console ./internal/buildinfo ./internal/console
 ```
 
 Windows 测试统一通过 `scripts/with-test-temp.ps1` 运行，定向检查也只需在原命令前加这个入口。它保持调用目录和参数，每次在忽略目录 `artifacts/_tmp/<随机标识>` 创建独立临时目录，仅为本次命令及子进程设置 `TEMP`、`TMP`、`GOTMPDIR`。Go 的 `./...` 跳过下划线开头的目录，其他检查创建的临时依赖树和源码检出因此不会进入包枚举。正常返回或命令报错后恢复环境并清理本次目录，原样返回命令退出码。清理失败时警告并保留路径。持久日志和报告放在临时目录之外。打包脚本的开发检查与正式发布准备也使用同一入口。
@@ -175,7 +176,7 @@ Windows 测试统一通过 `scripts/with-test-temp.ps1` 运行，定向检查也
 
 同轮本地验证：使用 Go 1.27.3 后 46 个 Node 工具测试及全部跟踪 Go 包的 vet 通过。Go 检查限定 `cmd`、`internal`、`data`、`experiments`，避免本地忽略目录中的历史探针被 `./...` 收集；CI 干净检出保留 `./...`。首次包测试仅 Console 的临时 hosts 夹具发生一次替换拒绝访问，其他包通过；原用例连续 10 次复核及 Console 整包复核通过（85.440 秒），未修改产品文件操作或放宽测试。过程中的旧 Go 拒绝、历史探针加载失败和夹具失败均保留在同一忽略目录，最终结果见 `windows-node-toolchain-after.log`、`windows-tracked-go-after.log`、`windows-tracked-vet-after.log`、`consent-startup-recheck.log` 与 `windows-console-recheck.log`。
 
-Windows CI 的 PR 和 main push 运行代表性 race；手动完整检查与正式发行额外运行全包 race。独立作业下载固定的 w64devkit 2.10.0 并核对 SHA256，再设置 `CGO_ENABLED=1` 和 `CC`。Windows 下大量 SQLite 测试开启 race 后整包超过 Go 默认的 10 分钟上限，因此缓存和 Console 包由 `scripts/test-race-shard.ps1` 依据 Go 列出的顶层测试分为六组；每个测试及其子测试恰好分配一组，其余包在六组外统一检查一次，CI 由第 0 组负责。每组设 45 分钟的整包期限，测试自身的等待期限不变。本机使用同版本 GCC，运行 `./scripts/release-preflight.ps1 -Scope race`；`test-race-all.ps1` 通过六个独立 PowerShell 后台任务同时执行各组，沿用当前工具链与临时目录隔离。定向使用上述 `-RaceShard` 入口，避免重复检查或遗漏其余包；工具及验证日志保存在忽略目录 `artifacts/`，不依赖全局 PATH。此前三组在本机通过，但 CI 第 2 组触及 45 分钟整包上限；改为六组以减小每组工作量，保留原失败记录和测试期限。
+Windows CI 的 PR 和 main push 运行代表性 race；手动完整检查与正式发行额外运行全包 race。独立作业下载固定的 w64devkit 2.10.0 并核对 SHA256，再设置 `CGO_ENABLED=1` 和 `CC`。分片使用内置版标签，覆盖共享测试和内核相关测试。默认版特有的配置保留、修复与迁移场景单独运行一次。Windows 下大量 SQLite 测试开启 race 后整包超过 Go 默认的 10 分钟上限，因此缓存和 Console 包由 `scripts/test-race-shard.ps1` 依据 Go 列出的顶层测试分为六组；每个测试及其子测试恰好分配一组，其余包在六组外统一检查一次，CI 由第 0 组负责。每组设 45 分钟的整包期限，测试自身的等待期限不变。本机使用同版本 GCC，运行 `./scripts/release-preflight.ps1 -Scope race`；`test-race-all.ps1` 通过六个独立 PowerShell 后台任务同时执行各组，沿用当前工具链与临时目录隔离。定向使用上述 `-RaceShard` 入口，避免重复检查或遗漏其余包；工具及验证日志保存在忽略目录 `artifacts/`，不依赖全局 PATH。此前三组在本机通过，但 CI 第 2 组触及 45 分钟整包上限；改为六组以减小每组工作量，保留原失败记录和测试期限。
 
 真实磁盘耗尽是独立的 Windows 环境检查，不在普通测试中自动执行。`scripts/test-storage-full.ps1` 使用 Hyper-V 的虚拟磁盘命令创建新的固定 128 MiB NTFS 镜像；只接受本仓库 `artifacts/` 下的测试二进制和证据目录，校验新磁盘身份及容量后才初始化，并为宿主卷保留至少 512 MiB 空间。测试再次校验卷标记与容量，分别填满块、发布和数据库所在的可丢弃卷，检查错误、关闭、清理及已提交数据；结束后卸载并删除本次镜像，保留日志与 `result.json`。不接受现有磁盘号或镜像路径，不填满日常使用的卷。构建不需管理员权限，挂载阶段需要 Windows 管理员令牌；UAC 未确认时此项仍为未验证。
 
@@ -191,6 +192,8 @@ New-Item -ItemType Directory -Force artifacts/storage-full | Out-Null
 CF 专用实验的新构建要求显式指定本地网卡配置，统一绑定 API、媒体、Monitor 与 DoH 出站；配置错误或绑定失效不回退其他网卡。实现仅在实验测试文件中，正式 EXE 不读取此配置。配置、原始地址和个人运行偏好放入已忽略的 `local/`、`artifacts/`，仓库只保留通用实现和规则，详见[实验网卡绑定](../experiments/cf-block-paths/network.md)。
 
 桌面入口位于 `cmd/still-wanna-dance-console`，协议、本地资源和下载管理位于 `internal/cacheproxy`。运行方法见 [WebUI 与桌面程序](console.md)。默认本地存储、构建产物及测试覆盖率文件已忽略；测试使用 Go 的独立临时目录，不写入原版本地视频或证据目录。安装环境不会启动播放网关或修改 hosts。
+
+默认构建生成 `bin/SWD.exe`。需要内置内核和面板时执行 `./scripts/build-desktop.ps1 -WithMihomo`，生成 `bin/SWD-with-mihomo.exe`。正式包的布局与发布入口见[打包说明](packaging.md)。
 
 本地运行 `./scripts/build-desktop.ps1` 会沿当前提交的第一父提交历史选取最近的 `v主.次.修订` 版本标签，保留标签自带的后缀。指定 `-Suffix beta.1` 或 `-Suffix dev` 可替换后缀。找不到版本标签时使用 `dev`，也可用 `-Version` 显式指定完整版本或开发标识。EXE 的构建类型为 `development`，版本号、UTC 构建时间、源码提交和 dirty 状态可通过 `& ./bin/SWD.exe -build-info | Out-String` 查看。正式发行、预发行及本地打包见[打包说明](packaging.md)。
 

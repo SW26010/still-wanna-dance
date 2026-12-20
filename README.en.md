@@ -27,14 +27,14 @@
 
 Still Wanna Dance (SWD) is an open-source video playback companion: **prepare the room queue ahead of time and reuse local files on repeat plays** to reduce downloading and waiting. Manage it in your browser while the app runs in the Windows system tray.
 
-A **[global block scheduler driven by playback timing](docs/block-scheduler-design.md)** prepares the data needed soonest and shares downloads between playback and preloading. Connection measurements guide path selection, while song demand guides local video retention. The app combines a **Go** backend, a **React + Fluent UI v9** WebUI, and embedded **Mihomo** proxy support.
+A **[global block scheduler driven by playback timing](docs/block-scheduler-design.md)** prepares the data needed soonest and shares downloads between playback and preloading. Connection measurements guide path selection, while song demand guides local video retention. The app combines a **Go** backend, a **React + Fluent UI v9** WebUI, and optional built-in **Mihomo** support.
 
 ## What you can do
 
 - **Prepare videos ahead of time**: preload the room queue and stream while downloading.
 - **Manage your library**: search, preview, favorite, or block songs; import existing videos and download missing ones.
 - **Plan your storage**: give frequent picks and favorites priority within your budget. You can also use your VRCX playback history to prioritize videos for download and retention.
-- **Flexible connections**: by default, SWD dynamically selects CF IP addresses and downloads in parallel, which works for most use cases. You can also switch to built-in Mihomo (Clash) or an external SOCKS5 service.
+- **Flexible connections**: by default, SWD dynamically selects CF IP addresses and downloads in parallel, which works for most use cases. Both editions support an external SOCKS5 proxy. The Mihomo edition also lets you import Clash configurations and switch nodes in SWD.
 
 ## A look inside
 
@@ -58,6 +58,8 @@ A **[global block scheduler driven by playback timing](docs/block-scheduler-desi
 These screenshots show the current WebUI with public song metadata and available covers for top-ranked songs in the bundled default scores. Missing covers use the app's bundled category artwork. The Network screenshot uses IPs from the bundled Cloudflare list. Timings, speeds, download progress, favorites, and local availability use sample data. The interface supports light, dark, and system themes. Screenshots and detailed guides are currently in Chinese.
 
 ## Quick start
+
+Choose the default `portable.zip` for direct connections or an external SOCKS5 proxy. Choose `portable-with-mihomo.zip` if you already use the built-in proxy or want to import a Clash configuration. Both editions share your settings. Exit SWD before switching.
 
 1. **Download and run.** Get the Windows x64 portable ZIP from [Releases](https://github.com/SW26010/still-wanna-dance/releases), [verify the download](docs/verify-download.md#verify-a-download), extract the whole package to a writable folder, and run `SWD.exe`.
 2. **Read and accept the terms.** The app opens the WebUI by default and prepares your configuration, database, and video folders automatically.

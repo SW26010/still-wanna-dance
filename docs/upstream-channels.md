@@ -26,7 +26,7 @@
 
 直连候选为 `入口主机 × IP`。代理客户端不实现候选接口、不发布 Channel、不创建 Monitor，也不创建 SWD 目标 DNS 解析器。SOCKS5 始终传递原域名，Mihomo 使用核心自己的解析和出口策略；两者失败都不回退直连。
 
-代理后端可选外部 SOCKS5 或内嵌 Mihomo，二者均为单一逻辑出口。内嵌核心使用全部已加载节点，由原生选择组、健康检查与 fallback 管理；zashboard 负责用户选择和连接操作。SWD 不维护活跃子集、每节点排序、迟滞或吞吐历史。配置继续由 SWD 管理，保存后重启生效；面板选择影响新连接。完整职责和控制边界见 [Mihomo 与 zashboard](mihomo-dashboard.md)。
+两版都支持外部 SOCKS5，内置 Mihomo 版还可直接使用内核。二者均为单一逻辑出口。内嵌核心使用全部已加载节点，由原生选择组、健康检查与 fallback 管理；zashboard 负责用户选择和连接操作。SWD 不维护活跃子集、每节点排序、迟滞或吞吐历史。配置继续由 SWD 管理，保存后重启生效；面板选择影响新连接。完整职责和控制边界见 [Mihomo 与 zashboard](mihomo-dashboard.md)。
 
 ## 模式
 

@@ -145,6 +145,8 @@ test('all public release assets are accessible and match the verified delivery',
 });
 test('publish an RC once, then retry only public verification of the locked assets', () => withTemp(async temp => {
   const workflow = fs.readFileSync(new URL('../.github/workflows/check.yml', import.meta.url), 'utf8');
+  const check = workflow.split('Check release identity and existing destination')[1].split('script: |')[1].split('      - name:')[0];
+  const destination = new (async () => {}).constructor('context', 'core', 'github', 'require', 'process', check);
   const script = workflow.split('Publish and verify public delivery')[1].split('script: |')[1];
   const publish = new (async () => {}).constructor('context', 'core', 'github', 'require', 'exec', 'process', script);
   const manifest = dualFixture();
@@ -157,7 +159,7 @@ test('publish an RC once, then retry only public verification of the locked asse
     fs.writeFileSync(path.join(temp, name), bytes);
     return { name, size: Buffer.byteLength(bytes), digest: 'sha256:' + crypto.createHash('sha256').update(bytes).digest('hex'), state: 'uploaded' };
   });
-  const release = { tag_name: manifest.tag, draft: true, immutable: false, assets };
+  const release = { id: 1, tag_name: manifest.tag, draft: true, immutable: false, assets };
   assert.deepEqual(assets.map(a => a.name).sort(), releaseFiles(manifest.tag).sort());
   const updates = [], summaries = [];
   const repos = {
@@ -165,11 +167,23 @@ test('publish an RC once, then retry only public verification of the locked asse
     updateRelease: async change => { updates.push(change); Object.assign(release, change, { immutable: true }); },
     getCommit: async () => ({ data: { sha: manifest.revision } }),
   };
-  const core = { summary: { addRaw: body => ({ write: () => summaries.push(body) }) } };
+  const outputs = {};
+  const core = { setOutput: (name, value) => { outputs[name] = value; }, summary: { addRaw: body => ({ write: () => summaries.push(body) }) } };
   const require = createRequire(import.meta.url);
   const local = name => name === 'node:path' ? { ...path, join: (_, file) => path.join(temp, file) } : require(name);
-  const env = { RELEASE_ID: '1', RELEASE_TAG: manifest.tag, PREVIOUS_TAG: 'v1.6.3' };
-  const run = (exec = async () => {}) => publish({ repo: {} }, core, { rest: { repos } }, local, { exec }, { env });
+  const env = { RELEASE_ID: '1', RELEASE_TAG: manifest.tag, PREVIOUS_TAG: 'v1.6.3', SWD_RELEASE_KIND: manifest.kind };
+  const [owner, repo] = repository.split('/');
+  const context = { repo: { owner, repo }, sha: manifest.revision };
+  const github = { rest: { repos, git: { getRef: async () => ({}) } }, paginate: async () => [release] };
+  const prepare = () => destination(context, core, github, local, { env });
+  const checksum = manifest.assets.find(asset => asset.withMihomo).name + '.sha256';
+  fs.writeFileSync(path.join(temp, checksum), 'invalid');
+  await assert.rejects(prepare(), /Wrong checksum file: .*with-mihomo/);
+  fs.writeFileSync(path.join(temp, checksum), files.get(checksum));
+  await prepare();
+  assert.deepEqual(outputs.files.split('\n').sort(), [...files.keys()].map(name => 'artifacts/' + name).sort());
+  assert.equal(outputs.published_id, undefined);
+  const run = (exec = async () => {}) => publish(context, core, github, local, { exec }, { env });
   await assert.rejects(run(), /Missing build attestation/);
   env.ATTESTATION_URL = 'https://github.com/' + repository + '/attestations/1';
   release.assets = assets.filter(a => !a.name.includes('with-mihomo'));
@@ -181,8 +195,10 @@ test('publish an RC once, then retry only public verification of the locked asse
   assert.equal(updates.length, 0);
   await assert.rejects(run(async () => { throw Error('public download failed'); }), /public download/);
   assert.equal(summaries.length, 0);
+  await prepare();
+  assert.equal(outputs.published_id, release.id);
   await run();
-  assert.deepEqual(updates, [{ release_id: 1, draft: false, prerelease: true, make_latest: 'false' }]);
+  assert.deepEqual(updates, [{ owner, repo, release_id: 1, draft: false, prerelease: true, make_latest: 'false' }]);
   assert.equal(summaries.length, 1);
   assert.ok(summaries[0].includes(env.ATTESTATION_URL));
   assert.match(summaries[0], /v1\.6\.3/);

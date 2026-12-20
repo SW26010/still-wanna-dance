@@ -254,7 +254,7 @@ func run() (runErr error) {
 	console.CleanupPendingBlockCaches(exe, p, startupSettings, work, slog.Default())
 	build := buildinfo.Current()
 	slog.Info("程序构建信息", "event_name", "application_build", "kind", build.Kind, "version", build.Version, "vcs.revision", build.Revision,
-		"vcs.modified", build.Dirty, "builtAtUtc", build.BuiltAtUTC, "toolchain", build.Toolchain, "target", build.Target)
+		"vcs.modified", build.Dirty, "builtAtUtc", build.BuiltAtUTC, "toolchain", build.Toolchain, "target", build.Target, "withMihomo", build.WithMihomo)
 	preferred := *address
 	if !listenExplicit {
 		preferred = preferredConsoleAddress(preferred, *restartPort)

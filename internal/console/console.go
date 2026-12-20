@@ -172,6 +172,8 @@ func newConsoleWithWorkError(configPath, address string, dns directResolver, wor
 		c.settings.Theme = s.Theme
 		c.settings.themeFallback = s.themeFallback
 		c.settings.RestoreHostsOnStopOrExit = s.RestoreHostsOnStopOrExit
+		// Display-only metadata is excluded from the restart comparison.
+		// The editor keeps the original summary for the loaded node count.
 		c.settings.nodeInfo = s.nodeInfo
 	}
 	c.editor.onResult = c.recordActionError
@@ -556,8 +558,7 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if c.serveTerms(w, r) {
 		return
 	}
-	if strings.HasPrefix(r.URL.Path, "/proxy/") || r.URL.Path == "/api/mihomo" || strings.HasPrefix(r.URL.Path, "/api/mihomo/") {
-		c.serveDashboard(w, r)
+	if c.handleDashboard(w, r) {
 		return
 	}
 	if r.URL.Path == "/media/preview" {
@@ -632,7 +633,7 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			SOCKS5PasswordSet     bool                         `json:"socks5PasswordSet"`
 			SOCKS5CredentialError string                       `json:"socks5CredentialError,omitempty"`
 			SOCKS5Service         *socks5ServiceStatus         `json:"socks5Service,omitempty"`
-			ProxyNodes            proxyNodeStatus              `json:"proxyNodes"`
+			ProxyNodes            *proxyNodeStatus             `json:"proxyNodes,omitempty"`
 			Activation            Activation                   `json:"activation"`
 			DefaultLogDir         string                       `json:"defaultLogDir"`
 			DefaultDatabasePath   string                       `json:"defaultDatabasePath"`

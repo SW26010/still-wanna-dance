@@ -1,3 +1,5 @@
+//go:build with_mihomo
+
 package console
 
 import (
@@ -19,6 +21,25 @@ type mihomoTransport struct {
 	core         *mihomo.Runtime
 	startupError string
 	once         sync.Once
+}
+
+// First consent replaces the inactive transport only after the core starts.
+func (c *Console) startMihomoLocked() error {
+	if c.client == nil {
+		return nil
+	}
+	proxy, ok := c.client.Transport.(*mihomoTransport)
+	if !ok || proxy.core != nil || c.settings.nodeSnapshot == "" {
+		return nil
+	}
+	dial, client, err := c.networkFor(c.settings)
+	if err != nil {
+		proxy.startupError = "代理启动失败，请检查节点和日志，修复后重启程序"
+		return err
+	}
+	c.upstreamDial, c.client = dial, client
+	proxy.Retire()
+	return nil
 }
 
 func (t *mihomoTransport) Retire() {

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"still-wanna-dance/internal/branding"
-	"still-wanna-dance/internal/buildinfo"
 	"still-wanna-dance/internal/desktop"
 	"still-wanna-dance/internal/legal"
 )
@@ -153,7 +152,7 @@ func (r *Recovery) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		serveWebUIPage(w, "WebUI", r.token, map[string]any{
 			"page": "console", "token": r.token, "theme": r.DesktopState().Theme, "recovery": map[string]string{"reason": r.reason},
 			"settingsDefaults": numericSettingsDefaults(),
-			"build":            buildinfo.Current(), "terms": map[string]string{"text": legal.Text, "version": legal.Version},
+			"terms":            map[string]string{"text": legal.Text, "version": legal.Version},
 		})
 	case req.Method == http.MethodGet && req.URL.Path == "/api/identity":
 		writeJSON(w, r.identity)

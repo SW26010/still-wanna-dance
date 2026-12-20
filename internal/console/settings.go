@@ -11,9 +11,12 @@ import (
 
 	"still-wanna-dance/internal/applog"
 	"still-wanna-dance/internal/blocksched"
+	"still-wanna-dance/internal/buildinfo"
 	"still-wanna-dance/internal/cacheproxy"
 	"still-wanna-dance/internal/upstreamnet"
 )
+
+var errMihomoUnavailable = errors.New("当前版本未内置 Mihomo。请选择直连或外部 SOCKS5，或使用内置 Mihomo 的版本。")
 
 type Settings struct {
 	themeFallback                bool // Keep the original file value until the theme is explicitly saved.
@@ -212,6 +215,11 @@ func normalizeSettings(s Settings, checkLogBudget bool) (Settings, error) {
 	}
 	if s.ProxyBackend != "external-socks5" && s.ProxyBackend != "mihomo" {
 		return s, invalidSetting(errors.New("代理后端必须是 external-socks5 或 mihomo"), "proxyBackend")
+	}
+	// Keep a dormant preference (direct + mihomo) usable in either build.
+	// Recovery decodes the same file without enabling this upstream.
+	if !buildinfo.WithMihomo && s.effectiveUpstream() == "mihomo" {
+		return s, invalidSetting(errMihomoUnavailable, "upstreamMode")
 	}
 	s.SOCKS5Address = strings.TrimSpace(s.SOCKS5Address)
 	if s.UpstreamMode != "direct" && s.ProxyBackend == "external-socks5" {

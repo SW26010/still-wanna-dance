@@ -1,8 +1,11 @@
+//go:build with_mihomo
+
 package console
 
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"io"
 	"mime"
@@ -13,6 +16,33 @@ import (
 
 	"still-wanna-dance/internal/proxyengine/mihomo"
 )
+
+func (c *settingsEditor) proxyImportHandler(path string, requireTerms bool) http.HandlerFunc {
+	switch path {
+	case "/api/proxy/import":
+		return func(w http.ResponseWriter, r *http.Request) { c.serveProxyImportAuthorized(w, r, requireTerms) }
+	case "/api/proxy/import/discard":
+		return c.discardProxyImport
+	default:
+		return nil
+	}
+}
+
+func (c *settingsEditor) discardProxyImport(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		ID string `json:"id"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
+	if err := decodeRequest(json.NewDecoder(r.Body), &input); err != nil {
+		c.writeActionResult(w, r, "proxy-import", err)
+		return
+	}
+	c.mu.Lock()
+	delete(c.proxyImports, input.ID)
+	c.mu.Unlock()
+	// Discard is idempotent and does not clear a prior import error.
+	writeJSON(w, map[string]bool{"ok": true})
+}
 
 // Only configuration bytes enter the draft. The acquisition URL is transient
 // and is never included in the saved configuration, diagnostics or status.

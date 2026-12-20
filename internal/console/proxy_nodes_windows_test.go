@@ -1,3 +1,5 @@
+//go:build with_mihomo
+
 package console
 
 import (
@@ -19,6 +21,10 @@ func TestProxyConfigurationDisplayMetadataAndOriginalProtection(t *testing.T) {
 	s.nodeImportID = result.ID
 	if err := c.editor.saveSettings(s, true, nil); err != nil {
 		t.Fatal(err)
+	}
+	status := c.editor.proxyNodesStatus()
+	if status.Saved != 1 || status.Loaded != 0 {
+		t.Fatal("saving the node summary changed the active count", status)
 	}
 	data, fields, err := readConfigFile(c.configPath)
 	if err != nil || !bytes.Contains(data, []byte("机场配置.yaml")) || bytes.Contains(data, []byte("private")) {

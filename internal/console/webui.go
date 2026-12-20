@@ -34,9 +34,6 @@ func (c *Console) serveWebUI(w http.ResponseWriter, page, title string, data map
 	c.mu.Lock()
 	data["theme"] = c.settings.Theme
 	c.mu.Unlock()
-	if page == "console" || page == "about" {
-		data["build"] = buildinfo.Current()
-	}
 	if page == "console" {
 		data["settingsDefaults"] = numericSettingsDefaults()
 	}
@@ -70,6 +67,7 @@ func numericSettingsDefaults() map[string]int {
 // Both the regular application and the limited startup-failure server use the
 // same embedded page and assets. The latter never manufactures valid settings.
 func serveWebUIPage(w http.ResponseWriter, title, token string, data map[string]any) {
+	data["build"] = buildinfo.Current()
 	// Marshal escapes HTML metacharacters including </script> in paths/text.
 	encoded, err := json.Marshal(data)
 	if err != nil {

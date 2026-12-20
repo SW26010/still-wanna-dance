@@ -1,3 +1,5 @@
+//go:build with_mihomo
+
 package console
 
 import (
@@ -43,6 +45,7 @@ func runtimeNodeSettings(t *testing.T, c *Console, count int) Settings {
 	b, _ := json.Marshal(map[string]any{"proxies": nodes})
 	s := c.settings
 	s.UpstreamMode, s.ProxyBackend, s.nodeSnapshot = "proxy", "mihomo", string(b)
+	s.nodeInfo.Nodes = count
 	return s
 }
 

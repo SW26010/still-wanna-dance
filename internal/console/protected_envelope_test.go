@@ -1,3 +1,5 @@
+//go:build with_mihomo
+
 package console
 
 import (

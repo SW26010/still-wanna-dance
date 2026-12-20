@@ -1,3 +1,5 @@
+//go:build with_mihomo
+
 package console
 
 import (
@@ -55,11 +57,6 @@ func validateProxyNodeSelection(s Settings) error {
 	return nil
 }
 
-func configurationNodeCount(snapshot string) int {
-	summary, _ := mihomo.Inspect([]byte(snapshot))
-	return summary.Nodes
-}
-
 func loadProxyNodes(fields map[string]json.RawMessage, s *Settings) {
 	raw := fields["proxyNodes"]
 	if len(raw) == 0 {
@@ -82,6 +79,23 @@ func loadProxyNodes(fields map[string]json.RawMessage, s *Settings) {
 		info.proxyConfigurationMetadata = metadata
 	}
 	s.nodeSnapshot, s.nodeInfo, s.nodeSecret, s.nodeSecretError = string(plain), info, "", ""
+}
+
+func saveProxyNodes(fields map[string]json.RawMessage, s Settings) error {
+	nodes, err := storedProxyNodes(s)
+	if err != nil {
+		return err
+	}
+	if nodes == nil {
+		delete(fields, "proxyNodes")
+		delete(fields, "proxyConfigInfo")
+		return nil
+	}
+	fields["proxyNodes"] = nodes
+	if s.nodeSecretError == "" && (s.nodeInfo.Name != "" || !s.nodeInfo.ImportedAt.IsZero()) {
+		fields["proxyConfigInfo"], err = json.Marshal(s.nodeInfo.proxyConfigurationMetadata)
+	}
+	return err
 }
 
 func storedProxyNodes(s Settings) (json.RawMessage, error) {
@@ -173,12 +187,12 @@ func (c *settingsEditor) mergeProxyNodes(s Settings, old Settings) (Settings, er
 	return s, nil
 }
 
-// Caller holds mu. Filename/import time are display metadata; node names,
+// Filename/import time are display metadata; node names,
 // addresses, credentials, URIs and encrypted envelopes are never returned.
-func (c *settingsEditor) proxyNodesStatus() proxyNodeStatus {
+func (c *settingsEditor) proxyNodesStatus() *proxyNodeStatus {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	status := proxyNodeStatus{Saved: c.savedNodeCount, Loaded: c.loadedNodeCount, Error: c.savedSettings.nodeSecretError, ActiveError: c.settings.nodeSecretError}
+	status := &proxyNodeStatus{Saved: c.savedSettings.nodeInfo.Nodes, Loaded: c.settings.nodeInfo.Nodes, Error: c.savedSettings.nodeSecretError, ActiveError: c.settings.nodeSecretError}
 	if c.savedSettings.nodeSnapshot != "" {
 		info := c.savedSettings.nodeInfo
 		status.Configuration = &info
@@ -186,7 +200,7 @@ func (c *settingsEditor) proxyNodesStatus() proxyNodeStatus {
 	return status
 }
 
-func (c *Console) proxyNodesStatusLocked() proxyNodeStatus {
+func (c *Console) proxyNodesStatusLocked() *proxyNodeStatus {
 	status := c.editor.proxyNodesStatus()
 	if c.client != nil {
 		if tr, ok := c.client.Transport.(*mihomoTransport); ok {

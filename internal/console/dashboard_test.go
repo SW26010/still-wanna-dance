@@ -1,3 +1,5 @@
+//go:build with_mihomo
+
 package console
 
 import (
@@ -30,7 +32,7 @@ func TestMihomoDashboardAndConsent(t *testing.T) {
 	}
 	c.client.Transport.(interface{ Retire() }).Retire()
 	c.client, c.upstreamDial, c.settings, c.editor.savedSettings = client, dial, s, s
-	c.editor.loadedNodeCount, c.editor.savedNodeCount = 8, 8
+	c.editor.settings = s
 	if client.Transport.(*mihomoTransport).core != nil {
 		t.Fatal("core started before consent")
 	}

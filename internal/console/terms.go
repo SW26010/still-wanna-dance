@@ -211,18 +211,10 @@ func (c *Console) acceptTerms() error {
 	c.terms = receipt
 	c.termsConfirmationIssue = termsReceiptNoIssue
 	c.cancelTermsExitLocked()
-	if c.client != nil {
-		if proxy, ok := c.client.Transport.(*mihomoTransport); ok && proxy.core == nil && c.settings.nodeSnapshot != "" {
-			dial, client, err := c.networkFor(c.settings)
-			if err != nil {
-				proxy.startupError = "代理启动失败，请检查节点和日志，修复后重启程序"
-				c.termsStartupFailed = true
-				c.reportFault("upstream:start", err)
-				return fmt.Errorf("%w: %v", errTermsStartup, err)
-			}
-			c.upstreamDial, c.client = dial, client
-			proxy.Retire()
-		}
+	if err := c.startMihomoLocked(); err != nil {
+		c.termsStartupFailed = true
+		c.reportFault("upstream:start", err)
+		return fmt.Errorf("%w: %v", errTermsStartup, err)
 	}
 	c.startPendingUpdateCheckLocked()
 	if err := c.startUpstreamServicesLocked(); err != nil {

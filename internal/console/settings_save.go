@@ -116,7 +116,6 @@ func (c *settingsEditor) saveSettingsLocked(s Settings, preservePassword, checkL
 	if err = saveConfigSettingsWithCleanup(c.configPath, s, previousRoot); err != nil {
 		return err
 	}
-	nodeCount := configurationNodeCount(s.nodeSnapshot)
 	commit := func() {
 		c.mu.Lock()
 		defer c.mu.Unlock()
@@ -124,9 +123,6 @@ func (c *settingsEditor) saveSettingsLocked(s Settings, preservePassword, checkL
 		c.settings.RestoreHostsOnStopOrExit = s.RestoreHostsOnStopOrExit
 		c.settings.Theme = s.Theme
 		c.settings.themeFallback = s.themeFallback
-		// Display metadata is saved immediately and does not require a core restart.
-		c.settings.nodeInfo = s.nodeInfo
-		c.savedNodeCount = nodeCount
 		delete(c.proxyImports, importID)
 	}
 	if c.onSaved != nil {

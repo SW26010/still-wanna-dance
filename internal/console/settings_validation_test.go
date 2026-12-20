@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"still-wanna-dance/internal/buildinfo"
 	"still-wanna-dance/internal/faults"
 	"still-wanna-dance/internal/workfiles"
 )
@@ -83,8 +84,12 @@ func TestSettingsValidationDoesNotOpenWebUIOrWriteConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	mihomoField := "upstreamMode"
+	if buildinfo.WithMihomo {
+		mihomoField = "proxyImportText"
+	}
 	for _, tc := range []struct{ body, field string }{
-		{`{"upstreamMode":"proxy","proxyBackend":"mihomo"}`, "proxyImportText"},
+		{`{"upstreamMode":"proxy","proxyBackend":"mihomo"}`, mihomoField},
 		{`{"upstreamMode":"proxy","proxyBackend":"external-socks5","socks5Address":"%%%:7891"}`, "socks5Address"},
 		{`{"downloadConcurrencySoftLimit":65}`, "downloadConcurrencySoftLimit"},
 	} {

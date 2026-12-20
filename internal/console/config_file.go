@@ -225,8 +225,7 @@ func saveConfigSettingsWithCleanup(path string, s Settings, previousRoot *string
 		if err != nil {
 			return err
 		}
-		nodes, err := storedProxyNodes(s)
-		if err != nil {
+		if err := saveProxyNodes(fields, s); err != nil {
 			return err
 		}
 		stored := storedSettings(s, path)
@@ -249,7 +248,7 @@ func saveConfigSettingsWithCleanup(path string, s Settings, previousRoot *string
 		// aliases as well, or they could override a canonical value on the next read.
 		// Optional fields may be absent from settings when cleared.
 		for key := range fields {
-			if strings.EqualFold(key, "directPresetIPs") || strings.EqualFold(key, "downloadUpstream") || strings.EqualFold(key, "throughputIntervalMinutes") || strings.EqualFold(key, "socks5Password") || strings.EqualFold(key, "proxySecret") || strings.EqualFold(key, "proxyNodes") {
+			if strings.EqualFold(key, "directPresetIPs") || strings.EqualFold(key, "downloadUpstream") || strings.EqualFold(key, "throughputIntervalMinutes") || strings.EqualFold(key, "socks5Password") || strings.EqualFold(key, "proxySecret") {
 				delete(fields, key)
 				continue
 			}
@@ -265,17 +264,6 @@ func saveConfigSettingsWithCleanup(path string, s Settings, previousRoot *string
 		}
 		if secret != nil {
 			fields["proxySecret"] = secret
-		}
-		if nodes != nil {
-			fields["proxyNodes"] = nodes
-			if s.nodeSecretError == "" && (s.nodeInfo.Name != "" || !s.nodeInfo.ImportedAt.IsZero()) {
-				fields["proxyConfigInfo"], err = json.Marshal(s.nodeInfo.proxyConfigurationMetadata)
-				if err != nil {
-					return err
-				}
-			}
-		} else {
-			delete(fields, "proxyConfigInfo")
 		}
 		fields["schemaVersion"], err = json.Marshal(configSchemaVersion)
 		if err != nil {

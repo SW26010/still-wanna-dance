@@ -15,6 +15,7 @@ var (
 )
 
 type Info struct {
+	WithMihomo bool   `json:"withMihomo"`
 	Kind       string `json:"kind"`
 	Version    string `json:"version"`
 	Revision   string `json:"revision"`
@@ -30,7 +31,7 @@ func Current() Info {
 }
 
 func fromBuild(build *debug.BuildInfo) Info {
-	info := Info{Kind: Kind, Version: Version, Dirty: true,
+	info := Info{Kind: Kind, Version: Version, Dirty: true, WithMihomo: WithMihomo,
 		BuiltAtUTC: BuiltAtUTC, Toolchain: runtime.Version(), Target: runtime.GOOS + "/" + runtime.GOARCH}
 	if Kind == "rebuild" && SourceRevision != "" {
 		info.Revision = SourceRevision

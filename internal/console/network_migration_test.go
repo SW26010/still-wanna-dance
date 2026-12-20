@@ -4,12 +4,15 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"still-wanna-dance/internal/buildinfo"
 )
 
 func TestAutoUpstreamMigratesOnlyDiskMode(t *testing.T) {
@@ -34,6 +37,15 @@ func TestAutoUpstreamMigratesOnlyDiskMode(t *testing.T) {
 					t.Fatal(err)
 				}
 				loaded, err := loadConfigFile(c.configPath)
+				if backend == "mihomo" && !buildinfo.WithMihomo {
+					if !errors.Is(err, errMihomoUnavailable) {
+						t.Fatal("unavailable legacy mode did not require repair", err)
+					}
+					if after, _ := os.ReadFile(c.configPath); !bytes.Equal(before, after) {
+						t.Fatal("unavailable legacy mode changed disk")
+					}
+					return
+				}
 				if err != nil || !loaded.UpstreamAuto || loaded.Settings.UpstreamMode != "proxy" {
 					t.Fatal("legacy disk mode not normalized", err)
 				}

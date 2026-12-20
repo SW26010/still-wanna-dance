@@ -17,19 +17,18 @@ import (
 // The application supplies its lifecycle transaction lock so every config writer
 // and hosts operation keeps the existing ordering. Snapshot readers use mu only.
 type settingsEditor struct {
-	mu                              sync.Mutex
-	lifecycleMu                     *sync.Mutex
-	identity                        desktop.Identity
-	configPath                      string
-	workPath                        string
-	settings, savedSettings         Settings
-	loadedNodeCount, savedNodeCount int
-	proxyImports                    map[string]proxyImportDraft
-	hosts                           *hostsController
-	closing                         bool
-	pathPickerCancel                context.CancelFunc
-	pathPicker                      func(context.Context, desktop.PathDialog) (string, error)
-	termsAccepted                   func() bool
+	mu                      sync.Mutex
+	lifecycleMu             *sync.Mutex
+	identity                desktop.Identity
+	configPath              string
+	workPath                string
+	settings, savedSettings Settings
+	proxyImports            map[string]proxyImportDraft
+	hosts                   *hostsController
+	closing                 bool
+	pathPickerCancel        context.CancelFunc
+	pathPicker              func(context.Context, desktop.PathDialog) (string, error)
+	termsAccepted           func() bool
 	// Publish saved and immediately active values as one application snapshot.
 	// Called without mu; the publisher acquires its state lock before commit.
 	onSaved      func(Settings, func())
@@ -63,7 +62,6 @@ func (c *settingsEditor) reload(s Settings) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.savedSettings = s
-	c.savedNodeCount = configurationNodeCount(s.nodeSnapshot)
 }
 func (c *settingsEditor) admitted(requireTerms bool) bool {
 	return !requireTerms || c.termsAccepted != nil && c.termsAccepted()
@@ -97,21 +95,16 @@ func (c *settingsEditor) writeActionResult(w http.ResponseWriter, r *http.Reques
 
 func (c *settingsEditor) initializeSettings(s Settings) {
 	c.settings, c.savedSettings = s, s
-	c.loadedNodeCount = configurationNodeCount(s.nodeSnapshot)
-	c.savedNodeCount = c.loadedNodeCount
 }
 
-// This is the single list of configuration operations, shared by the normal
-// router and recovery. Returning nil keeps business operations out of recovery.
+// Both routers use the same settings operations, including optional imports.
+// Returning nil keeps business operations out of recovery.
 // Management authentication remains the caller's responsibility; consent is
 // required by the normal application but not for repairing configuration.
 func (c *settingsEditor) settingsHandler(path string, requireTerms bool) http.HandlerFunc {
 	var handler http.HandlerFunc
 	bodyLimit := int64(8 << 10)
 	switch path {
-	case "/api/proxy/import":
-		// Import owns its larger body limit.
-		return func(w http.ResponseWriter, r *http.Request) { c.serveProxyImportAuthorized(w, r, requireTerms) }
 	case "/api/path/select":
 		handler = func(w http.ResponseWriter, r *http.Request) { c.servePathPickerAuthorized(w, r, requireTerms) }
 	case "/api/storage/check", "/api/storage/validate-location", "/api/storage/create-database", "/api/storage/prepare-database":
@@ -120,10 +113,10 @@ func (c *settingsEditor) settingsHandler(path string, requireTerms bool) http.Ha
 		// Editing a preset submits the whole list; 1,000 full IPv6 literals fit.
 		bodyLimit = 64 << 10
 		handler = c.serveSettingsEdit
-	case "/api/settings/theme", "/api/proxy/import/discard":
+	case "/api/settings/theme":
 		handler = c.serveSettingsEdit
 	default:
-		return nil
+		return c.proxyImportHandler(path, requireTerms)
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, bodyLimit)
@@ -133,7 +126,6 @@ func (c *settingsEditor) settingsHandler(path string, requireTerms bool) http.Ha
 
 func (c *settingsEditor) serveSettingsEdit(w http.ResponseWriter, r *http.Request) {
 	var err error
-	source := "settings"
 	switch r.URL.Path {
 	case "/api/settings":
 		input, readErr := io.ReadAll(r.Body)
@@ -151,19 +143,6 @@ func (c *settingsEditor) serveSettingsEdit(w http.ResponseWriter, r *http.Reques
 		if err = decodeRequest(decoder, &input); err == nil {
 			err = c.saveTheme(input.Theme)
 		}
-	case "/api/proxy/import/discard":
-		source = "proxy-import"
-		var input struct {
-			ID string `json:"id"`
-		}
-		if err = decodeRequest(json.NewDecoder(r.Body), &input); err == nil {
-			c.mu.Lock()
-			delete(c.proxyImports, input.ID)
-			c.mu.Unlock()
-			// Discard is idempotent and does not clear a prior import error.
-			writeJSON(w, map[string]bool{"ok": true})
-			return
-		}
 	}
-	c.writeActionResult(w, r, source, err)
+	c.writeActionResult(w, r, "settings", err)
 }

@@ -45,7 +45,6 @@ func (r *Recovery) allowSettings(w http.ResponseWriter) bool {
 func (r *Recovery) settingsSnapshot() map[string]any {
 	c := r.editor
 	s := c.snapshot()
-	nodes := c.proxyNodesStatus()
 	c.mu.Lock()
 	actionErrors := maps.Clone(c.actionErrors)
 	c.mu.Unlock()
@@ -55,7 +54,10 @@ func (r *Recovery) settingsSnapshot() map[string]any {
 		"settings": public, "restartRequired": true,
 		"defaultDatabasePath": c.defaultDatabasePath(), "defaultVideoDir": c.defaultVideoDir(),
 		"defaultBlockCacheDir": defaultBlockCacheDir(c.identity.Executable), "portableDir": c.portableDir(), "defaultLogDir": defaultLogDir(),
-		"socks5CredentialError": s.proxySecretError, "proxyNodes": nodes, "actionErrors": actionErrors,
+		"socks5CredentialError": s.proxySecretError, "actionErrors": actionErrors,
+	}
+	if nodes := c.proxyNodesStatus(); nodes != nil {
+		result["proxyNodes"] = nodes
 	}
 	if _, err := c.resolveSettings(s, true); err != nil {
 		var validation *settingsValidationError

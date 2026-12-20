@@ -1,3 +1,5 @@
+//go:build with_mihomo
+
 package console
 
 import (
@@ -12,6 +14,14 @@ import (
 )
 
 const mihomoDashboardUnavailable = "代理仍在运行，暂时无法在面板切换节点。请重启 SWD 后再试。"
+
+func (c *Console) handleDashboard(w http.ResponseWriter, r *http.Request) bool {
+	if !strings.HasPrefix(r.URL.Path, "/proxy/") && r.URL.Path != "/api/mihomo" && !strings.HasPrefix(r.URL.Path, "/api/mihomo/") {
+		return false
+	}
+	c.serveDashboard(w, r)
+	return true
+}
 
 func (c *Console) serveDashboard(w http.ResponseWriter, r *http.Request) {
 	c.mu.Lock()

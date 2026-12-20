@@ -61,6 +61,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
 }
 
 export function checkBuildMetadata(metadata, expected) {
+  if (expected.withMihomo !== undefined && metadata.withMihomo !== expected.withMihomo) throw Error('Executable build identity mismatch: withMihomo');
   for (const key of ['kind', 'version', 'revision', 'dirty', 'target', 'toolchain']) {
     if (metadata[key] !== expected[key]) throw Error(`Executable build identity mismatch: ${key}`);
   }

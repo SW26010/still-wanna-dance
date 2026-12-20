@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { pathToFileURL } from 'node:url';
-import { withTemp, run, jsonStream, safePath, cleanRevision, createSource, extractSource, verifyBundle, readJSON, writeJSON, rebuild, checkExecutable, supplementalInputs, desktopBuildFlags, goEnv, filesUnder, sha256 } from './release-source.mjs';
+import { withTemp, run, jsonStream, safePath, cleanRevision, createSource, extractSource, verifyBundle, readJSON, writeJSON, rebuild, checkExecutable, supplementalInputs, desktopBuildFlags, goEnv, filesUnder, sha256, withMihomo } from './release-source.mjs';
 import { checkBuildMetadata } from './build-info.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -28,7 +28,7 @@ function fixture(temp) {
   fs.copyFileSync(path.join(here, 'release-source.mjs'), path.join(root, 'scripts/release-source.mjs'));
   for(const name of ['webui-source.mjs','dashboard-source.mjs','check-webui.mjs','build-info.mjs','build-desktop.mjs','go-patches.mjs','archive-source.ps1'])fs.copyFileSync(path.join(here,name),path.join(root,'scripts',name));
   fs.mkdirSync(path.join(root, 'internal/buildinfo'), {recursive:true});
-  fs.copyFileSync(path.join(here, '../internal/buildinfo/buildinfo.go'), path.join(root, 'internal/buildinfo/buildinfo.go'));
+  for (const file of ['buildinfo.go', 'standard.go', 'mihomo.go']) fs.copyFileSync(path.join(here, '../internal/buildinfo', file), path.join(root, 'internal/buildinfo', file));
   fs.writeFileSync(path.join(root, 'cmd/still-wanna-dance-console/main.go'), 'package main\nimport ("encoding/json"; "os"; "still-wanna-dance/internal/buildinfo")\nfunc main() { json.NewEncoder(os.Stdout).Encode(buildinfo.Current()) }\n');
   fs.copyFileSync(path.join(here, '../.gitattributes'), path.join(root, '.gitattributes'));
   run('git', ['init', '--quiet'], root);
@@ -86,8 +86,14 @@ test('complete source archive rebuilds without Git metadata or populated Go cach
   assert.throws(() => createSource({ root, tag: 'v0.0.0-test', outputDir: path.join(temp, 'out') }), /already exists/);
   const manifestFile = path.join(bundle, 'source-manifest.json');
   const original = readJSON(manifestFile);
-  writeJSON(manifestFile, { ...original, tag: 'v1.02.3' });
+  assert.equal(original.schemaVersion, 2);
+  assert.equal(original.productionFlags.portable[0], '-tags=no_easytier');
+  assert.equal(original.productionFlags['portable-with-mihomo'][0], '-tags=no_easytier,with_mihomo');
+  writeJSON(manifestFile, { ...original, productionFlags: { portable: original.productionFlags.portable } });
+  assert.throws(() => verifyBundle(bundle), /source identity/);
+  writeJSON(manifestFile, { ...original, schemaVersion: 1, productionFlags: original.productionFlags.portable, tag: 'v1.02.3' });
   assert.equal(verifyBundle(bundle).tag, 'v1.02.3', 'existing manifests retain their original tag grammar');
+  assert.throws(() => rebuild({ bundle, variant: withMihomo, output: output + '.other' }), /Variant unavailable/);
   const { goPatches: omittedPatchIdentity, ...withoutPatchIdentity } = original;
   writeJSON(manifestFile, withoutPatchIdentity);
   assert.throws(() => verifyBundle(bundle), /Go patch identity/);
@@ -169,6 +175,14 @@ test('binary identity rejects wrong revision, dirty state and unrecorded module 
   const manifest = { revision: 'a'.repeat(40), toolchain: 'go1.25.0', modules: [mod] };
   const info = { entry: 'still-wanna-dance/cmd/still-wanna-dance-console', toolchain: 'go1.25.0', modules: [mod], settings: { GOOS: 'windows', GOARCH: 'amd64', GOAMD64: 'v1', CGO_ENABLED: '0', '-trimpath': 'true', '-tags': 'no_easytier', 'vcs.revision': manifest.revision, 'vcs.modified': 'false' } };
   assert.doesNotThrow(() => checkExecutable(info, manifest));
+  const core = { ...mod, path: 'github.com/metacubex/mihomo' };
+  const dual = { ...manifest, schemaVersion: 2, modules: [mod, core] };
+  const full = { ...info, modules: [mod, core], settings: { ...info.settings, '-tags': withMihomo.tags } };
+  assert.doesNotThrow(() => checkExecutable(info, dual));
+  assert.doesNotThrow(() => checkExecutable(full, dual, true, withMihomo));
+  assert.throws(() => checkExecutable(full, dual), /target/);
+  assert.throws(() => checkExecutable({ ...info, modules: full.modules }, dual), /Mihomo dependency/);
+  assert.throws(() => checkExecutable({ ...full, modules: info.modules }, dual, true, withMihomo), /Mihomo dependency/);
   for (const change of [{ 'vcs.modified': 'true' }, { 'vcs.revision': 'b'.repeat(40) }, { GOOS: 'linux' }, { GOAMD64: 'v3' }, { '-tags': '' }]) assert.throws(() => checkExecutable({ ...info, settings: { ...info.settings, ...change } }, manifest));
   const easytier = { ...mod, path: 'github.com/easytier/easytier/easytier-go' };
   assert.throws(() => checkExecutable({ ...info, modules: [easytier] }, { ...manifest, modules: [easytier] }), /EasyTier must be excluded/);

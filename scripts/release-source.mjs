@@ -13,9 +13,16 @@ import { runGo, mihomoPatch, patchManifest, readPatchedModule } from './go-patch
 
 export const desktopEntry = './cmd/still-wanna-dance-console';
 export const repository = 'SW26010/still-wanna-dance';
-export const buildTags = 'no_easytier';
-export const productionFlags = ['-tags=' + buildTags, '-trimpath', '-mod=readonly', '-ldflags', '-s -w -H=windowsgui'];
-export const desktopBuildFlags = identity => [...productionFlags.slice(0, -1), productionFlags.at(-1) + ' ' + identityFlags(identity)];
+export const standard = { kind: 'portable', withMihomo: false, tags: 'no_easytier' };
+export const withMihomo = { kind: 'portable-with-mihomo', withMihomo: true, tags: 'no_easytier,with_mihomo' };
+export const variants = [standard, withMihomo];
+const productionFlags = variant => ['-tags=' + variant.tags, '-trimpath', '-mod=readonly', '-ldflags', '-s -w -H=windowsgui'];
+const variantFlags = Object.fromEntries(variants.map(v => [v.kind, productionFlags(v)]));
+export function desktopBuildFlags(identity, variant = standard) {
+  const flags = productionFlags(variant);
+  flags[flags.length - 1] += ' ' + identityFlags(identity);
+  return flags;
+}
 export function run(command, args, cwd, env = {}, options = {}) {
   try {
     return execFileSync(command, args, { cwd, env: { ...process.env, ...env }, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true, ...options });
@@ -125,8 +132,12 @@ export function createSource({ root, tag, outputDir }) {
     const graph = jsonStream(run('go', ['list', '-mod=readonly', '-m', '-json', 'all'], source, env));
     if (graph.some(m => m.Replace)) throw Error('Replacement modules require review before source delivery');
     const selected = graph.filter(m => !m.Main).sort((a, b) => a.Path.localeCompare(b.Path));
-    const packages = jsonStream(run('go', ['list', '-tags=' + buildTags, '-mod=readonly', '-deps', '-json', desktopEntry], source, env));
-    const compiled = new Set(packages.filter(p => p.Module && !p.Module.Main).map(p => p.Module.Path));
+    // One corresponding source covers the union of both production builds.
+    const compiled = new Set();
+    for (const variant of variants) {
+      const packages = jsonStream(runGo(['list', '-tags=' + variant.tags, '-mod=readonly', '-deps', '-json', desktopEntry], source, env));
+      for (const p of packages) if (p.Module && !p.Module.Main) compiled.add(p.Module.Path);
+    }
     const policyFile = path.join(source, 'docs/licenses/source-inputs.json');
     const policy = compiled.size ? readJSON(policyFile) : { generatedModules: [] };
     const extras = supplementalInputs(policy, selected.filter(m => compiled.has(m.Path)).map(m => ({ path: m.Path, version: m.Version })));
@@ -176,8 +187,8 @@ export function createSource({ root, tag, outputDir }) {
     const currentSum = run('git', ['show', `${revision}:go.sum`], root);
     if (fs.readFileSync(path.join(source, 'go.mod'), 'utf8') !== currentMod || fs.readFileSync(path.join(source, 'go.sum'), 'utf8') !== currentSum) throw Error('Module download changed source go.mod/go.sum');
     const toolchain = run('go', ['env', 'GOVERSION'], source, env).trim();
-    fs.writeFileSync(path.join(bundle, 'BUILD.txt'), `SWD ${tag}\nCommit: ${revision}\nLicense: GPL-3.0-only for new SWD contributions; see source/LICENSING.md.\n\nInstall ${toolchain}, Node.js 22+, the pnpm version in source/webui/package.json,\nand PowerShell 7.3+ on Windows or tar on other systems (general-purpose build tools).\nFrom this directory run:\n  node source/scripts/release-source.mjs rebuild --bundle . --output ../SWD-rebuilt.exe\nThe verifier checks all source/proxy file hashes, uses fresh Go caches and ONLY\nthe included file GOPROXY; it does not download modules or a toolchain.\nSource includes full module ZIPs, locked npm packages in frontend-store,\noriginal notices, generated inputs and scripts. Reviewed Go dependency patches\nare recorded separately in source-manifest.json; see source/patches/README.md.\nThe frontend is rebuilt offline\nwith pnpm and its assets/notices are byte-checked before the Go build.\nThe separate dashboard/ tree contains the pinned zashboard source and npm store.\nSWD embeds the preserved, unmodified no-fonts ZIP. The fixed upstream source,\nlockfile and npm inputs remain available for editing the separate dashboard;\nrebuilding that upstream application is not required to rebuild SWD.\nNo byte-identical upstream application/font regeneration is claimed.\nGit export-ignore omits historical experiments/ and docs/evidence/; these remain\nin the repository at the recorded commit. Research/chart inputs are retained.\nNo bit-for-bit binary reproducibility is claimed.\n`);
-    const manifest = { schemaVersion: 1, tag, revision, repository, target: 'windows/amd64', toolchain, entry: desktopEntry, productionFlags, modules, goPatches: patchManifest(source, modules), supplementalInputs: extras, frontend, dashboard,
+    fs.writeFileSync(path.join(bundle, 'BUILD.txt'), `SWD ${tag}\nCommit: ${revision}\nLicense: GPL-3.0-only for new SWD contributions; see source/LICENSING.md.\n\nInstall ${toolchain}, Node.js 22+, the pnpm version in source/webui/package.json,\nand PowerShell 7.3+ on Windows or tar on other systems (general-purpose build tools).\nFrom this directory run:\n  node source/scripts/release-source.mjs rebuild --bundle . --output ../SWD-rebuilt.exe\nFor the edition with built-in Mihomo run:\n  node source/scripts/release-source.mjs rebuild --bundle . --variant portable-with-mihomo --output ../SWD-with-mihomo.exe\nThe verifier checks all source/proxy file hashes, uses fresh Go caches and ONLY\nthe included file GOPROXY; it does not download modules or a toolchain.\nSource includes full module ZIPs, locked npm packages in frontend-store,\noriginal notices, generated inputs and scripts. Reviewed Go dependency patches\nare recorded separately in source-manifest.json; see source/patches/README.md.\nThe frontend is rebuilt offline\nwith pnpm and its assets/notices are byte-checked before the Go build.\nThe separate dashboard/ tree contains the pinned zashboard source and npm store.\nOnly the Mihomo edition embeds the preserved, unmodified no-fonts ZIP. The fixed upstream source,\nlockfile and npm inputs remain available for editing the separate dashboard;\nrebuilding that upstream application is not required to rebuild SWD.\nNo byte-identical upstream application/font regeneration is claimed.\nGit export-ignore omits historical experiments/ and docs/evidence/; these remain\nin the repository at the recorded commit. Research/chart inputs are retained.\nNo bit-for-bit binary reproducibility is claimed.\n`);
+    const manifest = { schemaVersion: 2, tag, revision, repository, target: 'windows/amd64', toolchain, entry: desktopEntry, productionFlags: variantFlags, modules, goPatches: patchManifest(source, modules), supplementalInputs: extras, frontend, dashboard,
       files: filesUnder(bundle).map(p => ({ path: p, bytes: fs.statSync(safePath(bundle, p)).size, sha256: sha256(safePath(bundle, p)) })) };
     writeJSON(path.join(bundle, 'source-manifest.json'), manifest);
     verifyBundle(bundle);
@@ -194,7 +205,8 @@ export function verifyBundle(bundle) {
   const m = readJSON(path.join(bundle, 'source-manifest.json'));
   // Historical bundles predate strict SemVer. New builds pass cleanRevision first.
   const legacyTag = /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
-  if (m.schemaVersion !== 1 || !/^[a-f0-9]{40}$/.test(m.revision) || !(versionTag.test(m.tag) || legacyTag.test(m.tag)) || !/^go\d+\.\d+/.test(m.toolchain) || m.repository !== repository || m.entry !== desktopEntry || m.target !== 'windows/amd64' || JSON.stringify(m.productionFlags) !== JSON.stringify(productionFlags)) throw Error('Invalid corresponding-source identity');
+  const flags = m.schemaVersion === 1 ? productionFlags(standard) : variantFlags;
+  if (![1, 2].includes(m.schemaVersion) || !/^[a-f0-9]{40}$/.test(m.revision) || !(versionTag.test(m.tag) || legacyTag.test(m.tag)) || !/^go\d+\.\d+/.test(m.toolchain) || m.repository !== repository || m.entry !== desktopEntry || m.target !== 'windows/amd64' || JSON.stringify(m.productionFlags) !== JSON.stringify(flags)) throw Error('Invalid corresponding-source identity');
   const seen = new Set();
   for (const f of m.files) {
     const full = safePath(bundle, f.path);
@@ -274,8 +286,9 @@ export function executableInfo(executable) {
   }
   return { entry, toolchain, modules, settings };
 }
-export function checkExecutable(info, manifest, requireRevision = true) {
-  if (info.entry !== 'still-wanna-dance/' + desktopEntry.slice(2) || info.toolchain !== manifest.toolchain || info.settings.GOOS !== 'windows' || info.settings.GOARCH !== 'amd64' || info.settings.GOAMD64 !== 'v1' || info.settings.CGO_ENABLED !== '0' || info.settings['-trimpath'] !== 'true' || info.settings['-tags'] !== buildTags) throw Error('Binary target/toolchain/entry differs from source');
+export function checkExecutable(info, manifest, requireRevision = true, variant = standard) {
+  if (info.entry !== 'still-wanna-dance/' + desktopEntry.slice(2) || info.toolchain !== manifest.toolchain || info.settings.GOOS !== 'windows' || info.settings.GOARCH !== 'amd64' || info.settings.GOAMD64 !== 'v1' || info.settings.CGO_ENABLED !== '0' || info.settings['-trimpath'] !== 'true' || info.settings['-tags'] !== variant.tags) throw Error('Binary target/toolchain/entry differs from source');
+  if (manifest.schemaVersion === 2 && info.modules.some(m => m.path === mihomoPatch.module) !== variant.withMihomo) throw Error('Mihomo dependency does not match the selected variant');
   if (info.modules.some(m => m.path === 'github.com/easytier/easytier/easytier-go')) throw Error('EasyTier must be excluded from the desktop build');
   if (requireRevision && (info.settings['vcs.revision'] !== manifest.revision || info.settings['vcs.modified'] !== 'false')) throw Error('Binary revision is missing, dirty or differs from source');
   for (const mod of info.modules) {
@@ -284,23 +297,39 @@ export function checkExecutable(info, manifest, requireRevision = true) {
   }
 }
 
-export function rebuild({ bundle, output }) {
-  bundle = path.resolve(bundle); output = path.resolve(output);
+export function rebuild({ bundle, output, variant = standard }) {
+  return rebuildVariants(bundle, [{ variant, output }])[0];
+}
+
+// Share the offline frontend check and clean Go caches between the two
+// rebuilds. Neither cache is shared with the originals being verified.
+export function rebuildVariants(bundle, builds) {
+  bundle = path.resolve(bundle);
   const manifest = verifyBundle(bundle);
-  if (fs.existsSync(output)) throw Error('Rebuild output already exists');
-  if (output.startsWith(bundle + path.sep)) throw Error('Rebuild output must be outside the source bundle');
-  fs.mkdirSync(path.dirname(output), { recursive: true });
+  const outputs = new Set();
+  for (const { variant, output } of builds) {
+    const file = path.resolve(output);
+    if (!variants.includes(variant) || (manifest.schemaVersion === 1 && variant.withMihomo)) throw Error('Variant unavailable in this source bundle');
+    if (outputs.has(file) || fs.existsSync(file)) throw Error('Rebuild output already exists');
+    if (file.startsWith(bundle + path.sep)) throw Error('Rebuild output must be outside the source bundle');
+    outputs.add(file);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+  }
   return withTemp(temp => {
     const env = goEnv({ GOPROXY: pathToFileURL(path.join(bundle, 'proxy')).href, GOSUMDB: 'off', GONOPROXY: 'none', GONOSUMDB: 'none', GOPRIVATE: '', GOMODCACHE: path.join(temp, 'modules'), GOCACHE: path.join(temp, 'build') });
     const source = path.join(bundle, 'source');
     rebuildFrontend(source,bundle,temp);
     if (run('go', ['env', 'GOVERSION'], source, env).trim() !== manifest.toolchain) throw Error(`Install recorded toolchain ${manifest.toolchain} for independent verification`);
-    const args = ['build', ...desktopBuildFlags({ kind: 'rebuild', version: manifest.tag, revision: manifest.revision }), '-buildvcs=false', '-o', output, desktopEntry];
-    if (manifest.goPatches !== undefined) runGo(args, source, env);
-    else run('go', args, source, env); // Preserve the inputs of earlier releases.
-    const info = executableInfo(output); checkExecutable(info, manifest, false);
+    const rebuilt = builds.map(({ variant, output }) => {
+      const args = ['build', ...desktopBuildFlags({ kind: 'rebuild', version: manifest.tag, revision: manifest.revision }, variant), '-buildvcs=false', '-o', path.resolve(output), desktopEntry];
+      if (manifest.goPatches !== undefined) runGo(args, source, env);
+      else run('go', args, source, env); // Preserve the inputs of earlier releases.
+      const info = executableInfo(output);
+      checkExecutable(info, manifest, false, variant);
+      return { manifest, info, executableSHA256: sha256(output) };
+    });
     verifyBundle(bundle); // readonly build must not revise supplied inputs
-    return { manifest, info, executableSHA256: sha256(output) };
+    return rebuilt;
   });
 }
 
@@ -311,7 +340,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const [command, ...rest] = process.argv.slice(2); const a = args(rest);
     if (command === 'create') { const r = createSource({ root: a.root ?? '.', tag: a.tag, outputDir: a.output ?? 'artifacts' }); console.log(JSON.stringify({ archive: r.archive, sha256: r.sha256 })); }
-    else if (command === 'rebuild') { const r = rebuild({ bundle: a.bundle, output: a.output }); console.log(JSON.stringify({ revision: r.manifest.revision, executableSHA256: r.executableSHA256 })); }
-    else throw Error('Use create --tag vX.Y.Z [--root .] [--output artifacts], or rebuild --bundle DIR --output EXE');
+    else if (command === 'rebuild') {
+      const variant = variants.find(v => v.kind === (a.variant ?? standard.kind));
+      if (!variant) throw Error('Unknown desktop variant');
+      const r = rebuild({ bundle: a.bundle, output: a.output, variant });
+      console.log(JSON.stringify({ revision: r.manifest.revision, variant: variant.kind, executableSHA256: r.executableSHA256 }));
+    }
+    else throw Error('Use create --tag vX.Y.Z [--root .] [--output artifacts], or rebuild --bundle DIR --output EXE [--variant portable|portable-with-mihomo]');
   } catch (e) { console.error(e.message); process.exitCode = 1; }
 }

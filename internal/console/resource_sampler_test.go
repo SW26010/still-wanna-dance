@@ -38,90 +38,39 @@ func TestResourceSamplerRotatesSavedAddressesAfterFailure(t *testing.T) {
 		}
 		return resp, nil
 	})}
-	cfg := cacheproxy.DefaultConfig()
-	cfg.RouteConfig = c.routeConfigLocked()
-	var rotation resourceSampleRotation
-	sample := func(request resourceSampleRequest) error {
+	c.startResourceSamplerLocked()
+	manual := resourceSampleRequest{Host: "video.example", IP: "192.0.2.1"}
+	sample := func() error {
 		path = ""
-		return c.sampleResource(ctx, c.client, cfg, true, &rotation, request)
+		return c.requestResourceSample(ctx, manual)
 	}
 	for i, code := range []int{http.StatusForbidden, http.StatusNotFound} {
 		status = code
-		if err := sample(resourceSampleRequest{}); err == nil || path != fmt.Sprintf("/files/1/%d-video.mp4", i+1) {
+		if err := sample(); err == nil || path != fmt.Sprintf("/files/1/%d-video.mp4", i+1) {
 			t.Fatalf("status %d: path=%q err=%v", code, path, err)
 		}
 	}
-	if rows := cfg.DownloadRoutes.Snapshot(); len(rows) != 0 {
-		t.Fatalf("resource errors changed route observations: %v", rows)
+	if rows := c.downloadRoutes.Snapshot(); len(rows) != 1 || !rows[0].Failed || rows[0].IP != manual.IP {
+		t.Fatalf("missing failed delivery observation: %v", rows)
 	}
 	status = http.StatusPartialContent
-	manual := resourceSampleRequest{Host: "video.example", IP: "192.0.2.1", reply: make(chan error, 1)}
-	if err := sample(manual); err != nil || path != "/files/1/3-video.mp4" {
+	if err := sample(); err != nil || path != "/files/1/3-video.mp4" {
 		t.Fatal("healthy address skipped", path, err)
 	}
-	rows := cfg.DownloadRoutes.Snapshot()
+	rows := c.downloadRoutes.Snapshot()
 	if len(rows) != 1 || rows[0].Failed || rows[0].Source != "sample" || rows[0].IP != manual.IP {
 		t.Fatal("missing successful block observation", rows)
 	}
 	status = http.StatusNotFound
-	if err := sample(manual); err == nil || path != "/files/1/3-video.mp4" {
+	if err := sample(); err == nil || path != "/files/1/3-video.mp4" {
 		t.Fatal(path, err)
 	}
-	if latest := cfg.DownloadRoutes.Snapshot(); len(latest) != 1 || latest[0] != rows[0] {
-		t.Fatal("404 changed the healthy route observation", latest)
+	if latest := c.downloadRoutes.Snapshot(); len(latest) != 1 || !latest[0].Failed || latest[0].BlockAt != rows[0].BlockAt {
+		t.Fatal("404 should mark failure and retain the last full block", latest)
 	}
 	status = http.StatusPartialContent
-	if err := sample(manual); err != nil || path != "/files/1/1-video.mp4" {
+	if err := sample(); err != nil || path != "/files/1/1-video.mp4" {
 		t.Fatal("expected wrap within the requested host", path, err)
-	}
-}
-
-type savedHostSampleChannels struct{ monitorTestChannels }
-
-func (p savedHostSampleChannels) Current(target string) []upstreamrequest.Candidate {
-	candidates := p.monitorTestChannels.Current(target)
-	switch candidates[0].Host {
-	case "old.example":
-		return nil
-	case "a.example":
-		return candidates[:1]
-	default:
-		return candidates
-	}
-}
-
-func (p savedHostSampleChannels) Candidates(_ context.Context, target string) ([]upstreamrequest.Candidate, error) {
-	return p.Current(target), nil
-}
-
-func TestAutomaticSamplerVisitsOtherSavedHosts(t *testing.T) {
-	c := testConsole(t)
-	var contacted string
-	c.client.Transport = savedHostSampleChannels{monitorTestChannels{catalogTransport(func(r *http.Request) (*http.Response, error) {
-		contacted = r.URL.Hostname()
-		return &http.Response{Request: r, StatusCode: 206, Header: http.Header{"Content-Range": {"bytes 0-0/1"}}, ContentLength: 1, Body: io.NopCloser(strings.NewReader("x"))}, nil
-	})}}
-	cfg := cacheproxy.DefaultConfig()
-	cfg.RouteConfig = c.routeConfigLocked()
-	hosts := []string{"old.example", "a.example", "b.example", "a.example", "b.example"}
-	for i, host := range hosts {
-		target := fmt.Sprintf("http://%s/files/1/%d-video.mp4?e=%032x&s=1", host, i+1, i+1)
-		if err := c.store.ObserveSongURL(t.Context(), cacheproxy.PlaybackObservation{SongID: int64(i + 1), URL: target, Node: "cf"}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	var rotation resourceSampleRotation
-	// A has one IP, B has two. The fourth turn finds A cooling down;
-	// the fifth can still sample B's second IP.
-	for i, want := range []string{"", "a.example", "b.example", "", "b.example", ""} {
-		contacted = ""
-		err := c.sampleResource(t.Context(), c.client, cfg, true, &rotation, resourceSampleRequest{})
-		if contacted != want || (want == "" && !errors.Is(err, cacheproxy.ErrNoSampleDue)) || (want != "" && err != nil) {
-			t.Fatalf("turn %d: contacted %q, want %q, err=%v", i+1, contacted, want, err)
-		}
-	}
-	if rows := cfg.DownloadRoutes.Snapshot(); len(rows) != 3 {
-		t.Fatalf("expected three sampled host/IP pairs: %v", rows)
 	}
 }
 
@@ -221,7 +170,7 @@ func TestManualSampleCancellationWhileQueuedAndRunning(t *testing.T) {
 }
 
 // No media engine, download demands or cache are needed to run this worker.
-func TestResourceSamplerSharesDirectSlotsOnlyWithItself(t *testing.T) {
+func TestResourceSamplerDirectManualOnlyAndProxyIdle(t *testing.T) {
 	for _, mode := range []string{"direct", "proxy"} {
 		t.Run(mode, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -250,33 +199,25 @@ func TestResourceSamplerSharesDirectSlotsOnlyWithItself(t *testing.T) {
 				c.startResourceSamplerLocked()
 				c.startResourceSamplerLocked()
 				defer func() { c.sampleCancel(); <-c.sampleDone }()
-				if mode == "direct" {
-					time.Sleep(32 * time.Second)
-				} else {
-					time.Sleep(time.Minute)
-				}
+				time.Sleep(time.Minute)
 				synctest.Wait()
-				end()
+				if starts.Load() != 0 {
+					t.Fatal("unexpected automatic sample during download", starts.Load())
+				}
 				if mode == "direct" {
+					if err := c.requestResourceSample(t.Context(), resourceSampleRequest{}); err != nil {
+						t.Fatal(err)
+					}
+					end()
+					time.Sleep(10 * time.Minute)
+					synctest.Wait()
 					rows := c.downloadRoutes.Snapshot()
 					if starts.Load() != 1 || len(rows) != 1 || rows[0].Source != "sample" || rows[0].IP == "" || rows[0].BlockDuration != time.Second {
 						t.Fatal(starts.Load(), rows)
 					}
-					time.Sleep(4 * time.Minute)
-					synctest.Wait()
-					if starts.Load() != 2 || len(c.downloadRoutes.Snapshot()) != 2 {
-						t.Fatal("expected one sample on each IP during the first five minutes", starts.Load(), c.downloadRoutes.Snapshot())
-					}
-					time.Sleep(time.Minute)
-					synctest.Wait()
-					if starts.Load() != 3 {
-						t.Fatal("expected first IP to become eligible again", starts.Load())
-					}
 					return
 				}
-				if starts.Load() != 0 {
-					t.Fatal("busy proxy sampled")
-				}
+				end()
 				time.Sleep(30 * time.Second)
 				synctest.Wait()
 				if starts.Load() != 1 {

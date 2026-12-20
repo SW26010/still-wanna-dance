@@ -316,7 +316,7 @@ func TestRejectedResponseFailsDelivery(t *testing.T) {
 				s.cfg.DirectCandidates = routeFixture{{Host: k.host, IP: k.ip, Mode: "direct", Transport: tr}}
 				var err error
 				if sample {
-					err = SampleBlock(t.Context(), s.cfg, &http.Client{}, videoURL(payload), 0, false)
+					err = SampleBlock(t.Context(), s.cfg, &http.Client{}, videoURL(payload), 0)
 				} else {
 					err = readFixtureBlock(t, s, videoURL(payload), time.Time{})
 				}
@@ -582,7 +582,6 @@ func TestSampleRedirectDeadlineAttribution(t *testing.T) {
 				cfg.IsResourceHost = func(h string) bool { return h == target }
 				final := routeKey{target, "192.0.2.2"}
 				cfg.DownloadRoutes.record(final, "download", DefaultBlockSize, false, 2*time.Second)
-				time.Sleep(sampleInterval)
 				origin := resourceTransportFunc(func(r *http.Request) (*http.Response, error) {
 					time.Sleep(9 * time.Second)
 					u := *r.URL
@@ -607,7 +606,7 @@ func TestSampleRedirectDeadlineAttribution(t *testing.T) {
 					{Host: target, Mode: "direct", IP: final.ip, Transport: last},
 				}
 				start := time.Now()
-				err := SampleBlock(t.Context(), cfg, &http.Client{}, videoURL(payload), 0, false)
+				err := SampleBlock(t.Context(), cfg, &http.Client{}, videoURL(payload), 0)
 				rows := cfg.DownloadRoutes.Snapshot()
 				wantErr := error(context.DeadlineExceeded)
 				if failure == "short body" {
@@ -633,7 +632,7 @@ func TestSampleTimeoutOnSingleKnownIP(t *testing.T) {
 			return nil, r.Context().Err()
 		})
 		cfg.DirectCandidates = routeFixture{{Host: "play.udon.dance", Mode: "direct", IP: "192.0.2.1", Transport: tr}}
-		err := SampleBlock(t.Context(), cfg, &http.Client{}, videoURL(payload), 0, false)
+		err := SampleBlock(t.Context(), cfg, &http.Client{}, videoURL(payload), 0)
 		rows := cfg.DownloadRoutes.Snapshot()
 		if !errors.Is(err, context.DeadlineExceeded) || len(rows) != 1 || !rows[0].Failed {
 			t.Fatalf("err=%v rows=%v", err, rows)
@@ -651,7 +650,7 @@ func TestProxySampleIntervalIncludesDownloadsAcrossHosts(t *testing.T) {
 			return fixtureRangeResponse(r, payload), nil
 		})
 		sample := func() error {
-			return SampleBlock(t.Context(), cfg, &http.Client{Transport: tr}, videoURL(payload), 0, false)
+			return SampleBlock(t.Context(), cfg, &http.Client{Transport: tr}, videoURL(payload), 0)
 		}
 		if err := sample(); err != nil {
 			t.Fatal(err)
@@ -663,7 +662,7 @@ func TestProxySampleIntervalIncludesDownloadsAcrossHosts(t *testing.T) {
 		if err := readFixtureBlock(t, s, other, time.Time{}); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(sampleInterval - time.Second)
+		time.Sleep(proxySampleInterval - time.Second)
 		if err := sample(); !errors.Is(err, ErrNoSampleDue) || requests != 2 {
 			t.Fatalf("early sample: requests=%d err=%v", requests, err)
 		}
@@ -689,7 +688,7 @@ func TestDirectSamplingNeedsIdentifiedIPAndAllowsSameRouteRedirect(t *testing.T)
 	})
 	cfg.DirectCandidates = routeFixture{}
 	sample := func() error {
-		return SampleBlock(t.Context(), cfg, &http.Client{Transport: tr}, videoURL(payload), 0, false)
+		return SampleBlock(t.Context(), cfg, &http.Client{Transport: tr}, videoURL(payload), 0)
 	}
 	if err := sample(); !errors.Is(err, ErrNoSampleDue) || requests != 0 {
 		t.Fatalf("unidentified route: requests=%d err=%v", requests, err)
@@ -698,8 +697,8 @@ func TestDirectSamplingNeedsIdentifiedIPAndAllowsSameRouteRedirect(t *testing.T)
 	if err := sample(); err != nil || requests != 2 {
 		t.Fatalf("redirect: requests=%d err=%v", requests, err)
 	}
-	if err := sample(); !errors.Is(err, ErrNoSampleDue) || requests != 2 {
-		t.Fatalf("same route sampled again: requests=%d err=%v", requests, err)
+	if err := sample(); err != nil || requests != 3 {
+		t.Fatalf("manual resample: requests=%d err=%v", requests, err)
 	}
 }
 
@@ -732,7 +731,7 @@ func TestSampleRedirectRechecksInFlight(t *testing.T) {
 			}
 		}
 	}
-	err := SampleBlock(t.Context(), cfg, &http.Client{Transport: tr}, videoURL(payload), 0, false)
+	err := SampleBlock(t.Context(), cfg, &http.Client{Transport: tr}, videoURL(payload), 0)
 	if !errors.Is(err, ErrNoSampleDue) || requests != 1 {
 		t.Fatalf("redirect on busy IP: requests=%d err=%v", requests, err)
 	}
@@ -756,7 +755,7 @@ func TestFallbackPeerReservationsFollowConnection(t *testing.T) {
 	check := func(ip string, idle bool) {
 		t.Helper()
 		paths := routeFixture{{Host: host, Mode: "direct", IP: ip, Transport: http.DefaultTransport}}
-		_, n, _ := h.choose(host, paths, nil, time.Time{}, &blockSample{manual: true, visited: make(map[routeKey]bool)})
+		_, n, _ := h.choose(host, paths, nil, time.Time{}, &blockSample{})
 		if (n == 1) != idle {
 			t.Fatalf("peer %s: sample candidates=%d, want idle=%v", ip, n, idle)
 		}
@@ -804,7 +803,7 @@ func TestSampleFailureSteersPrefetchAndCachedBlockIsStillSampled(t *testing.T) {
 		cfg.BlockSize = DefaultBlockSize
 	})
 	target := videoURL(payload)
-	if err := SampleBlock(t.Context(), cfg, s.client, target, 0, false); !errors.Is(err, io.ErrUnexpectedEOF) {
+	if err := SampleBlock(t.Context(), cfg, s.client, target, 0); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatal(err)
 	}
 	if _, err := s.Prefetch(t.Context(), target); err != nil {
@@ -812,16 +811,13 @@ func TestSampleFailureSteersPrefetchAndCachedBlockIsStillSampled(t *testing.T) {
 	}
 	if _, err := s.Prefetch(t.Context(), target); err != nil {
 		t.Fatal(err)
-	}
-	if err := SampleBlock(t.Context(), cfg, s.client, target, 0, false); !errors.Is(err, ErrNoSampleDue) {
-		t.Fatal("recent failed sample and successful download should both suppress sampling", err)
 	}
 	// The file is still cached when DNS gains a third, previously unseen IP.
 	cfg.DirectCandidates = append(paths, upstreamrequest.Candidate{Host: host, Mode: "direct", IP: "192.0.2.2", Transport: resourceTransportFunc(func(r *http.Request) (*http.Response, error) {
 		attempts = append(attempts, "192.0.2.2")
 		return fixtureRangeResponse(r, payload), nil
 	})})
-	if err := SampleBlock(t.Context(), cfg, s.client, target, 0, false); err != nil {
+	if err := SampleBlock(t.Context(), cfg, s.client, target, 0); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(attempts, []string{"2001:db8::1", "192.0.2.1", "192.0.2.2"}) {
@@ -865,7 +861,7 @@ func TestRouteSamplingAndRestart(t *testing.T) {
 	})
 	cs := routeFixture{{Mode: "direct", Host: "play.udon.dance", IP: "192.0.2.3", Transport: tr}}
 	cfg.DirectCandidates = cs
-	if err := SampleBlock(t.Context(), cfg, &http.Client{}, videoURL(data), 1, false); err != nil {
+	if err := SampleBlock(t.Context(), cfg, &http.Client{}, videoURL(data), 1); err != nil {
 		t.Fatal(err)
 	}
 	observed := cfg.DownloadRoutes.Snapshot()[0]
@@ -885,8 +881,9 @@ func TestRouteSamplingAndRestart(t *testing.T) {
 		t.Fatal(rows)
 	}
 	cfg.DownloadRoutes = restored
-	if err := SampleBlock(t.Context(), cfg, &http.Client{}, videoURL(data), 1, false); !errors.Is(err, ErrNoSampleDue) {
-		t.Fatal("restart should honor the most recent observation", err)
+	defer restored.Flush()
+	if err := SampleBlock(t.Context(), cfg, &http.Client{}, videoURL(data), 1); err != nil {
+		t.Fatal("manual sample after restart", err)
 	}
 }
 

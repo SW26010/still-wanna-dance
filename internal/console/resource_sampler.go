@@ -19,7 +19,7 @@ import (
 type resourceSampleRequest struct {
 	Host  string          `json:"host"`
 	IP    string          `json:"ip"`
-	ctx   context.Context // caller lifetime for a queued manual sample
+	ctx   context.Context // caller lifetime for manual samples, nil for proxy ticks
 	reply chan error
 }
 
@@ -41,8 +41,7 @@ func (c *Console) routeConfigLocked() cacheproxy.RouteConfig {
 	return cfg
 }
 
-// Called with c.mu held. One worker owns the timer, target rotation and
-// cleanup. Both the gateway and background jobs may run while it samples.
+// Called with c.mu held. The worker listens to exactly one trigger per mode.
 func (c *Console) startResourceSamplerLocked() {
 	if c.sampleDone != nil {
 		return
@@ -50,38 +49,41 @@ func (c *Console) startResourceSamplerLocked() {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	c.sampleCancel, c.sampleDone = cancel, done
-	requests := make(chan resourceSampleRequest, 1)
-	c.sampleRequests = requests
-	direct := c.settings.UpstreamMode == "direct"
+	var requests chan resourceSampleRequest
+	if c.settings.UpstreamMode == "direct" {
+		requests = make(chan resourceSampleRequest, 1)
+		c.sampleRequests = requests
+	}
 	client := c.client
 	cfg := cacheproxy.DefaultConfig()
 	cfg.RouteConfig = c.routeConfigLocked()
 	cfg.IsResourceHost = c.resources.IsResourceDomain
-	const interval = 30 * time.Second
 	go func() {
 		defer close(done)
-		timer := time.NewTimer(interval)
-		defer timer.Stop()
 		var rotation resourceSampleRotation
 		for {
+			var tick <-chan time.Time
+			if requests == nil {
+				tick = time.After(30 * time.Second)
+			}
 			var request resourceSampleRequest
 			select {
 			case <-ctx.Done():
 				return
-			case <-timer.C:
+			case <-tick:
+				if c.resources.ResourceBusy() {
+					continue
+				}
 			case request = <-requests:
 				if request.ctx.Err() != nil {
 					continue
 				}
 			}
-			if direct || !c.resources.ResourceBusy() {
-				err := c.sampleResource(ctx, client, cfg, direct, &rotation, request)
-				if request.reply != nil {
-					request.reply <- err
-				}
-				rotation.sequence++
+			err := c.sampleResource(ctx, client, cfg, &rotation, request)
+			rotation.sequence++
+			if request.reply != nil {
+				request.reply <- err
 			}
-			timer.Reset(interval)
 		}
 	}()
 }
@@ -96,7 +98,7 @@ func (c *Console) requestResourceSample(ctx context.Context, request resourceSam
 	}
 	c.mu.Lock()
 	requests, done := c.sampleRequests, c.sampleDone
-	available := !c.closing && c.settings.UpstreamMode == "direct" && requests != nil
+	available := !c.closing && requests != nil
 	c.mu.Unlock()
 	if !available {
 		return rejectRequest(errors.New("直连资源采样尚未启动"))
@@ -126,7 +128,7 @@ func (c *Console) requestResourceSample(ctx context.Context, request resourceSam
 	}
 }
 
-func (c *Console) sampleResource(ctx context.Context, client *http.Client, cfg cacheproxy.Config, direct bool, rotation *resourceSampleRotation, request resourceSampleRequest) error {
+func (c *Console) sampleResource(ctx context.Context, client *http.Client, cfg cacheproxy.Config, rotation *resourceSampleRotation, request resourceSampleRequest) error {
 	if request.ctx != nil {
 		// A manual operation ends on either caller cancellation or worker shutdown.
 		manual, cancel := context.WithCancel(request.ctx)
@@ -147,24 +149,18 @@ func (c *Console) sampleResource(ctx context.Context, client *http.Client, cfg c
 	if target == "" {
 		return rejectRequest(errors.New("暂无可采样的视频地址"))
 	}
-	err := c.sampleResourceBlock(ctx, client, cfg, direct, rotation.sequence, request, target)
-	if saved.URL == "" || ctx.Err() != nil || errors.Is(err, context.Canceled) {
+	err := c.sampleResourceBlock(ctx, client, cfg, rotation.sequence, request, target)
+	if saved.URL == "" || ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, cacheproxy.ErrNoSampleDue) {
 		return err
 	}
-	// Each automatic direct turn visits one saved address, even when this
-	// host has no eligible IP. A proxy cooldown covers every host.
-	noRoute := errors.Is(err, cacheproxy.ErrNoSampleDue)
-	advance := err != nil && !noRoute
-	if request.reply == nil {
-		advance = direct || !noRoute
-	}
-	if advance {
+	// Manual retries keep a working address. Proxy samples rotate after each attempt.
+	if request.ctx == nil || err != nil {
 		rotation.after = cacheproxy.MediaURL{MD5: saved.MD5, Node: saved.Node}
 	}
 	return err
 }
 
-func (c *Console) sampleResourceBlock(ctx context.Context, client *http.Client, cfg cacheproxy.Config, direct bool, sequence uint64, request resourceSampleRequest, target string) error {
+func (c *Console) sampleResourceBlock(ctx context.Context, client *http.Client, cfg cacheproxy.Config, sequence uint64, request resourceSampleRequest, target string) error {
 	u, err := url.Parse(target)
 	if err != nil {
 		return applog.SafeError(err)
@@ -173,33 +169,32 @@ func (c *Console) sampleResourceBlock(ctx context.Context, client *http.Client, 
 	if err != nil {
 		return err
 	}
-	if !direct {
-		idle, finish, err := c.resources.ResourceProbe(ctx)
-		if err != nil {
-			return err
-		}
-		defer finish()
-		ctx = idle
-	}
 	// Prefer a full block when the resource has one, for comparable timings.
 	blocks := max(1, meta.Size/cacheproxy.DefaultBlockSize)
 	block := int64(sequence % uint64(blocks))
-	if request.IP != "" {
+	switch {
+	case request.ctx == nil:
+		idle, finish, probeErr := c.resources.ResourceProbe(ctx)
+		if probeErr != nil {
+			return probeErr
+		}
+		defer finish()
+		ctx = idle
+		err = cacheproxy.SampleBlock(ctx, cfg, client, target, block)
+	case request.IP != "":
 		if u.Hostname() != request.Host {
 			return rejectRequest(errors.New("暂无该主机的可采样视频地址"))
 		}
 		err = cacheproxy.SampleBlockOnIP(ctx, cfg, client, target, block, request.IP)
-	} else {
+	default:
+		c.mu.Lock()
+		m := c.monitor
+		c.mu.Unlock()
 		var hints []upstreamrequest.ProbeSpeeds
-		if direct {
-			c.mu.Lock()
-			m := c.monitor
-			c.mu.Unlock()
-			if m != nil {
-				hints = append(hints, m.ProbeSpeeds(upstreamstate.Catalog), m.ProbeSpeeds(upstreamstate.PlaybackURL))
-			}
+		if m != nil {
+			hints = append(hints, m.ProbeSpeeds(upstreamstate.Catalog), m.ProbeSpeeds(upstreamstate.PlaybackURL))
 		}
-		err = cacheproxy.SampleBlock(ctx, cfg, client, target, block, request.reply != nil, hints...)
+		err = cacheproxy.SampleBlock(ctx, cfg, client, target, block, hints...)
 	}
 	if err != nil && !errors.Is(err, cacheproxy.ErrNoSampleDue) && ctx.Err() == nil {
 		slog.Debug("资源块采样未完成", "host", u.Hostname(), "block", block, "error", applog.SafeError(err))

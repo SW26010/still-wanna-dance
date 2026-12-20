@@ -20,12 +20,12 @@ import (
 )
 
 const (
-	routeLifetime      = 24 * time.Hour
-	routeStatsLifetime = 14 * 24 * time.Hour
-	routeRefresh       = 10 * time.Minute
-	routeCooldown      = time.Minute
-	sampleInterval     = 5 * time.Minute
-	alternateIPLimit   = 30 * time.Second
+	routeLifetime       = 24 * time.Hour
+	routeStatsLifetime  = 14 * 24 * time.Hour
+	routeRefresh        = 10 * time.Minute
+	routeCooldown       = time.Minute
+	proxySampleInterval = 5 * time.Minute
+	alternateIPLimit    = 30 * time.Second
 )
 
 type routeKey struct{ host, ip string }
@@ -43,13 +43,12 @@ type RouteObservation struct {
 
 type routeEntry struct {
 	RouteObservation
-	policy     *routeEvidence
-	retry      retryBackoff
-	inFlight   int
-	lastSample time.Time
-	lease      time.Time
-	repeated   bool
-	touched    time.Time
+	policy   *routeEvidence
+	retry    retryBackoff
+	inFlight int
+	lease    time.Time
+	repeated bool
+	touched  time.Time
 }
 
 // DownloadRoutes belongs to one active upstream configuration. DNS eligibility
@@ -108,10 +107,6 @@ func (e *routeEntry) cooling(now time.Time) bool {
 }
 func (e *routeEntry) measured(now time.Time) bool {
 	return e.BlockDuration > 0 && now.Sub(e.BlockAt) < routeLifetime
-}
-
-func (e *routeEntry) sampleDue(now time.Time, skipInterval bool) bool {
-	return e.inFlight == 0 && (skipInterval || (now.Sub(e.lastSample) >= sampleInterval && now.Sub(e.ObservedAt) >= sampleInterval))
 }
 
 func preferRoute(a, b *routeEntry, now time.Time, urgent bool) bool {
@@ -181,13 +176,7 @@ func (h *DownloadRoutes) chooseForAttempt(host string, candidates []upstreamrequ
 		}
 	}
 	selected := candidates[eligible[pick].index]
-	key := routeKey{host, selected.IP}
-	entry := h.entry(key, now)
-	entry.inFlight++
-	if sample := attempts.sample; sample != nil {
-		entry.lastSample = now
-		sample.visited[key] = true
-	}
+	h.entry(routeKey{host, selected.IP}, now).inFlight++
 	clear(eligible) // The reusable buffer must not retain evicted history entries.
 	h.mu.Unlock()
 	if explain {
@@ -227,7 +216,7 @@ func (h *DownloadRoutes) eligibleRoutes(host string, candidates []upstreamreques
 			e.repeated = !e.lease.IsZero()
 			e.lease = c.ValidUntil
 		}
-		if sample != nil && e != nil && !e.sampleDue(now, sample.manual || sample.visited[key]) {
+		if sample != nil && e != nil && e.inFlight > 0 {
 			continue
 		}
 		eligible = append(eligible, eligibleRoute{i, e})
@@ -350,7 +339,7 @@ func (h *DownloadRoutes) recordAttempt(k routeKey, source string, bytes int64, f
 	defer h.mu.Unlock()
 	now := time.Now()
 	if !h.direct {
-		h.proxySampleAfter = now.Add(sampleInterval)
+		h.proxySampleAfter = now.Add(proxySampleInterval)
 	}
 	e := h.entry(k, now)
 	couldEnableBackup := h.backupChanged != nil && (!e.measured(now) || e.cooling(now) || e.retry.until.After(now))

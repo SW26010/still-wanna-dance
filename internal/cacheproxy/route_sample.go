@@ -11,7 +11,7 @@ import (
 	"still-wanna-dance/internal/upstreamrequest"
 )
 
-// ErrNoSampleDue means no identifiable route needs an automatic sample.
+// ErrNoSampleDue means no direct candidate is idle or the proxy is cooling down.
 var ErrNoSampleDue = errors.New("no resource route due for sampling")
 
 // ProbeSpeeds uses the latest full block per IP across resource hosts.
@@ -75,13 +75,13 @@ func (h *DownloadRoutes) reserveProxySample() bool {
 	if now.Before(h.proxySampleAfter) {
 		return false
 	}
-	h.proxySampleAfter = now.Add(sampleInterval)
+	h.proxySampleAfter = now.Add(proxySampleInterval)
 	return true
 }
 
-// SampleBlock samples one due route independently of local block demand and storage.
-func SampleBlock(ctx context.Context, cfg Config, client *http.Client, target string, block int64, manual bool, hints ...upstreamrequest.ProbeSpeeds) error {
-	return sampleBlock(ctx, cfg, client, target, block, blockSample{manual: manual, hints: hints})
+// SampleBlock samples one route independently of local block demand and storage.
+func SampleBlock(ctx context.Context, cfg Config, client *http.Client, target string, block int64, hints ...upstreamrequest.ProbeSpeeds) error {
+	return sampleBlock(ctx, cfg, client, target, block, blockSample{hints: hints})
 }
 
 // SampleBlockOnIP uses only the requested resource host's current direct candidate.
@@ -89,7 +89,7 @@ func SampleBlockOnIP(ctx context.Context, cfg Config, client *http.Client, targe
 	if ip == "" || cfg.DownloadRoutes == nil || !cfg.DownloadRoutes.direct {
 		return ErrNoSampleDue
 	}
-	return sampleBlock(ctx, cfg, client, target, block, blockSample{manual: true, target: routeKey{ip: ip}})
+	return sampleBlock(ctx, cfg, client, target, block, blockSample{target: routeKey{ip: ip}})
 }
 
 func sampleBlock(ctx context.Context, cfg Config, client *http.Client, target string, block int64, sample blockSample) error {
@@ -120,7 +120,6 @@ func sampleBlock(ctx context.Context, cfg Config, client *http.Client, target st
 	start := block * DefaultBlockSize
 	req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, start+size-1))
 	sample.target.host = v.host
-	sample.visited = make(map[routeKey]bool)
 	resp, err := s.videoResponse(req, v, &resourceAttempts{sample: &sample})
 	if err != nil {
 		return err

@@ -5,6 +5,8 @@ import {saveSettings} from './settings-actions';
 
 
 test('video budget shows the historical estimate as the draft changes', async ({page}, info) => {
+  // Compare static geometry across the sidebar breakpoint.
+  await page.emulateMedia({reducedMotion:'reduce'});
   const api = await mockAPI(page);
   await page.goto('/#storage-settings');
   const input = page.getByRole('spinbutton', {name:'视频存储预算（GiB）', exact:true});
@@ -31,7 +33,7 @@ test('video budget shows the historical estimate as the draft changes', async ({
   await input.fill('40');
   for (const width of [320,1280]) {
     await page.setViewportSize({width,height:900});
-    await page.emulateMedia({colorScheme:width === 320 ? 'dark' : 'light'});
+    await page.emulateMedia({colorScheme:width === 320 ? 'dark' : 'light',reducedMotion:'reduce'});
     await expect(estimate).toBeVisible();
     const group = page.getByRole('radiogroup',{name:'保留下载的视频',exact:true});
     const title = page.getByText('保留下载的视频',{exact:true});

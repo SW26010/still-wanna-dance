@@ -1319,6 +1319,8 @@ test('offscreen timeline stops painting while demand events continue and unchang
   await f.emit({ active: 7, open: 17 });
   await expect(f.panel).toContainText('下载 7 / 16');
   expect((await paints()).demands).toBe(beforeCapacity.demands);
+  // Scrolling against a still-expanding grid can leave the timeline partly visible.
+  await f.panel.locator('#block-timeline-content').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
   await page.setViewportSize({ width: 1280, height: 200 });
   await f.panel.locator('.demand-block-canvas').first().evaluate(el => el.scrollIntoView({ block: 'start' }));
   await expect(f.canvas).not.toBeInViewport();

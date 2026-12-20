@@ -17,6 +17,8 @@ for(const [width,height] of [[1440,1000],[900,1200],[390,2000]])test(`short page
 });
 
 for(const width of [390,800,1440])test(`settings and network show their controls without nested disclosure at ${width}px`,async({page},info)=>{
+  // The two reset buttons belong to different animated tab panels.
+  await page.emulateMedia({reducedMotion:'reduce'});
   await mockAPI(page);await page.setViewportSize({width,height:1000});await page.goto('/#/settings');
   const resetEdges: number[] = [];
   for(const tab of ['常规','存储','下载与缓存','网络']){

@@ -79,6 +79,10 @@ test('full preflight covers every race test once and builds delivery after all c
   const pythonCheck = result.calls.find(call => call[0] === 'uv' && call.includes('unittest'));
   assert.ok(pythonCheck.includes('--managed-python') && pythonCheck.includes('3.12.13'));
   assert.ok(result.calls.some(call => call.includes('test') && call.includes('./...') && call.includes('-count=1') && call.includes('-timeout=15m')));
+  for (const operation of ['test', 'vet', 'build']) {
+    assert.ok(result.calls.some(call => call.includes(operation) && call.includes('-tags=no_easytier') && call.includes('./...')));
+    assert.ok(result.calls.some(call => call.includes(operation) && call.includes('-tags=no_easytier,with_mihomo') && call.includes('./cmd/still-wanna-dance-console') && call.includes('./internal/console') && call.includes('./internal/buildinfo')));
+  }
   assert.equal(result.settings, 'caller-settings'); assert.equal(result.hosts, 'caller-hosts');
   const integrationFlag = '-run=^(TestSettingsSeparateBrowsers|TestHostsPolicyBrowser)$';
   const integration = result.contexts.filter(call => call.args.includes(integrationFlag));
@@ -88,7 +92,7 @@ test('full preflight covers every race test once and builds delivery after all c
     assert.equal(call.settings ?? '', ''); assert.equal(call.hosts ?? '', '');
   }
   for (const packageName of ['./internal/cacheproxy', './internal/console']) {
-    const runs = result.calls.filter(call => call.includes('-race') && call.includes(packageName) && call.some(arg => arg.startsWith('-run=')));
+    const runs = result.calls.filter(call => call.includes('-race') && call.includes('-tags=no_easytier,with_mihomo') && call.includes(packageName) && call.some(arg => arg.startsWith('-run=')));
     assert.equal(runs.length, 6);
     for (let n = 0; n < 12; n++) assert.equal(runs.filter(call => new RegExp(call.find(arg => arg.startsWith('-run=')).slice(5)).test(`TestT${n}`)).length, 1);
   }
@@ -113,12 +117,13 @@ test('an explicit race shard runs only its group and shard zero checks other pac
     assert.deepEqual(result.record.passed, ['race']);
     assert.equal(result.calls.some(call => call[0] === 'race-all'), false);
     for (const packageName of ['./internal/cacheproxy', './internal/console']) {
-      const runs = result.calls.filter(call => call.includes(packageName) && call.some(arg => arg.startsWith('-run=')));
+      const runs = result.calls.filter(call => call.includes('-tags=no_easytier,with_mihomo') && call.includes(packageName) && call.some(arg => arg.startsWith('-run=')));
       assert.equal(runs.length, 1);
       const pattern = new RegExp(runs[0].find(arg => arg.startsWith('-run=')).slice(5));
       for (let n = 0; n < 12; n++) assert.equal(pattern.test(`TestT${n}`), n % 6 === raceShard);
     }
     assert.equal(result.calls.filter(call => call.includes('still-wanna-dance/internal/example') && call.includes('-race')).length, raceShard === 0 ? 1 : 0);
+    assert.equal(result.calls.filter(call => call.includes('-tags=no_easytier') && call.includes('-race') && call.some(arg => arg.startsWith('-run=^(TestStandard'))).length, raceShard === 0 ? 1 : 0);
   }
 });
 

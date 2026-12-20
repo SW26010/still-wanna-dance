@@ -11,7 +11,8 @@ try {
         try {
             # Ask the Go test binary for its top-level tests, including examples and
             # fuzz seed tests. The modulo assignment covers each name exactly once.
-            $listing = @(& "$PSScriptRoot/with-test-temp.ps1" node "$PSScriptRoot/go-patches.mjs" test -race -tags=no_easytier $package -list '^(Test|Example|Fuzz)')
+            $tags = '-tags=no_easytier,with_mihomo'
+            $listing = @(& "$PSScriptRoot/with-test-temp.ps1" node "$PSScriptRoot/go-patches.mjs" test -race $tags $package -list '^(Test|Example|Fuzz)')
             if ($LASTEXITCODE -ne 0) { throw "Cannot list race tests for $package." }
             $names = @($listing | Where-Object { $_ -cmatch '^(Test|Example|Fuzz)[\p{L}\p{Nd}_]*$' })
             $unique = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
@@ -22,7 +23,7 @@ try {
             $pattern = '^(' + ($selected -join '|') + ')$'
             if ($pattern.Length -gt 30000) { throw 'Race shard pattern is too long for Windows; increase the number of shards.' }
             Write-Host "$package race shard $Shard/$Shards`: $($selected.Count) of $($names.Count) top-level tests"
-            & "$PSScriptRoot/with-test-temp.ps1" node "$PSScriptRoot/go-patches.mjs" test -race -tags=no_easytier $package "-run=$pattern" -count=1 -timeout=45m
+            & "$PSScriptRoot/with-test-temp.ps1" node "$PSScriptRoot/go-patches.mjs" test -race $tags $package "-run=$pattern" -count=1 -timeout=45m
             if ($LASTEXITCODE -ne 0) { throw "Race tests failed for $package shard $Shard." }
         } catch {
             Write-Host "Failed ${package}: $_"

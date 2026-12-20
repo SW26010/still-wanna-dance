@@ -115,6 +115,11 @@ try {
         Invoke-PreflightCheck 'go-test' { Invoke-Go @('test', '-tags=no_easytier', './...', '-count=1', '-timeout=15m') }
         Invoke-PreflightCheck 'go-vet' { Invoke-Go @('vet', '-tags=no_easytier', './...') }
         Invoke-PreflightCheck 'go-build' { Invoke-Go @('build', '-tags=no_easytier', './...') }
+        # Only the desktop entry and its build-dependent packages need a second pass.
+        $desktop = @('-tags=no_easytier,with_mihomo', './cmd/still-wanna-dance-console', './internal/buildinfo', './internal/console')
+        Invoke-PreflightCheck 'mihomo-test' { Invoke-Go (@('test') + $desktop + @('-count=1', '-timeout=15m')) }
+        Invoke-PreflightCheck 'mihomo-vet' { Invoke-Go (@('vet') + $desktop) }
+        Invoke-PreflightCheck 'mihomo-build' { Invoke-Go (@('build') + $desktop) }
         Invoke-PreflightCheck 'go-format' {
             $unformatted = @(& gofmt -l cmd internal)
             if ($LASTEXITCODE -ne 0 -or $unformatted.Count -ne 0) { $unformatted; throw 'Go files require formatting.' }
@@ -132,7 +137,7 @@ try {
             if ($Representative) {
                 Invoke-PreflightCheck 'race-representative' {
                     $tests = '^(TestAnyTLSStreamConcurrentClose|TestVRChatExitWaitsWithoutPolling|TestVRChatExitWaitsForOtherInstancesAndRestart|TestVRChatExitObservationErrorsRecover|TestHTTPSeekDuringRangeInitialization|TestBlockDemandFollowsActualWaitAndIndependentReaders|TestNetworkConnectivityFullRunsThreeRequestsTogether|TestMixedDemandKeepsDeadlineAndOpportunisticAdmission)$'
-                    Invoke-Go @('test', '-tags=no_easytier', '-race', './internal/blocksched', './internal/cacheproxy', './internal/console', './internal/desktop', './internal/proxyengine/mihomo', "-run=$tests", '-count=1')
+                    Invoke-Go @('test', '-tags=no_easytier,with_mihomo', '-race', './internal/blocksched', './internal/cacheproxy', './internal/console', './internal/desktop', './internal/proxyengine/mihomo', "-run=$tests", '-count=1')
                 }
             } else {
                 Invoke-PreflightCheck 'race-shards' {
@@ -145,6 +150,11 @@ try {
                         if ($packages.Count -eq 0) { throw 'Could not enumerate remaining Go packages.' }
                         Invoke-Go (@('test', '-tags=no_easytier', '-race') + $packages + @('-count=1', '-timeout=45m'))
                     }
+                }
+            }
+            if ($RaceShard -in @(-1, 0)) {
+                Invoke-PreflightCheck 'race-standard' {
+                    Invoke-Go @('test', '-tags=no_easytier', '-race', './internal/console', '-run=^(TestStandard|TestAutoUpstreamMigratesOnlyDiskMode|TestInvalidAutoConfigurationIsNotRewritten)', '-count=1')
                 }
             }
         }

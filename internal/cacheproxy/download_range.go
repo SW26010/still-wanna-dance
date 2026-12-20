@@ -116,9 +116,14 @@ func (t *rangeTransfer) fetch(ctx context.Context, v video, buffer *[]byte, atte
 		body := resp.Body.(*resourceBody)
 		observation := body.observation
 		defer func() {
+			if result == nil {
+				return
+			}
 			if bodyStarted && (errors.Is(result, errUpstreamDownload) || errors.Is(result, io.ErrUnexpectedEOF)) {
 				result = body.trace.Failure("body", result)
 				sharedUntil = observation.finish(n, result)
+			} else {
+				observation.finishResult(n, result, resp.StatusCode)
 			}
 		}()
 		stop := context.AfterFunc(ctx, func() { body.Close() })

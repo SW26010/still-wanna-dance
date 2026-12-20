@@ -342,7 +342,7 @@ func (h *DownloadRoutes) notifyBackupChangedLocked() {
 	}
 }
 
-func (h *DownloadRoutes) record(k routeKey, source string, bytes int64, failed bool, elapsed time.Duration) time.Time {
+func (h *DownloadRoutes) recordAttempt(k routeKey, source string, bytes int64, failed, networkFailure bool, elapsed time.Duration) time.Time {
 	if (bytes <= 0 && !failed) || (h.direct && k.ip == "") {
 		return time.Time{}
 	}
@@ -355,10 +355,11 @@ func (h *DownloadRoutes) record(k routeKey, source string, bytes int64, failed b
 	e := h.entry(k, now)
 	couldEnableBackup := h.backupChanged != nil && (!e.measured(now) || e.cooling(now) || e.retry.until.After(now))
 	e.ObservedAt, e.Source, e.Failed = now, source, failed
-	if h.direct && elapsed > 0 && (failed || bytes == DefaultBlockSize) {
+	// Even an immediate rejection is evidence when the clock has not ticked.
+	if h.direct && (failed || (elapsed > 0 && bytes == DefaultBlockSize)) {
 		h.addPolicy(k, e, routeSample(now, elapsed, failed, bytes), now)
 	}
-	if failed && !e.retry.until.After(now) {
+	if networkFailure && !e.retry.until.After(now) {
 		e.retry.fail(now)
 	}
 	if !failed && bytes > 0 {
@@ -380,7 +381,10 @@ func (h *DownloadRoutes) record(k routeKey, source string, bytes int64, failed b
 			h.timer = time.AfterFunc(5*time.Second, h.Flush)
 		}
 	}
-	return e.retry.until
+	if networkFailure {
+		return e.retry.until
+	}
+	return time.Time{}
 }
 
 func (h *DownloadRoutes) Snapshot() []RouteObservation {

@@ -126,22 +126,25 @@ func sampleBlock(ctx context.Context, cfg Config, client *http.Client, target st
 		return err
 	}
 	defer resp.Body.Close()
+	body := resp.Body.(*resourceBody)
+	observation := body.observation
 	if err := validateRangeResponse(resp, start, start+size, v.size); err != nil {
+		observation.finishResult(0, err, resp.StatusCode)
 		return err
 	}
 	n, err := io.Copy(io.Discard, io.LimitReader(resp.Body, size+1))
 	if err == nil && n < size {
 		err = io.ErrUnexpectedEOF
 	}
-	body := resp.Body.(*resourceBody)
-	observation := body.observation
 	if err != nil {
 		err = body.trace.Failure("body", err)
 		observation.finish(n, err)
 		return err
 	}
 	if n != size {
-		return errors.New("oversized resource sample")
+		err = errors.New("oversized resource sample")
+		observation.finishResult(n, err, resp.StatusCode)
+		return err
 	}
 	observation.finish(n, nil)
 	return nil

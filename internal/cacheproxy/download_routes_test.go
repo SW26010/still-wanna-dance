@@ -27,6 +27,10 @@ func (h *DownloadRoutes) choose(host string, candidates []upstreamrequest.Candid
 	return h.chooseForAttempt(host, candidates, tried, needBy, &resourceAttempts{sample: sample}, nil)
 }
 
+func (h *DownloadRoutes) record(k routeKey, source string, bytes int64, failed bool, elapsed time.Duration) time.Time {
+	return h.recordAttempt(k, source, bytes, failed, failed, elapsed)
+}
+
 type routeFixture []upstreamrequest.Candidate
 
 func (f routeFixture) Current(string) []upstreamrequest.Candidate { return f }
@@ -275,7 +279,7 @@ func TestRouteAttemptLogsHTTPFailureBeforeSuccessfulFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows := s.cfg.DownloadRoutes.Snapshot()
-	if len(calls) != 2 || calls[0] == calls[1] || len(rows) != 1 || rows[0].Failed || rows[0].IP != calls[1] {
+	if len(calls) != 2 || calls[0] == calls[1] || len(rows) != 2 || rows[0].Failed || rows[0].IP != calls[1] || !rows[1].Failed || rows[1].IP != calls[0] {
 		t.Fatalf("unexpected route health after 503: calls=%v rows=%+v", calls, rows)
 	}
 	var attempts []map[string]any
@@ -285,19 +289,55 @@ func TestRouteAttemptLogsHTTPFailureBeforeSuccessfulFallback(t *testing.T) {
 		}
 	}
 	if len(attempts) != 2 || attempts[0]["ip"] != calls[0] || attempts[0]["status"] != float64(503) ||
-		attempts[0]["network_failure"] != false || attempts[0]["upstream_stage"] != "headers" ||
+		attempts[0]["delivery_failure"] != true || attempts[0]["network_failure"] != false || attempts[0]["upstream_stage"] != "headers" ||
 		attempts[0]["upstream_mode"] != "direct" || attempts[1]["status"] != nil || attempts[1]["upstream_stage"] != nil {
 		t.Fatal(attempts)
 	}
 }
 
-func TestInvalidRedirectKeepsIPHealthy(t *testing.T) {
+func TestRejectedResponseFailsDelivery(t *testing.T) {
+	for _, sample := range []bool{false, true} {
+		for _, status := range []int{200, 206, 303, 403, 404, 409, 503} {
+			t.Run(fmt.Sprintf("sample=%t/status=%d", sample, status), func(t *testing.T) {
+				s := testSessionServer(t, blocksched.Config{SoftLimit: 1})
+				s.client = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+				s.cfg = DefaultConfig()
+				h := NewDownloadRoutes(true, "")
+				s.cfg.DownloadRoutes = h
+				k := routeKey{"play.udon.dance", "192.0.2.1"}
+				tr := resourceTransportFunc(func(r *http.Request) (*http.Response, error) {
+					// A 206 without Content-Range also fails validation.
+					resp := &http.Response{StatusCode: status, Request: r, Body: http.NoBody}
+					if status == 303 {
+						resp.Header = http.Header{"Location": {"https://other.example/blocked"}}
+					}
+					return resp, nil
+				})
+				s.cfg.DirectCandidates = routeFixture{{Host: k.host, IP: k.ip, Mode: "direct", Transport: tr}}
+				var err error
+				if sample {
+					err = SampleBlock(t.Context(), s.cfg, &http.Client{}, videoURL(payload), 0, false)
+				} else {
+					err = readFixtureBlock(t, s, videoURL(payload), time.Time{})
+				}
+				e := h.entries[k]
+				if err == nil || e == nil || !e.Failed || e.unknown(time.Now()) || e.policy == nil || e.policy.Own.Failures != 1 {
+					t.Fatalf("err=%v entry=%+v", err, e)
+				}
+				if !e.retry.until.IsZero() || e.inFlight != 0 {
+					t.Fatalf("HTTP rejection left the IP unavailable: %+v", e)
+				}
+			})
+		}
+	}
+}
+
+func TestMalformedLocationFailsDelivery(t *testing.T) {
 	cfg := DefaultConfig()
 	h := NewDownloadRoutes(true, "")
 	cfg.DownloadRoutes = h
 	key := routeKey{"play.udon.dance", "192.0.2.2"}
 	h.record(key, "download", DefaultBlockSize, false, time.Second)
-	before := h.Snapshot()[0]
 	calls := 0
 	tr := resourceTransportFunc(func(r *http.Request) (*http.Response, error) {
 		calls++
@@ -305,7 +345,7 @@ func TestInvalidRedirectKeepsIPHealthy(t *testing.T) {
 	})
 	cfg.DirectCandidates = routeFixture{{Host: key.host, Mode: "direct", IP: key.ip, Transport: tr}}
 	err := SampleBlockOnIP(t.Context(), cfg, &http.Client{}, videoURL(payload), 0, key.ip)
-	if err == nil || calls != 1 || h.Snapshot()[0] != before {
+	if err == nil || calls != 1 || !h.Snapshot()[0].Failed {
 		t.Fatal(err, calls, h.Snapshot())
 	}
 }

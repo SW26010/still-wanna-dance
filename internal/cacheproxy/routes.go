@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -42,9 +41,6 @@ func (s *Server) routeRequest(ctx context.Context, v video) (*http.Request, erro
 func (s *Server) videoResponse(r *http.Request, original video, attempts *resourceAttempts) (*http.Response, error) {
 	visited := make(map[string]bool)
 	for {
-		if visited[r.URL.String()] {
-			return nil, errors.New("video redirect revisits HTTP resource")
-		}
 		visited[r.URL.String()] = true
 		resp, err := s.resourceResponse(r, attempts)
 		if err != nil {
@@ -53,25 +49,14 @@ func (s *Server) videoResponse(r *http.Request, original video, attempts *resour
 		if !IsSongRedirect(resp.StatusCode) && resp.StatusCode != http.StatusSeeOther {
 			return resp, nil
 		}
-		resp.Body.Close()
-		u, err := resp.Location()
-		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil || u.Fragment != "" {
-			return nil, errors.New("invalid video redirect")
-		}
-		next, err := http.NewRequestWithContext(r.Context(), http.MethodGet, u.String(), nil)
+		v, err := s.videoRedirect(resp, original, visited)
 		if err != nil {
 			return nil, err
-		}
-		v, err := s.parse(next)
-		// The task's validated URL remains trusted even when the live API
-		// registry has expired. This does not grant inbound host membership.
-		if err != nil || (v.host != original.host && !s.resourceHostAllowed(v.host)) || v.key != original.key || v.size != original.size {
-			return nil, errors.New("video redirect changed resource or host")
 		}
 		if sample := attempts.sample; sample != nil && sample.target.ip != "" && v.host != sample.target.host {
 			return nil, errors.New("指定线路的资源重定向到了其他主机")
 		}
-		next, err = s.routeRequest(r.Context(), v)
+		next, err := s.routeRequest(r.Context(), v)
 		if err != nil {
 			return nil, err
 		}
@@ -98,6 +83,34 @@ func (s *Server) videoResponse(r *http.Request, original video, attempts *resour
 		}
 		r = next
 	}
+}
+
+// Validate the redirect while its originating attempt still owns the response.
+func (s *Server) videoRedirect(resp *http.Response, original video, visited map[string]bool) (v video, err error) {
+	defer resp.Body.Close()
+	defer func() {
+		if err != nil {
+			resp.Body.(*resourceBody).observation.finishResult(0, err, resp.StatusCode)
+		}
+	}()
+	u, err := resp.Location()
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil || u.Fragment != "" {
+		return video{}, errors.New("invalid video redirect")
+	}
+	next, err := http.NewRequest(http.MethodGet, u.String(), nil)
+	if err != nil {
+		return video{}, err
+	}
+	v, err = s.parse(next)
+	// The task's validated URL remains trusted even when the live API
+	// registry has expired. This does not grant inbound host membership.
+	if err != nil || (v.host != original.host && !s.resourceHostAllowed(v.host)) || v.key != original.key || v.size != original.size {
+		return video{}, errors.New("video redirect changed resource or host")
+	}
+	if visited[v.requestURL()] {
+		return video{}, errors.New("video redirect revisits HTTP resource")
+	}
+	return v, nil
 }
 
 // Each target keeps its own candidate cursor during one pass.
@@ -346,19 +359,17 @@ func (s *Server) resourceResponse(r *http.Request, attempts *resourceAttempts) (
 		if stopWatch != nil {
 			stopWatch()
 		}
-		networkErr := trace.Failure("", applog.SafeError(upstreamrequest.AttemptError(ctx, err)))
-		err = networkErr
-		var httpFailure []slog.Attr
-		if networkErr == nil {
-			// A 5xx warrants fallback, but is not a transport failure for IP health.
-			err = trace.Failure("headers", fmt.Errorf("upstream status %d", resp.StatusCode))
-			httpFailure = []slog.Attr{slog.Int("status", resp.StatusCode), upstreamrequest.FailureFields(s.cfg.UpstreamMode, err)}
+		err = trace.Failure("", applog.SafeError(upstreamrequest.AttemptError(ctx, err)))
+		status := 0
+		if err == nil {
+			status = resp.StatusCode
+			err = trace.Failure("headers", fmt.Errorf("upstream status %d", status))
 		}
-		sharedUntil := observation.finish(0, networkErr, httpFailure...)
+		sharedUntil := observation.finishResult(0, err, status)
 		if r.Context().Err() == nil {
 			attempts.failedPath(candidates, sharedUntil)
 		}
-		if networkErr == nil {
+		if status != 0 {
 			resp.Body.Close()
 		}
 		cancel()

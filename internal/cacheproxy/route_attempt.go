@@ -102,7 +102,12 @@ func (s *Server) trackBlockRoute(id useBlockID, a *networkAttempt, release func(
 	}
 }
 
-func (a *networkAttempt) finish(bytes int64, networkErr error, httpFailure ...slog.Attr) time.Time {
+func (a *networkAttempt) finish(bytes int64, err error) time.Time {
+	return a.finishResult(bytes, err, 0)
+}
+
+// A rejected HTTP response counts against delivery, but keeps URL-specific retry scope.
+func (a *networkAttempt) finishResult(bytes int64, err error, status int) time.Time {
 	if a == nil {
 		return time.Time{}
 	}
@@ -110,14 +115,14 @@ func (a *networkAttempt) finish(bytes int64, networkErr error, httpFailure ...sl
 	a.once.Do(func() {
 		key := a.key
 		key.ip = a.currentIP()
-		failed := networkErr != nil && !applog.InvalidLocation(networkErr) &&
-			!errors.Is(networkErr, upstreamrequest.ErrHeaderBudget) && !errors.Is(networkErr, context.Canceled) &&
-			!errors.Is(networkErr, upstreamrequest.ErrCapacity) && !errors.Is(networkErr, upstreamrequest.ErrUnavailable) &&
-			!errors.Is(networkErr, upstreamrequest.ErrRetired)
+		failed := err != nil &&
+			!errors.Is(err, upstreamrequest.ErrHeaderBudget) && !errors.Is(err, context.Canceled) &&
+			!errors.Is(err, upstreamrequest.ErrCapacity) && !errors.Is(err, upstreamrequest.ErrUnavailable) &&
+			!errors.Is(err, upstreamrequest.ErrRetired)
 		received := bytes
 		if errors.Is(context.Cause(a.parent), errSampleTimeout) {
 			bytes = 0
-			if errors.Is(networkErr, errSampleTimeout) {
+			if errors.Is(err, errSampleTimeout) {
 				failed = !a.sharedSampleDeadline
 			}
 		} else if a.parent.Err() != nil {
@@ -125,18 +130,23 @@ func (a *networkAttempt) finish(bytes int64, networkErr error, httpFailure ...sl
 		}
 		elapsed := time.Since(a.started)
 		var discarded int64
-		if networkErr != nil {
+		if err != nil {
 			bytes = 0
 			if failed && a.history.direct {
 				discarded = received
 			}
 		}
-		until := a.history.record(key, a.source, bytes+discarded, failed, elapsed)
+		networkFailure := failed && status == 0 && !applog.InvalidLocation(err)
+		until := a.history.recordAttempt(key, a.source, bytes+discarded, failed, networkFailure, elapsed)
+		var httpStatus slog.Attr
+		if status != 0 {
+			httpStatus = slog.Int("status", status)
+		}
 		if a.reserved || !a.history.direct {
 			sharedUntil = until
 		}
-		slog.Debug("资源线路尝试结束", "event_name", "resource_route_attempt", "host", key.host, "ip", key.ip, "source", a.source, "bytes", bytes, "discarded_bytes", discarded, "network_failure", failed, "duration", elapsed,
-			upstreamrequest.FailureFields(a.mode, networkErr), slog.GroupAttrs("", httpFailure...))
+		slog.Debug("资源线路尝试结束", "event_name", "resource_route_attempt", "host", key.host, "ip", key.ip, "source", a.source, "bytes", bytes, "discarded_bytes", discarded, "network_failure", networkFailure, "delivery_failure", failed, "duration", elapsed,
+			upstreamrequest.FailureFields(a.mode, err), httpStatus)
 	})
 	return sharedUntil
 }

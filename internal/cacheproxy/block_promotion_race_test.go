@@ -135,8 +135,6 @@ func (b *promotionRaceBody) Read(p []byte) (int, error) {
 		case valid := <-b.finish:
 			data := b.data
 			if !valid {
-				// Failed transfers need a positive measured duration to enter route history.
-				time.Sleep(time.Millisecond)
 				data = "truncated"
 			}
 			b.reader = strings.NewReader(data)

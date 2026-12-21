@@ -12,6 +12,14 @@ Fluent UI 迁移已替代旧引导布局；浏览器验证记录见[UI 验证](.
 
 2026-12-20 [设计取舍与消融](../validation/architecture-ablation.md)汇总队列、交接、选路和竞速的日志统计、历史回放、并发模拟、回环 HTTP 和公网测量。[精简数据清单](design-review-20261220/manifest.json) · [复算与提取](../../experiments/design-review/README.md) · [维护记录](../maintenance.md)。本批未新增 VRC 实机场次。
 
+2026-12-21 [全局块调度](../validation/architecture-ablation.md#全局块调度)用[四个受控场景](../../internal/cacheproxy/scheduling_scenarios_test.go)验证单个 Range 的并发与续读、两个读者的块分配、提队和播放中预览。[历史派发统计](design-review-20261220/scheduling.json)保留首次 GET 的启动序列长度分布及满 16 路时的 22 组相对计时。
+
+[公开房里的播放与预览](../validation/architecture-ablation.md#公开房里的播放与预览)按访问统计同步起播、队列变化和预览回调。[分组汇总](design-review-20261220/rooms.json)含仓库首次提交日之前的公开房子集。[8 次访问与网关日志的对照](../../experiments/design-review/README.md#公开房与网关记录的对照)中有两次预览首块能对应到上述 22 组计时。
+
+[双读者覆盖时长](../validation/architecture-ablation.md#用公开房的曲目参数检验分配结果)用 193 组公开房曲目参数、4 种起点和两种登记顺序检验 16 路的分配。[匿名频数与分组结果](design-review-20261220/reader-coverage.json)可用[实际调度器离线复算](../../experiments/design-review/README.md#双读者覆盖时长)。[队列模拟](design-review-20261220/trials.json)在原有 20 个场景中增加按最新队列名次排序的对照。
+
+[双读者交付回放](../validation/architecture-ablation.md#两首歌多久能同时备好)将 [184 组曲目的 MP4 时间戳统计](design-review-20261220/reader-media.json)与 [116 组块首次可读耗时](design-review-20261220/reader-times.json)交叉配对。完整回放保持 GET 有效。另取其中 68 组耗时复算，六种策略都在 GET 首次可能到期前备齐了两首歌的前 20 秒。
+
 2026-12-21 补充[后排块与播放器实际响应](design-review-20261220/queue-delivery.json)、[准备窗口对照](../validation/architecture-ablation.md#500-秒准备窗口)的 [32 组模拟](design-review-20261220/window.json)、[并发首发消融](design-review-20261220/scores.json)和[只保留业务下载的跨日排名](design-review-20261220/history.json)。`138076a8` 已取消直连视频块自动采样。原始传输成绩仍来自当时的混合历史。
 
 [同 IP 并发](../validation/architecture-ablation.md#同一-ip-上并发下载会怎样)补充[同块配对与业务日志汇总](design-review-20261220/ip-concurrency.json)和[取消同 IP 均分假设后的 17 组首发模拟](design-review-20261220/independent.json)，沿用原始观测与扰动种子。

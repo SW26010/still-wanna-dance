@@ -37,6 +37,98 @@ node scripts/go-patches.mjs test -tags=no_easytier ./internal/console ./internal
 
 [metadata.json](../../docs/evidence/design-review-20261220/metadata.json) 每行是 A、B 两路耗时秒数，空值为清单 30 秒超时。八轮串行交替，轮前结果均已结束且在六分钟窗口内。每轮更新两路观测。幂为 0、1、2 分别代表合格线路等概率、线性或平方权重。只复算首试期望，未模拟第二路错峰竞争。
 
+## 公开房访问
+
+[公开计数](../../docs/evidence/design-review-20261220/rooms.json)来自与[排期回放](../../docs/validation/architecture-ablation.md#500-秒准备窗口)相同的 234 份日志。用本地副本运行[提取程序](rooms/main.go)时，只读取顶层 `output_log_*.txt`，不需要运行游戏。曲号和房间地址仅用于内存匹配。
+
+```powershell
+./scripts/with-test-temp.ps1 node scripts/go-patches.mjs run -tags=no_easytier ./experiments/design-review/rooms "<VRC 日志目录>"
+```
+
+- **分母**按 WannaDance 成功进房划分，重进另计，离房、切换房间、退出和文件结束都截断观察。`all` 含全部房型。`public` 要求实例地址只有世界、纯数字实例号和地区，排除带群组或访问限制标签的地址，再排除世界标记 `privateInstance = True` 的 2 次访问。`publicWithFlag` 还要求见到 `privateInstance = False`，该标志只在部分访问出现。`publicBeforeFirstCommit` 按进房日早于 2026-09-25（仓库根提交 `aec55cb7`）取样。后两个子集可重叠。
+- **计数**中每行依次是总数、涉及的访问数、不同进房日数、不同实例地址数和单次访问最大值。进房日按日志当地日期。地址可能重复使用。234 份文件没有内容完全相同的副本，162 次普通公开房访问的观察时段互不重叠。
+- **播放**使用[产品解析器](../../internal/vrclog/playback.go)和[正式播放时间线](../../internal/vrclog/timeline.go)。选歌或同步曲目后取同一正曲号的首次起播，`ownerAlreadyPlaying` 要求该行明确记录跟随正在播放的 owner。重新选歌、正式停止、暂停、错误或主控停止播放会截断当前段。普通停止或结束回调后，如果时间线仍保留同一段正式播放，就继续观察。`ignoredAnonymousStops` 和 `ignoredNamedEnds` 分别统计因此排除的无曲号停止和同曲结束回调。`namedEnds` 只计确有同曲结束且晚于起播的播放段。跟随者校时只认起播之后、正式时间线接受的 `room-sync`，且本地进度至少 1 秒。`forward1/5` 按段内最大目标进度减本地进度是否达到阈值，每段各计一次。
+- **异曲预览**在 A 起播后的有效时钟内出现 B 的 `PreviewVideo`，计入 `overlapRequests`。30 秒内、下次预览或房间重新选曲前，B 回调起播且 A 仍是同一段，计入 `overlap`。按 A 的播放段去重得 `roomStartsWithPreview`，分母为 `roomStarts`。之后 A 有同曲结束记录的预览次数为 `overlapWithEnd`。`overlapDelaySeconds[n]` 是匹配间隔为 n 秒的次数，分位数取累计次数首次达到目标比例的秒数。全部预览指令及其匹配数分别为 `preview` 和 `previewStart`。
+- **队列**的 `snapshots` 计全部快照。分析变化时同秒保留最后一份，再合并连续相同的曲号序列。只在 `namedEnds` 内统计两种行为。某个队列状态持续至少 10 秒且含至少两首不同的其他曲库歌，计入 `playingAndTwoQueued`。距起播和结束均至少 5 秒，前后队列均不含当前歌曲，另一首歌的名次前移，计入 `advancedWhilePlaying`。各行为每段最多计一次。
+- **提队**只匹配前后各出现一次的正曲号。保留歌曲相对次序反转计入 `reorder`，后排升到首位且越过至少一首仍在队中的歌计入 `passToHead`。`quickStarts` 以升到队首为零点，列出原名次、越过的保留歌曲数、出队秒数和起播秒数。要求一直独占队首直到出队，选曲或同步发生在升位当秒或之后，出队至起播间没有重新入队，升位至起播不超过 30 秒。`behindToStart30` 计全部匹配，`thirdToStart30` 和 `passToStart30` 分别限制为原第 3 位及以后、越过保留歌曲。30 秒仅用于关联事件。
+
+### 公开房与网关记录的对照
+
+在本地逐次核对 12 月 1～19 日的公开房访问。以进房至最后一条队列快照或起播记录所在秒为界，核对同一 SWD 会话内的非空队列曲号顺序（同秒或下一秒）和同一服务的正式播放锚点（同曲同秒）。8 次访问各自只有一个同时匹配的服务。前两列在访问内分别按队列序列、曲号与秒数组合去重。后两列是该窗口里的事件数，包含其他读者触发的第 17 路。
+
+| 匹配队列 | 匹配起播 | 完整 Range | 非零起点 | 预览指令 | 16 路升至 17 路 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 5 | 1 | 1 | 1 | 0 | 0 |
+| 8 | 12 | 16 | 10 | 0 | 0 |
+| 17 | 21 | 23 | 4 | 2 | 6 |
+| 37 | 41 | 45 | 11 | 4 | 0 |
+| 38 | 34 | 37 | 8 | 0 | 0 |
+| 41 | 23 | 23 | 1 | 0 | 1 |
+| 54 | 35 | 35 | 0 | 0 | 0 |
+| 56 | 37 | 37 | 2 | 3 | 0 |
+
+完整 Range 采用 [parse_range](queue_delivery.py)，请求和结束均在观察范围内，限 NSPlayer 的完整 206 响应，核对区间、正文和声明长度。[两次满额预览](../../docs/validation/architecture-ablation.md#预览遇到满额预取)所在行有 17 个队列序列和 21 个起播匹配。两次都核对了 VRC 预览指令、同秒同曲加载和随后同曲起播。用同一服务日志中曲号与资源键的一一对应关系，确认首块启动时存在对应 GET，原有 16 块均属于另一首正在预取的队首歌曲。首块与最早释放名额的计时见 [scheduling.json](../../docs/evidence/design-review-20261220/scheduling.json) 的 `at16`。首次向播放器写出正文的时刻以首个 NSPlayer GET 的结束时刻减去 `elapsed`，再加 `first_body_ms` 估算。公开表保留了本地对照结果，原始关联字段不随附。
+
+核对两首歌是否同时占用网络时，按同一服务内的资源键分别跟踪正式歌曲和预览。观察从预览指令开始，到下一条预览、房间选曲或同步换曲为止，最多 30 秒。由 `request_finished` 减去耗时还原 GET 起点，两个 NSPlayer 请求的重叠超过 5 毫秒才计入。块的在途区间从 `started` 到 `finished` 或 `retired`。9 次观察里，3 次有播放器请求重叠，0 次有两首歌的在途块重叠。
+
+## 全局块调度
+
+[分项结果](../../docs/validation/architecture-ablation.md#全局块调度)分别来自当前实现的回环 HTTP、既有配对模拟和历史调试记录。下面四条命令依次检查请求与派发、复算 20 组队列对照、汇总公开计数、用本地原始记录核对计数。只有最后一条需要私有日志。
+
+```powershell
+./scripts/with-test-temp.ps1 node scripts/go-patches.mjs test '-tags=no_easytier,swd_experiment' ./internal/cacheproxy -run '^TestScheduling(RangePrefix|TwoReaders|PreviewDuringPlayback|QueuePromotion)$' -v -count=1
+./scripts/with-test-temp.ps1 python -B experiments/design-review/trials.py --run '^TestPairedQueue$' --check
+python -B experiments/design-review/scheduling.py
+python -B experiments/design-review/scheduling.py --logs "<SWD 调试日志目录>"
+```
+
+[受控场景](../../internal/cacheproxy/scheduling_scenarios_test.go)在 `3e613100` 的下载实现上验证。清空测试库，关闭持久视频保留。每个上游块的正文独立放行，先检查同批请求的集合，允许 TCP 到达顺序不同。读者位置和共享人数来自调度器快照。单 GET 的 64 个块从偏移 8 MiB 开始，第二次请求与第一次重叠 4 MiB。预览使用曲库的 `ServePreview` 入口和正式播放锚点。提队用 `UpdatePrefetchQueue` 与实际 GET，先登记 C 只用于建立相同的起始状态。
+
+双 GET 先让 16 个队列块占满名额，每个 GET 各读 20 块。等读者都停在各自的第一个缺块、剩余的前台块全部登记后，再放行队列的 16 路。检查不同码率从零开始的 4 + 12、同码率从零开始的 8 + 8，以及同码率时先让 A 实际读完 4 块之后的 6 + 10。每组交换请求进入顺序再测一次，最后放行剩余正文并核对两个完整响应。
+
+[scheduling.py](scheduling.py) 合并 2026-12-01～19 的轮转日志，在同一会话内按时间排序。[scheduling.json](../../docs/evidence/design-review-20261220/scheduling.json) 保存下列计数和相对间隔。
+
+- **首次 GET。** 按服务和资源分组，从 GET 时钟、预加载开始、块启动和 GET 结束四类事件中，选首条为 GET 时钟、请求范围至少相交 16 块的组。遇到下一个同资源的 GET 时钟、预加载开始、GET 结束或记录结束就停止，最多取 16 次启动。核对总大小和标准块长度。`prefixLengths[n]` 是观察到 n 次启动的组数，`orderedNonempty` 要求非空序列从请求起块起逐块递增。零启动组保留在分母内。
+- **满额启动。** `aboveOpen` 每行给出当时已开放的普通名额和超过它的启动次数。[调度器](../../internal/blocksched/scheduler.go)先增加在途数，再记录 `started`。核对读者等待标志和同服务的在途块集合。16 路时按块跟踪新任务的首次可读、尾块结束或撤销，以及原来 16 块中最早的执行结束。原任务提前撤销或日志截断时，脚本拒绝推断释放时刻。
+- **可读耗时。** `sample` 在执行退出后写出。标准块取其中的 `block_time_ms`，从放行到可读，按整毫秒截断。判断新块提前可读时，在该值上加 1 毫秒仍不晚于原任务首次结束才计入。尾块、撤销及原任务结束按事件相对 `started` 的日志间隔计时。原任务的结束间隔用于判断先后，不能直接换算成节省的等待。[双读者计时回放](../../docs/validation/architecture-ablation.md#两首歌多久能同时备好)采用同一可读耗时字段，分别核对完整矩阵和 GET 截止前的对照。
+
+[真实提队个例](../../docs/validation/architecture-ablation.md#第三首提前播放)单独按队列成员和预加载任务跟踪。用相邻两条 `queue_playback_timing` 核对该曲从第二位到第一位的时刻变化，用同一资源的 `block_schedule`、`prefetch_finished` 和首次 `playback_timing` 核对进度。报告保留相对时间，该个例不参与上述两组计数的复算。
+
+<details>
+<summary>2026-12-21 复核记录</summary>
+
+四项实验连续复跑 10 轮通过，20 组队列模拟与归档一致。初版夹具在 C 提前后仍等待 B 的窗外块，并对同批 HTTP 到达顺序作了多余假设。复核版在 C 交付并出队后检查 B 的剩余块，按集合核对同批请求。双读者场景用队列占用初始名额，避免在零保留预算下把手动补齐的持久化失败混入调度结果。
+
+Windows 合并运行竞态检查时，ThreadSanitizer 在第二项遇到地址恢复错误，更换临时目录时另遇夹具和编译器写入权限问题。用同一个 `-race` 测试二进制分别执行单 GET、两种登记顺序、并行预览和两种队列操作，六个独立进程均通过。
+
+补入同码率、已有进度和最新名次组后，四类 HTTP 实验再跑 10 轮通过，93 个场景复算与归档一致。双读者频数表和队列对照通过竞态检查。HTTP 首次分项检查遇到 ThreadSanitizer 地址分配错误（Windows 487），重新编译同一份测试二进制，逐项运行单 GET、三种双读者场景的两种顺序、并行预览和两种队列操作，10 个进程全部通过。
+
+</details>
+
+### 双读者覆盖时长
+
+从[匿名频数表](../../docs/evidence/design-review-20261220/reader-coverage.json)直接运行[调度器对照](rooms/coverage_test.go)，无需私人日志、曲库或网络。
+
+```powershell
+./scripts/with-test-temp.ps1 node scripts/go-patches.mjs test '-tags=no_easytier,swd_experiment' ./experiments/design-review/rooms -run '^TestReaderCoverage$' -v -count=1
+```
+
+每次[异曲预览起播](#公开房访问)提供一对曲目，重复出现的搭配按出现次数计。时长采用曲库 `end`，大小取关联媒体的 `byte_size`。196 次匹配中有 193 次两边都达到 16 MiB。`pairs` 每行依次给出 A、B 每 MiB 对应的时长和出现次数。时长四舍五入到 0.1 秒，以十分之一秒为单位，134 种组合合计 193 次。
+
+按 [GET 块的时间推算](../../docs/block-scheduler-design.md#用自身数据推导播放与队列期限)，取每组曲目的平均码率构造两条连续读取需求，各登记 16 个新的 1 MiB 块。设 A、B 每块能播放 a、b 秒，A 已备好的时长为 h，B 从零开始。各自第 j 个新块从 0 起算，预计在 `h + j × a` 和 `j × b` 秒时使用。使用 Go 虚拟时钟固定登记时刻，分别让 A、B 先登记一次。先用 16 路后台任务占满普通额度，两边各等待一个缺块，随后同时放行后台，核对调度器新分配的 16 个块都是各自的连续前缀。
+
+设 A 分得 n 个名额，双方共同覆盖的时长为 `min(h + n × a, (16 − n) × b)`。均分取 n = 8。按码率分配取最接近 `16 × b / (a + b)` 的整数，正好居中时向上取整，限制在 1～15。独立枚举全部 15 种分法求最大值，两种登记顺序都必须达到最大值。使用时刻相同时，分配块数可以不同。
+
+`rounded` 是上述公开输入的结果，`original` 使用本地未分组的曲目参数。各行依次为 A 已备好的秒数，均分、按码率、SWD 的平均共同覆盖毫秒数，SWD 严格胜过按码率、均分的次数，以及反转登记顺序后块数分配相同的次数。前两种分法由公式计算，SWD 取实际派发集合。供数速度、解码和播放中断不在这项指标内。
+
+持有本地输入时，以下检查以只读方式打开曲库，核对公开频数表，再按原始参数复算。
+
+```powershell
+$env:SWD_COVERAGE_LOGS = (Resolve-Path '<VRC 日志目录>').Path
+$env:SWD_COVERAGE_LIBRARY = (Resolve-Path '<曲库 SQLite 文件>').Path
+./scripts/with-test-temp.ps1 node scripts/go-patches.mjs test '-tags=no_easytier,swd_experiment' ./experiments/design-review/rooms -run '^TestReaderCoverageSource$' -v -count=1
+```
+
 ## 后排块与播放器响应
 
 ```powershell
@@ -92,6 +184,7 @@ python -B -m unittest discover -s experiments/design-review
   - `first`、`follow`、`overlap` 为当前等待、后续等待、双路重叠毫秒。`extra` 是旧路仍在时启动备选的场次比例，`limited` 是首块交付前至少一个步长内所有连接的总需求超过共享下行上限的场次比例，均为百分数。
 - [调度](measure/queue_ablation_test.go)在 Go 虚拟时钟内调用产品调度器。房间事件和链路由夹具生成。四首候选，每首 12 个 1 MiB 块，读完一个块再播放一秒。首次出队前准备 1.5 秒，出队至 GET 相隔半秒，运行中的块保留两秒，十秒后按播放锚点更新队列。每 50 毫秒分配带宽，单块速率为 0.55～1.4 MiB/s。播放三首后离房，跳过、删除和未播放的预取正文计入本场未消费量。种子从 5001 开始。
   - 原场景普通并发上限为 4，后缀 `-limit16` 使用默认上限 16。`current/head` 按实际期限排序并逐步扩容，`paced/paced-head` 按三级排序并逐步扩容，`fixed/simple` 按三级排序并固定额度。每对前者预取全队，后者只预取队首。各组使用同一读者优先例外。`paced-head` 和 16 路场景为首轮后的补测。
+  - 第七组 `ranked` 逐步扩容、预取全队，和 `current` 仅排序键不同。用已经入窗的时刻编码名次，当前播放为 0，其余按最新队列从 1 开始。队列变化时更新名次，相同名次按登记顺序。`wait_equal` 为同种子两组全场阻塞时长完全相同的次数，按每个场景的 64 次计算。
   - `first` 为每首首块平均等待，`handoff` 为首块在途接手次数。`used/unused/prefetch/bytes` 为全场 MiB，`repeat` 为中断后重复读取的 KiB，`waste` 为每首平均未消费 KiB。
 - [实际回环](../../internal/cacheproxy/loopback_ablation_test.go)使用本机 HTTP 服务器，每批八个请求全部到达后再放行。第 i 条逻辑路径服务时间为 50 + 18i 毫秒，i 从 0 到 7。各批重建观测，随机交换组别执行次序。另用真实缓存代理接入等待中的预取，改变备选可用时刻，检查一次交付、两次请求和旧路退出。没有对用户的 SWD 实例发请求。
 

@@ -31,8 +31,18 @@ func TestUpdateBrowser(t *testing.T) {
 	t.Cleanup(func() { c.client = oldClient })
 	var calls atomic.Int32
 	c.client = &http.Client{Transport: updateTransport(func(r *http.Request) (*http.Response, error) {
-		calls.Add(1)
-		return releaseResponse(http.StatusOK, `[{"tag_name":"v1.0.0"}]`), nil
+		const project = githubAPI + "/repos/" + fixtureRepoName
+		switch calls.Add(1) {
+		case 1:
+			return updateRedirect(http.StatusMovedPermanently, project+"/releases"), nil
+		case 2:
+			return updateRepositoryResponse(fixtureRepoName), nil
+		case 4:
+			if r.URL.String() != releasesAPI+"&page=1" {
+				t.Errorf("manual check retained a redirected route: %s", r.URL)
+			}
+		}
+		return releaseResponse(http.StatusOK, releaseList("v1.0.0")), nil
 	})}
 	c.StartUpdateCheck()
 	c.mu.Lock()
@@ -53,7 +63,7 @@ func TestUpdateBrowser(t *testing.T) {
 	} else {
 		t.Log(string(output))
 	}
-	if calls.Load() != 2 {
-		t.Fatalf("expected one startup and one manual GitHub request, got %d", calls.Load())
+	if calls.Load() != 4 {
+		t.Fatalf("expected three startup requests including the redirect and one manual check, got %d", calls.Load())
 	}
 }

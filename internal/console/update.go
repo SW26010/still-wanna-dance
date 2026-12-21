@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -16,10 +17,11 @@ import (
 )
 
 const (
-	releasesAPI     = "https://api.github.com/repos/SW26010/still-wanna-dance/releases?per_page=30"
-	releasePageBase = "https://github.com/SW26010/still-wanna-dance/releases/tag/"
-	updateTimeout   = 12 * time.Second
-	maxReleaseBytes = 8 << 20
+	updateTimeout      = 12 * time.Second
+	maxReleaseBytes    = 8 << 20
+	maxGitHubRedirects = 3
+	githubAPI          = "https://api.github.com"
+	releasesQuery      = "/releases?per_page=30"
 )
 
 type updateStatus struct {
@@ -29,75 +31,189 @@ type updateStatus struct {
 	CheckedAt     string `json:"checkedAt,omitempty"`
 	LatestVersion string `json:"latestVersion,omitempty"`
 	ReleaseURL    string `json:"releaseURL,omitempty"`
+	RepositoryURL string `json:"repositoryURL,omitempty"`
 	StartupNotice bool   `json:"startupNotice,omitempty"`
 }
 
-// checkLatestRelease does not start a download or trust a URL from the response.
+var releasesAPI = githubAPI + "/repositories/" + buildinfo.RepositoryID + releasesQuery
+var validRepository = regexp.MustCompile(`^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$`)
+
+// The ID selects the project. Only expose a GitHub release page for the
+// selected tag. GitHub's docs and live responses use different tag paths.
+var releasePage = regexp.MustCompile(`^https://github\.com/([^/]+/[^/]+)/releases/(?:tag/)?([^/?#]+)$`)
+
+func validRepositoryName(name string) bool {
+	return validRepository.MatchString(name) && !strings.HasSuffix(name, "/.") && !strings.HasSuffix(name, "/..")
+}
+
+func releaseRepository(page, tag string) string {
+	match := releasePage.FindStringSubmatch(page)
+	if match == nil || !validRepositoryName(match[1]) {
+		return ""
+	}
+	if decoded, err := url.PathUnescape(match[2]); err != nil || decoded != tag {
+		return ""
+	}
+	return "https://github.com/" + match[1]
+}
+
+// A status of zero means transport or decoding failure. Only an explicit
+// missing endpoint can trigger the compatibility lookup, never a failed read.
+func (s *updateStatus) getGitHub(ctx context.Context, client *http.Client, endpoint string, dst any) (int, bool) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return 0, false
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("User-Agent", "Still-Wanna-Dance")
+	resp, err := client.Do(req)
+	if err != nil {
+		return 0, false
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return resp.StatusCode, false
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxReleaseBytes+1))
+	if err != nil || len(body) > maxReleaseBytes || json.Unmarshal(body, dst) != nil {
+		return 0, false
+	}
+	return http.StatusOK, strings.Contains(resp.Header.Get("Link"), `rel="next"`)
+}
+
+// An empty name denotes the fixed numeric ID. Never switch resource types or
+// accept another numeric ID, even when the redirect stays on api.github.com.
+func githubRedirectRepo(u *url.URL, suffix string) (string, bool) {
+	if u.Scheme != "https" || u.Host != "api.github.com" || u.User != nil || u.Fragment != "" {
+		return "", false
+	}
+	path, ok := strings.CutSuffix(u.EscapedPath(), suffix)
+	if !ok {
+		return "", false
+	}
+	if path == "/repositories/"+buildinfo.RepositoryID {
+		return "", true
+	}
+	name, named := strings.CutPrefix(path, "/repos/")
+	return name, named && validRepositoryName(name)
+}
+
+func (s *updateStatus) resolveRepositoryName(ctx context.Context, client *http.Client, name string) string {
+	lookup := *client
+	lookup.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if _, ok := githubRedirectRepo(req.URL, ""); !ok || len(via) > maxGitHubRedirects {
+			return http.ErrUseLastResponse
+		}
+		req.URL.RawQuery = ""
+		return nil
+	}
+	var project struct {
+		ID       json.Number `json:"id"`
+		FullName string      `json:"full_name"`
+	}
+	status, _ := s.getGitHub(ctx, &lookup, githubAPI+"/repos/"+name, &project)
+	if status != http.StatusOK || project.ID.String() != buildinfo.RepositoryID || !validRepositoryName(project.FullName) {
+		return ""
+	}
+	return project.FullName
+}
+
+type githubRelease struct {
+	Tag        string `json:"tag_name"`
+	Page       string `json:"html_url"`
+	Draft      bool   `json:"draft"`
+	Prerelease bool   `json:"prerelease"`
+}
+
+func (s *updateStatus) getReleasePage(ctx context.Context, client *http.Client, repo string, page int) ([]githubRelease, string, bool) {
+	// Let net/http resolve Location, then close the response before checking a
+	// new name. Rebuild the query locally so a redirect cannot change the page.
+	var target *url.URL
+	lookup := *client
+	lookup.CheckRedirect = func(req *http.Request, _ []*http.Request) error {
+		target = req.URL
+		return http.ErrUseLastResponse
+	}
+	tried := make(map[string]bool)
+	for !tried[repo] {
+		tried[repo] = true
+		endpoint := releasesAPI
+		if repo != "" {
+			endpoint = githubAPI + "/repos/" + repo + releasesQuery
+		}
+		target = nil
+		var releases []githubRelease
+		status, more := s.getGitHub(ctx, &lookup, endpoint+"&page="+strconv.Itoa(page), &releases)
+		if status == http.StatusOK {
+			return releases, repo, more
+		}
+		if len(tried) > maxGitHubRedirects {
+			break
+		}
+		if target != nil {
+			next, ok := githubRedirectRepo(target, "/releases")
+			if !ok || tried[next] {
+				break
+			}
+			repo = next
+		} else if page == 1 && len(tried) == 1 && repo == "" && (status == http.StatusNotFound || status == http.StatusGone) {
+			repo = buildinfo.Repository
+		} else {
+			break
+		}
+		if repo != "" {
+			repo = s.resolveRepositoryName(ctx, client, repo)
+			if repo == "" {
+				break
+			}
+		}
+	}
+	return nil, "", false
+}
+
 func checkLatestRelease(ctx context.Context, client *http.Client, build buildinfo.Info) updateStatus {
 	result := updateStatus{Result: "unknown", Reason: "failed"}
-	type release struct {
-		Tag        string `json:"tag_name"`
-		Draft      bool   `json:"draft"`
-		Prerelease bool   `json:"prerelease"`
-	}
-	var latest string
+	var latest githubRelease
+	var repo, latestRepo string
 	for page := 1; ; page++ {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, releasesAPI+"&page="+strconv.Itoa(page), nil)
-		if err != nil {
+		releases, resolved, more := result.getReleasePage(ctx, client, repo, page)
+		if releases == nil {
 			return result
 		}
-		req.Header.Set("Accept", "application/vnd.github+json")
-		req.Header.Set("User-Agent", "Still-Wanna-Dance")
-		resp, err := client.Do(req)
-		if err != nil {
-			return result
-		}
-		if resp.StatusCode == http.StatusNotFound {
-			resp.Body.Close()
-			result.Reason = "not_found"
-			return result
-		}
-		if resp.StatusCode != http.StatusOK {
-			resp.Body.Close()
-			return result
-		}
-		body, err := io.ReadAll(io.LimitReader(resp.Body, maxReleaseBytes+1))
-		resp.Body.Close()
-		if err != nil || len(body) > maxReleaseBytes {
-			return result
-		}
-		var releases []release
-		if json.Unmarshal(body, &releases) != nil || releases == nil {
-			return result
-		}
+		repo = resolved
 		for _, candidate := range releases {
 			if candidate.Draft || candidate.Prerelease || !semver.IsValid(candidate.Tag) ||
 				semver.Canonical(candidate.Tag)+semver.Build(candidate.Tag) != candidate.Tag || semver.Prerelease(candidate.Tag) != "" {
 				continue
 			}
-			if latest == "" || semver.Compare(candidate.Tag, latest) > 0 {
-				latest = candidate.Tag
+			if latest.Tag == "" || semver.Compare(candidate.Tag, latest.Tag) > 0 {
+				latest, latestRepo = candidate, repo
 			}
 		}
 		// Follow GitHub's pagination signal but construct the next URL locally.
-		if !strings.Contains(resp.Header.Get("Link"), `rel="next"`) {
+		if !more {
 			break
 		}
 	}
-	if latest == "" {
+	if latest.Tag == "" {
 		result.Reason = "not_found"
 		return result
 	}
+	projectURL := releaseRepository(latest.Page, latest.Tag)
+	if projectURL == "" || latestRepo != "" && !strings.EqualFold(projectURL, "https://github.com/"+latestRepo) {
+		return result
+	}
+	result.RepositoryURL = projectURL
 	if !semver.IsValid(build.Version) {
 		result.Reason = "version"
 		return result
 	}
 	result.Reason = ""
 	result.Result = "current"
-	if semver.Compare(latest, build.Version) > 0 {
+	if semver.Compare(latest.Tag, build.Version) > 0 {
 		result.Result = "available"
-		result.LatestVersion = latest
-		result.ReleaseURL = releasePageBase + url.PathEscape(latest)
+		result.LatestVersion = latest.Tag
+		result.ReleaseURL = latest.Page
 	}
 	return result
 }
@@ -135,6 +251,9 @@ func (c *Console) startUpdateCheckLocked(automatic bool) <-chan struct{} {
 		result.CheckedAt = time.Now().UTC().Format(time.RFC3339Nano)
 		c.mu.Lock()
 		if !c.closing {
+			if result.RepositoryURL == "" {
+				result.RepositoryURL = c.update.RepositoryURL
+			}
 			c.update = result
 			if automatic && result.Result == "available" {
 				c.updateNotice = result.LatestVersion

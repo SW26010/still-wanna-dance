@@ -14,7 +14,7 @@ try {
   await expect(page.getByRole('listitem',{name:'发现新版本 v1.0.0',exact:true})).toBeVisible();
   await page.getByRole('link',{name:'查看更新',exact:true}).click();
   const version=page.getByRole('link',{name:'v1.0.0',exact:true});
-  await expect(version).toHaveAttribute('href','https://github.com/SW26010/still-wanna-dance/releases/tag/v1.0.0');
+  await expect(version).toHaveAttribute('href','https://github.com/next-owner/dance.app/releases/tag/v1.0.0');
   const second=await browser.newPage();
   await second.goto(base+'/#/about');
   await expect(second.getByRole('link',{name:'v1.0.0',exact:true})).toBeVisible();

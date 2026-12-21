@@ -61,6 +61,24 @@ python -B experiments/design-review/window.py
 
 **预览的反馈以秒计。** 正式曲目 A 已起播且时钟有效时，共有 200 条预览其他歌曲的指令。196 次在 30 秒内收到预览起播回调，期间仍是同一段 A，其中 160 次随后还记录到 A 的结束。这 196 次从指令到回调的间隔中位数为 **2 秒**，P90 为 **3 秒**，最长 13 秒。VRC 日志按整秒记录，无法从回调推出实际首帧时间或 SWD 单独节省的时间。
 
+### 游戏播放器实际请求什么地址
+
+**同一场游戏里，播放用 HTTP，歌曲清单用 HTTPS。** 2026-05-17 至 12-20 的 234 份 VRC 日志共记录 325 次 WannaDance 访问。300 次访问中记录到播放 API 解析，这 300 次也都记录到 HTTPS 清单加载。普通公开房中，两类记录同时出现在 160 / 162 次访问里。
+
+| 游戏请求的入口 | 全部房型 HTTP | 全部房型 HTTPS | 普通公开房 HTTP | 普通公开房 HTTPS |
+| --- | ---: | ---: | ---: | ---: |
+| 播放 `api.udon.dance/Api/Songs/play` | **6,888** | 0 | **4,036** | 0 |
+| 清单 `api.udon.dance/Api/Songs/list` | 0 | **669** | 0 | **328** |
+| 播放器解析的其他地址 | 114 | 7 | 0 | 0 |
+
+播放入口中，1,198 次未带 `node`，5,518 次带 `node=cf`，172 次带 `node=nya`，分别对应[观察到的 Auto、CF 和 HKG 地址格式](../history/original-cdn-routing.md#房间-ui-实际映射)。仓库首次提交日之前的普通公开房里，2,975 次播放 API 解析已全部使用 HTTP，251 次清单加载全部使用 HTTPS。
+
+[提取程序](../../experiments/design-review/rooms/main.go)在每次成功进房后，分别取 `[Video Playback] Attempting to resolve URL` 和 `[String Download] Attempting to load String from URL` 中的原始 URL。先按事件取数，再按域名、路径和协议归类。播放器共发起 7,009 次解析，全部能识别协议，包含表中其他地址的 121 次。清单只数对应接口的加载尝试。重试另计，解析结果和报错行不重复计数。[分组汇总](../evidence/design-review-20261220/rooms.json)中的 `httpPlayWithHTTPSCatalog` 每次访问最多计一次。这里统计游戏提交的 URL，缓存命中和实际交付另查网关。
+
+**本地视频实际交付了多少？** 2026-12-01 至 12-19 的另一组 [SWD 日志汇总](../evidence/design-review-20261220/scheduling.json)中，播放 API 完整交付的 523 个播放器 Range 里，**137 个标记为本地视频命中，合计 6,314,742,085 字节（5.88 GiB）**，其中 25 个从非零偏移开始。重复读取按实际响应累计。该数据是网关写出的正文量，不能直接换算为节省的公网流量。
+
+[网关提取](../../experiments/design-review/scheduling.py)的 `playbackRanges` 只取该播放 API 上 User-Agent 以 `NSPlayer/` 开头的 GET。沿用[完整 Range 判定](../../experiments/design-review/queue_delivery.py)，要求状态 206、结果 `completed`，逐条核对 `Content-Range`、`Content-Length` 和实写字节数，按会话、服务和请求 ID 检查重复。只有 `cache=HIT` 计作本地视频命中，未标记 HIT 的临时块复用不计入这 5.88 GiB。两组日志分别汇总，网关样本不限于公开房。[游戏中切换线路后的 206 HIT](../acceptance/live-acceptance-20261007.md#验收矩阵)另有实机记录。
+
 ### 预览遇到满额预取
 
 12 月 1～19 日，8 次普通公开房访问可以用队列顺序和同曲同秒的起播记录对上 SWD 日志。其中一次，**A 正式播放，16 路全部在预取下一首，玩家又先后预览了 B 和 C**。两次预览都由读者等待触发第 17 路，下载第 0 块。A 在起播后第 256 秒收到同曲结束回调。

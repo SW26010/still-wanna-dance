@@ -236,19 +236,29 @@ node scripts/go-patches.mjs build -tags=no_easytier -o bin/still-wanna-dance-con
 
 生效上游为 Mihomo 时，「网络」在检测下方显示 zashboard。SWD 入口默认自动故障切换，直接引用原配置的各代理组；无原组时覆盖配置节点和 provider。也可以手动选择原组，并在原有 select 组内切换节点；原组包含 DIRECT 时可按原生选择直连。选择由核心保存，影响新连接，默认保留已有下载。原分流规则保留给核心使用，SWD 的业务直接经 SWD 入口拨号。离开或隐藏面板停止面板刷新，后台代理继续运行。配置接入、缓存和控制权限详见 [Mihomo 与 zashboard](mihomo-dashboard.md)。
 
-API 查询、清单、冷播放、队列预加载、下载补齐和手动检测使用当前生效上游；应用的固定协议回源和游戏 HTTPS 兼容透传均使用当前生效上游。外部 SOCKS5 后端把目标域名和端口直接交给 SOCKS5，不在 Still Wanna Dance 中解析目标域名，不使用内置 DoH 或多 IP 直连，不检查代理端如何实现 DNS；代理不可用或拒绝连接时返回错误，不自动回退直连。HTTP 保留原域名 Host，HTTPS 透传保留 TLS SNI 和证书校验。代理服务器地址本身若填写域名，由本机网络解析；本地代理推荐填写 `127.0.0.1`。
+API 查询、清单、冷播放、队列预加载、下载补齐、手动检测和游戏 HTTPS 转发都使用当前生效的上游。选择外部 SOCKS5 时，SWD 将目标域名和端口直接交给代理，由代理决定如何解析，不使用内置 DoH 或多 IP 直连。代理不可用或拒绝连接时返回错误，不自动回退直连。HTTP 保留原域名 Host，HTTPS 透传保留 TLS SNI 和证书校验。代理服务器地址本身若填写域名，由本机网络解析。本地代理推荐填写 `127.0.0.1`。
 
 运行中允许保存配置；当前及后续任务继续使用本次应用启动时的配置，重启应用后统一应用新配置。保存不会重建上游客户端或本地资源引擎，不取消覆盖率查询。详情见[配置与运行生命周期](settings-lifecycle.md)。旧配置默认直连，切回直连会保留代理地址方便再次启用。播放接口选项仅决定 API 查询参数，资源域名由返回值决定，测速经过当前所选出口；完整本地视频的本地读取不经过代理。
 
 SOCKS5 使用本地模拟服务验证域名转交、HTTP API 与视频回源、游戏 HTTPS 同出口转发、取消和设置切换。
 
-## 独立 DNS
+## 游戏播放与 HTTPS 选路
+
+**在 WannaDance 中选择 Auto、CF 或 HKG，点歌和预览就使用 HTTP 播放入口。** 接入后，SWD 可以直接提供本地视频、复用预下载的块，缺少的部分边下边播。游戏获取歌曲清单使用 HTTPS，直连时也能用上 SWD 的线路优选。[游戏日志与实测结果](engineering-tradeoffs.md#游戏播放与-https-选路)
+
+### 歌曲清单的 HTTPS 连接
+
+同一条 [hosts 映射](#hosts)把 `api.udon.dance` 的 HTTP 和 HTTPS 连接都引到本机。直连时，SWD 根据 TLS 握手中的域名（SNI），优先把新建的 443 连接转给歌曲清单推荐的 IPv4 或 IPv6。没有有效推荐或推荐 IP 的 TCP 建连失败时，按原域名通过独立加密 DNS 和双栈拨号连接。代理模式把原域名交给当前 SOCKS5 或 Mihomo 拨号器。两种模式互不回退。
+
+SWD 原样转发 TLS 握手和后续密文，游戏直接验证原站证书。同一域名下的其他 HTTPS 请求也使用这条[选路规则](upstream-channels.md#https-透传的选路)，无需读取请求路径。
 
 ### 网页 HTTPS 播放
 
-hosts 同时影响 HTTP 和 HTTPS。桌面程序启动播放网关时提供 TLS SNI 透传，防止网页的视频 HTTPS 请求被映射到本机后遭到连接拒绝。仅接受 `api.udon.dance` 和当前已由有效 API 响应确认的资源域名；新 hosts 接管只写入 API 域名，资源域名不预设；转发到原域名的 443 端口，使用当前生效上游。直连的 API 域名新连接优先拨歌曲清单推荐的 IPv4 或 IPv6。缺少推荐或 TCP 建连失败时按原域名拨号。其他透传域名直接按域名拨号，规则见[上游通道](upstream-channels.md#请求与连接)。代理把原域名交给代理后端。不使用额外的 `ud-*` 回源别名，不开放通用代理。网页、封面和统计域名不纳入接管。
+**在浏览器里播放本地视频，请用 SWD「曲库 → 预览」。** [曲库预览](download-resource-design.md#曲库预览)直接访问 SWD 的本地地址，复用已有视频和下载中的块，无需开启游戏加速。
 
-直连透传按域名拨号时复用独立加密 DNS 和 TTL 缓存，优先尝试 IPv6，再按需尝试 IPv4。代理模式使用当前 SOCKS5 或 Mihomo 拨号器。两种模式互不回退。固定保留域名的原上游，不套用 HTTP 的播放接口参数设置，不跨线路替换路径或签名。TLS 握手及后续密文字节原样传递，浏览器直接验证原站证书；不安装证书、不解密、不改网页、不降级为 HTTP。网页 HTTPS 播放仍消耗上游流量，不读取本地视频或填充视频块缓存，也不计入视频需求热度。
+浏览器打开原站 HTTPS 视频时，仍由原站提供正文。SWD 不安装根证书、不解密、不改写网页或降级连接。此类转发消耗上游流量，不读写 SWD 视频缓存，也不计入视频需求热度。[Chrome 隔离对照](research/browser-https-upgrades-20261022.md#本机隔离实测)中，对明确指定 HTTPS 的链接拒绝 TLS 后，浏览器尝试了 6 次 TLS 连接，没有改用 HTTP。
+
+HTTPS 网关仅向 `api.udon.dance` 和当前已由有效 API 响应确认的资源域名转发，目标端口为 443。新接入只映射 API 域名，网页、封面、统计和资源域名都不额外写入 hosts。直连时，其他已确认的资源域名按原域名拨号。网关不使用额外的 `ud-*` 回源别名，不开放通用代理。
 
 只绑定本机 IPv4，最多 128 条连接，ClientHello 限制为 64 KiB / 10 秒，建连最多 15 秒，两分钟双向均无进展的连接关闭。关闭播放网关会取消解析和建连并清理活动连接。此入口不支持无 SNI 或隐藏目标域名的握手，也不提供 QUIC/UDP 443。
 
@@ -257,6 +267,8 @@ hosts 同时影响 HTTP 和 HTTPS。桌面程序启动播放网关时提供 TLS 
 历史 Chrome 实测（2026-09-26，切换公开域名前）：通过上述辅助服务从原站点击歌曲 6228，播放器 `readyState=4`、`error=null`，播放时间推进到 13 秒；重新打开当时 node=nya 返回的地址后，重定向到 play.udon.dance，继续播放至 37 秒。当时服务连接的是 `ud-nya.kiva.moe:443` 和 `ud-play.kiva.moe:443`。没有改写网页、视频 URL、系统证书或 hosts；这是该歌曲当时的连通与播放验证。
 
 当前公开域名回源的实网验收见[调查后的实现与验证](history/playback-domain-observation-20260926.md#调查后的实现与验证)。`SWD_LIVE_UPSTREAM=1` 启用的 `TestLiveHTTPSUpstreams` 会让测试客户端连接临时本地 TLS 透传端口，模拟 hosts 接管，再通过生产 DoH 连接公开域名；验证 API 实际返回地址的视频片段及原站证书，不修改系统 hosts。
+
+## 独立 DNS
 
 ### 解析与连接
 
@@ -276,7 +288,7 @@ DNSPod 和 360 的入口发现只通过具备固定引导 IP 的 DoH 服务进�
 
 直连并发查询 A 与 AAAA，DNS 只维护有效地址池与 TTL，不记录连接胜者。普通建连采用成熟的 Happy Eyeballs 组件，优先尝试 IPv6并自动回退 IPv4；已由 Monitor 测速选定的 IP 则继续固定使用。双栈地址池、连接间隔、代理边界及验证以[上游通道的请求与连接规则](upstream-channels.md#请求与连接)为准。视频请求仍保留原始 HTTP Host，历史 UI 中 HKG 对应查询参数 `node=nya`，资源域名取自 API 返回的 URL。
 
-全部加密 DNS 通道失败时明确报错。这保护的是客户端到解析服务的 DNS 链路，仍信任所选解析服务及系统证书信任库；DNS 模块本身不改变视频或 API 请求的 HTTP/HTTPS 协议。曲库只请求 HTTPS Udon，播放 API、视频下载、测速与 Range 回源固定 HTTP，不自动升降级，完整规则以[业务请求的协议策略](upstream-channels.md#业务请求的协议策略)为准。HTTP 链路的安全代价已接受；内置 DoH 和游戏 HTTPS 透传保留原职责，不回退系统 DNS/hosts。此前依赖明文 DNS 劫持产生 fake-IP 的代理路径不再由此模块自动使用。
+全部加密 DNS 通道失败时明确报错，不回退到系统 DNS 或 hosts。加密 DNS 保护客户端到解析服务的查询，仍需信任所选解析服务及系统证书信任库。视频或 API 请求的协议由[业务请求的协议策略](upstream-channels.md#业务请求的协议策略)决定。HTTP 视频正文仍以明文传输。此前依赖明文 DNS 劫持产生 fake-IP 的代理路径不再由此模块自动使用。
 
 2026-09-25 本机逐入口真实解析 `api.udon.dance`：阿里双入口、DNSPod、360、Cloudflare、Google 六项均通过 HTTPS 证书验证与 DNS 报文解析。可选复测：`SWD_LIVE_DOH=1` 后运行 `node scripts/go-patches.mjs test ./internal/console -run '^TestLiveDoHProviders$' -v -count=1`。
 桌面程序使用内置 DoH 建连及上述业务协议策略。Udon 播放 API 查询和视频回源固定 HTTP，默认端口为 80，不回退系统 DNS/hosts。视频重定向仅在目标域名已由有效 API 响应确认且 MD5/大小一致时跟随；合法视频 Location 按固定 HTTP 执行，同端点 HTTPS 升级明确失败。
@@ -408,9 +420,9 @@ v9 已删除 `/api/status.traffic`、旧 HIT/MISS 命中统计及播放传输次
 
 ## HTTP 播放 API 接管与回源
 
-通过手动或自动一键加速接入 `api.udon.dance`，不预设资源域名。自动一键加速遵循条款门禁，必要时通过会话权限助手申请授权；失败撤销本次变更。程序只管理当前 `# SWD managed` 标记，不迁移历史标记或资源域名映射；其他条目保留，冲突时提示检查。资源集合与历史记录的解释见[资源域名规则](resource-domains.md)。游戏以 HTTP 请求 `/Api/Songs/play?id=…` 时，Still Wanna Dance 使用 HTTP 解析上游地址，校验资源指纹，然后直接以 HTTP 返回视频；命中复用本地视频，未命中边下边播，支持 HEAD 和单段 Range。接受不带 node、`node=cf` 和 `node=nya` 的请求，但它们不影响回源入口，统一使用 `node=cf`；其他线路仍明确拒绝。非播放 API 的 GET/HEAD 重定向至原站 HTTPS；原有 HTTPS 请求通过 443 透传，使用与 HTTP 请求相同的当前生效上游；代理模式传原域名，不调用 SWD 目标 DNS。不读取本地视频或填充视频块缓存。
+手动和自动加速都通过 [hosts](#hosts) 接入 `api.udon.dance`。游戏以 HTTP 请求 `/Api/Songs/play?id=…` 时，SWD 命中就直接读取本地视频，缺失时解析并校验[资源地址](resource-domains.md)，边下边播。支持 HEAD 和单段 Range。游戏请求可以省略 `node`，或指定 `node=cf`、`node=nya`，其他取值会被拒绝。SWD 自己查询播放地址时统一使用 `node=cf`。
 
-SWD 加速 WannaDance 的 HTTP 播放入口；API 直接返回视频及后续 Range 读取已取得冷／热播放、中途接入和恢复场景的实机证据，见[接管范围与验证](resource-domains.md#仅接管-api-的假设与待验证边界)。直接发往外部资源地址的请求不经过该入口，HTTPS 请求按上述规则透传。服务端固定 HTTP 回源不改变当前统一存储的资源指纹；此说明不表示兼容旧存储格式。
+游戏冷播、复播、中途接入及恢复的实机结果见[接管范围与验证](resource-domains.md#仅接管-api-的适用范围与验证)。直接访问外部资源地址的请求不经过该播放入口。同一 API 域名下，其他 HTTP GET/HEAD 重定向至原站 HTTPS。原有 HTTPS 连接走 [443 选路与透传](#歌曲清单的-https-连接)。服务端固定 HTTP 回源不改变当前统一存储的资源指纹，旧存储格式的兼容性见[存储契约](storage.md)。
 
 业务下载按块计数，每个入口 URL 在一轮尝试中最多跟随 5 次视频重定向。换用备用 URL 或开始新一轮时重新计数。手动测速的每个块只执行一轮，同样最多跟随 5 次跳转。跳转仅接受当前 API 确认的视频域名且 MD5 和大小一致的地址。合法视频 Location 保留原始证据，执行统一使用 HTTP。详见[下载尝试与重定向规则](download-resource-design.md#单次尝试超时与下载延续截止)。
 

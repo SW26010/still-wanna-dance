@@ -42,7 +42,9 @@ HTTP 与下载协调器共用一个 GET 来源，按实际响应接受的字节�
 
 [正式播放需求](download-resource-design.md#正式播放需求与-get-入口)按房间进度为未来块提供独立需求，逐块到期。[队列排期](download-resource-design.md#队列预计使用时间)通常随队首滚动，切歌等待期间可沿用旧的绝对 need-by。下载与本地保护共用入窗时刻，交接在退出时冻结 need-by。未知歌曲占位按典型时长及换歌间隔累加。重复快照可更新清单元数据，滚动排期中，队列 URL 解析补齐大小后会细化当前成员的块期限。Debug 的 `playback_timeline` 和 `queue_playback_timing` 记录房间锚点和队列推算结果，便于联合 LA-041 对照真实开播。
 
-按多路下载不会互相争抢带宽的假设，对已入窗或允许提前执行的普通候选，以及 Blocking 块，额度判断为 `need.Blocking || active < open`。Blocking 块立即启动，已经在途则继续共享；所有执行都计入 active，直到正文关闭和收尾完成才扣减。普通排队块先选择已入窗有限期限候选，再选择无期限／提前执行候选，Blocking 存在本身不禁止普通补位；例如 open=4、4 路普通加 2 路 Blocking 时 active=6，降到 4 仍等待，降到 3 才补入 1 路可启动普通块。无可启动积压时停止增长；在途请求自然完成。Blocking 出现、消失、身份变化或普通期限临近都不暂停在途任务。
+**读者正在等的缺块立即放行，普通块有空位才启动。** 对已入窗或允许提前执行的普通候选和 Blocking 块，[额度判断](../internal/blocksched/scheduler.go)为 `need.Blocking || active < open`。正在下载的同一块由读者共享。所有执行都计入 `active`，直到正文关闭和收尾完成才扣减。
+
+普通块先选已入窗的有限期限候选，再选无期限或允许提前执行的候选。即使仍有 Blocking 块，空位也能补给普通块。例如 `open=4`，4 路普通加 2 路 Blocking 时 `active=6`，降到 4 仍等待，降到 3 才补入 1 路。无可启动积压时停止增长。Blocking 出现、消失、身份变化或普通期限临近都不暂停仍有需求的在途任务。[并发与整批吞吐实测](validation/architecture-ablation.md#并发下载能快多少) · [满额时的预览首块](validation/architecture-ablation.md#预览遇到满额预取)
 
 共享块的某份需求过期不会强制停止已有传输。若剩余需求均无资格且无有效读取等待，结束执行；清理完成后才释放额度。已取消的半块不续传。
 

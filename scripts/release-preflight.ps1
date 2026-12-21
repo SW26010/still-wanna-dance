@@ -28,7 +28,7 @@ function Invoke-PreflightCheck([string]$Name, [scriptblock]$Check) {
 }
 Push-Location (Split-Path -Parent $PSScriptRoot)
 $savedEnv = @{}
-foreach ($name in @('CI', 'CGO_ENABLED', 'GOTOOLCHAIN', 'SWD_SETTINGS_BROWSER_EVIDENCE', 'SWD_HOSTS_BROWSER_EVIDENCE')) { $savedEnv[$name] = [Environment]::GetEnvironmentVariable($name) }
+foreach ($name in @('CI', 'CGO_ENABLED', 'GOTOOLCHAIN', 'SWD_VERIFIED_WEBUI_REVISION', 'SWD_SETTINGS_BROWSER_EVIDENCE', 'SWD_HOSTS_BROWSER_EVIDENCE')) { $savedEnv[$name] = [Environment]::GetEnvironmentVariable($name) }
 $transcript = $false
 $record = [ordered]@{ revision = ''; dirty = $false; scope = $Scope; representative = [bool]$Representative; raceShard = $RaceShard; environment = [ordered]@{ powershell = $PSVersionTable.PSVersion.ToString() }; passed = @(); failed = [ordered]@{}; error = ''; status = 'failed' }
 try {
@@ -93,7 +93,7 @@ try {
             $expectedPnpm = (Get-Content -Raw -LiteralPath webui/package.json | ConvertFrom-Json).packageManager
             if ('pnpm@' + $record.environment.pnpm -cne $expectedPnpm) { throw "Use $expectedPnpm from webui/package.json; found pnpm@$($record.environment.pnpm)." }
             Write-Host "pnpm: $($record.environment.pnpm)"
-            Invoke-Checked pnpm @('--dir', 'webui', 'install', '--frozen-lockfile')
+            Invoke-Checked pnpm @('--dir', 'webui', 'install', '--frozen-lockfile', '--ignore-scripts', '--trust-policy', 'no-downgrade')
         }
         if (!$record.failed.Contains('webui-dependencies')) {
             Invoke-PreflightCheck 'webui-check' { Invoke-Checked pnpm @('--dir', 'webui', 'check') }
@@ -169,6 +169,7 @@ try {
             $PreviousZip = Invoke-Checked node @('scripts/release.mjs', 'download-previous', '--tag', $PreviousTag, '--output', 'artifacts/upgrade-baseline') | Select-Object -Last 1
             if (!$PreviousZip) { throw 'Missing previous portable path.' }
         }
+        if ($record.passed -contains 'product') { $env:SWD_VERIFIED_WEBUI_REVISION = $record.revision }
         $packageArgs = @{ ReleaseTag = $ReleaseTag }
         if ($PreviousZip) { $packageArgs.PreviousZip = $PreviousZip }
         & "$PSScriptRoot/package-portable.ps1" @packageArgs

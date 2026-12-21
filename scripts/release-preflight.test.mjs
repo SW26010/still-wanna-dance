@@ -21,7 +21,7 @@ function preflight({ failBrowser = false, failGo = false, failRace = false, fail
 $global:calls.Add(@('race-all', $EvidenceDirectory))
 ${failRace ? "throw 'fixture race failure'" : 'foreach ($shard in 0..5) { & "$PSScriptRoot/test-race-shard.ps1" -Shard $shard -Shards 6 }'}
 `);
-    fs.writeFileSync(path.join(directory, 'package-portable.ps1'), 'param($ReleaseTag, $PreviousZip)\n$global:calls.Add(@("delivery", $ReleaseTag))\n$global:LASTEXITCODE = 0\n');
+    fs.writeFileSync(path.join(directory, 'package-portable.ps1'), 'param($ReleaseTag, $PreviousZip)\n$global:calls.Add(@("delivery", $ReleaseTag, $env:SWD_VERIFIED_WEBUI_REVISION))\n$global:LASTEXITCODE = 0\n');
     const result = path.join(temp, 'result.json'), driver = path.join(temp, 'driver.ps1');
     fs.writeFileSync(driver, `
 $ErrorActionPreference = 'Stop'
@@ -49,11 +49,11 @@ function global:go { if ($env:GOTOOLCHAIN -cne 'local') { throw 'Go probe allows
 function global:gofmt { $global:LASTEXITCODE = 0 }
 function global:fixtureGcc { $global:LASTEXITCODE = 0 }
 $env:CI = 'caller-ci'; $env:CGO_ENABLED = 'before'; $env:GOTOOLCHAIN = 'before'; $env:CC = 'fixtureGcc'
-$env:SWD_SETTINGS_BROWSER_EVIDENCE = 'caller-settings'; $env:SWD_HOSTS_BROWSER_EVIDENCE = 'caller-hosts'
+$env:SWD_VERIFIED_WEBUI_REVISION = 'caller-revision'; $env:SWD_SETTINGS_BROWSER_EVIDENCE = 'caller-settings'; $env:SWD_HOSTS_BROWSER_EVIDENCE = 'caller-hosts'
 $caught = ''
 try { & ${ps(path.join(directory, 'release-preflight.ps1'))} ${raceShard === undefined ? '-ReleaseTag v1.2.3-preflight' : `-Scope race -RaceShard ${raceShard}`} } catch { $caught = $_.ToString() }
 $record = Get-ChildItem -LiteralPath ${ps(path.join(root, 'artifacts/release-preflight'))} -Filter result.json -Recurse | ForEach-Object { Get-Content -Raw -LiteralPath $_.FullName | ConvertFrom-Json }
-@{ calls = @($global:calls.ToArray()); contexts = @($global:contexts.ToArray()); error = $caught; record = $record; ci = $env:CI; cgo = $env:CGO_ENABLED; toolchain = $env:GOTOOLCHAIN; settings = $env:SWD_SETTINGS_BROWSER_EVIDENCE; hosts = $env:SWD_HOSTS_BROWSER_EVIDENCE } | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath ${ps(result)}
+@{ calls = @($global:calls.ToArray()); contexts = @($global:contexts.ToArray()); error = $caught; record = $record; verified = $env:SWD_VERIFIED_WEBUI_REVISION; ci = $env:CI; cgo = $env:CGO_ENABLED; toolchain = $env:GOTOOLCHAIN; settings = $env:SWD_SETTINGS_BROWSER_EVIDENCE; hosts = $env:SWD_HOSTS_BROWSER_EVIDENCE } | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath ${ps(result)}
 `);
     const child = spawnSync('pwsh', ['-NoProfile', '-File', driver], { encoding: 'utf8', windowsHide: true });
     assert.equal(child.status, 0, child.stdout + child.stderr);
@@ -68,6 +68,10 @@ test('full preflight covers every race test once and builds delivery after all c
   assert.deepEqual(result.record.passed, ['tools', 'repository', 'product', 'race', 'delivery']);
   assert.deepEqual(result.record.failed, {});
   assert.equal(result.calls.at(-1)[0], 'delivery');
+  assert.equal(result.calls.at(-1)[2], 'a'.repeat(40));
+  assert.equal(result.verified, 'caller-revision');
+  assert.deepEqual(result.calls.filter(call=>call[0]==='pnpm' && call[3]==='install'),
+    [['pnpm','--dir','webui','install','--frozen-lockfile','--ignore-scripts','--trust-policy','no-downgrade']]);
   const raceAll = result.calls.filter(call => call[0] === 'race-all');
   assert.equal(raceAll.length, 1); assert.match(raceAll[0][1], /release-preflight/);
   assert.equal(result.cgo, 'before'); assert.equal(result.toolchain, 'before');

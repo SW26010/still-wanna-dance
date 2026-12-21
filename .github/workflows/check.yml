@@ -271,11 +271,13 @@ jobs:
           go-version-file: 'go.mod'
           cache: false
       - uses: pnpm/action-setup@v4
+        if: needs.test.result != 'success'
         with:
           package_json_file: webui/package.json
       - name: Build and verify the final delivery once
         shell: pwsh
         env:
+          SWD_VERIFIED_WEBUI_REVISION: ${{ needs.test.result == 'success' && github.sha || '' }}
           SWD_BUILD_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           $preflightArgs = @{ Scope = 'delivery'; ReleaseTag = $env:RELEASE_TAG }

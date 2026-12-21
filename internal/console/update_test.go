@@ -66,7 +66,7 @@ func TestCheckLatestRelease(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			client := &http.Client{Transport: updateTransport(func(r *http.Request) (*http.Response, error) {
-				if r.URL.String() != "https://api.github.com/repositories/1402107630/releases?per_page=30&page=1" || r.Header.Get("User-Agent") == "" || r.Header.Get("Accept") != "application/vnd.github+json" {
+				if r.URL.String() != "https://api.github.com/repositories/1402107630/releases?per_page=100&page=1" || r.Header.Get("User-Agent") == "" || r.Header.Get("Accept") != "application/vnd.github+json" {
 					t.Errorf("unexpected request: %v %v", r.URL, r.Header)
 				}
 				return releaseResponse(tc.status, tc.body), nil
@@ -229,7 +229,19 @@ func TestUpdateReleaseRedirectRejectsUnexpectedTargets(t *testing.T) {
 	}
 }
 
-func TestUpdateReleaseRedirectRejectsWrongIdentity(t *testing.T) {
+func checkUpdateFailure(t *testing.T, got updateStatus, limited bool) {
+	t.Helper()
+	reason := "failed"
+	if limited {
+		reason = "rate_limited"
+	}
+	waiting := !got.retryAt.IsZero()
+	if got.Result != "unknown" || got.Reason != reason || waiting != limited {
+		t.Fatalf("expected %s, got %+v", reason, got)
+	}
+}
+
+func TestUpdateReleaseRedirectRejectsWrongIdentityAndPreservesRateLimit(t *testing.T) {
 	for _, code := range []int{200, 429} {
 		calls := 0
 		client := &http.Client{Transport: updateTransport(func(r *http.Request) (*http.Response, error) {
@@ -243,7 +255,8 @@ func TestUpdateReleaseRedirectRejectsWrongIdentity(t *testing.T) {
 			return releaseResponse(code, `{"id":1,"full_name":"other/project"}`), nil
 		})}
 		got := checkLatestRelease(t.Context(), client, buildinfo.Info{Version: "v1.0.0"})
-		if calls != 2 || got.Result != "unknown" || got.Reason != "failed" {
+		checkUpdateFailure(t, got, code == http.StatusTooManyRequests)
+		if calls != 2 {
 			t.Fatalf("code %d: calls %d, result %+v", code, calls, got)
 		}
 	}
@@ -294,9 +307,48 @@ func TestUpdateFailureDoesNotSwitchRoutes(t *testing.T) {
 			return releaseResponse(code, ""), nil
 		})}
 		got := checkLatestRelease(t.Context(), client, buildinfo.Info{Version: "v1.0.0"})
-		if calls != 1 || got.Result != "unknown" || got.Reason != "failed" {
+		checkUpdateFailure(t, got, code == http.StatusTooManyRequests)
+		if calls != 1 {
 			t.Fatalf("code %d, calls %d, result %+v", code, calls, got)
 		}
+	}
+}
+
+func TestUpdateRespectsGitHubRateLimit(t *testing.T) {
+	c := testConsole(t)
+	previous := c.client
+	t.Cleanup(func() { c.client = previous })
+	reset := time.Now().Add(20 * time.Minute).Unix()
+	var calls atomic.Int32
+	c.client = &http.Client{Transport: updateTransport(func(*http.Request) (*http.Response, error) {
+		if calls.Add(1) == 1 {
+			resp := releaseResponse(403, "")
+			resp.Header.Set("X-RateLimit-Remaining", "0")
+			resp.Header.Set("X-RateLimit-Reset", strconv.FormatInt(reset, 10))
+			return resp, nil
+		}
+		resp := releaseResponse(429, "")
+		resp.Header.Set("Retry-After", "120")
+		return resp, nil
+	})}
+	check := func() {
+		w := httptest.NewRecorder()
+		c.serveUpdateCheck(w, httptest.NewRequest(http.MethodPost, "/api/update/check", nil))
+		if w.Code != 200 || !strings.Contains(w.Body.String(), `"reason":"rate_limited"`) || !strings.Contains(w.Body.String(), `"result":"unknown"`) {
+			t.Fatalf("rate-limited check: %s", w.Body.String())
+		}
+	}
+	check()
+	check()
+	if calls.Load() != 1 || c.update.retryAt.Unix() != reset {
+		t.Fatalf("did not honor reset: calls=%d, retry=%v", calls.Load(), c.update.retryAt)
+	}
+	c.update.retryAt = time.Now().Add(-time.Second)
+	before := time.Now()
+	check()
+	check()
+	if calls.Load() != 2 || c.update.retryAt.Before(before.Add(120*time.Second)) {
+		t.Fatalf("did not honor Retry-After: calls=%d, retry=%v", calls.Load(), c.update.retryAt)
 	}
 }
 

@@ -21,7 +21,7 @@ const (
 	maxReleaseBytes    = 8 << 20
 	maxGitHubRedirects = 3
 	githubAPI          = "https://api.github.com"
-	releasesQuery      = "/releases?per_page=30"
+	releasesQuery      = "/releases?per_page=100"
 )
 
 type updateStatus struct {
@@ -33,6 +33,7 @@ type updateStatus struct {
 	ReleaseURL    string `json:"releaseURL,omitempty"`
 	RepositoryURL string `json:"repositoryURL,omitempty"`
 	StartupNotice bool   `json:"startupNotice,omitempty"`
+	retryAt       time.Time
 }
 
 var releasesAPI = githubAPI + "/repositories/" + buildinfo.RepositoryID + releasesQuery
@@ -57,6 +58,30 @@ func releaseRepository(page, tag string) string {
 	return "https://github.com/" + match[1]
 }
 
+// A plain 403 can be a permissions or network policy error. GitHub signals
+// quota exhaustion with a zero remaining count or an explicit retry delay.
+func githubRetryAt(resp *http.Response, now time.Time) time.Time {
+	exhausted := resp.Header.Get("X-RateLimit-Remaining") == "0"
+	delay := resp.Header.Get("Retry-After")
+	if resp.StatusCode != http.StatusTooManyRequests && !(resp.StatusCode == http.StatusForbidden && (exhausted || delay != "")) {
+		return time.Time{}
+	}
+	retry := now
+	if seconds, err := strconv.ParseInt(delay, 10, 32); err == nil && seconds > 0 {
+		retry = now.Add(time.Duration(seconds) * time.Second)
+	}
+	if exhausted {
+		reset, err := strconv.ParseInt(resp.Header.Get("X-RateLimit-Reset"), 10, 64)
+		if err == nil && time.Unix(reset, 0).After(retry) {
+			retry = time.Unix(reset, 0)
+		}
+	}
+	if retry.Equal(now) {
+		return now.Add(time.Minute)
+	}
+	return retry
+}
+
 // A status of zero means transport or decoding failure. Only an explicit
 // missing endpoint can trigger the compatibility lookup, never a failed read.
 func (s *updateStatus) getGitHub(ctx context.Context, client *http.Client, endpoint string, dst any) (int, bool) {
@@ -72,6 +97,10 @@ func (s *updateStatus) getGitHub(ctx context.Context, client *http.Client, endpo
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
+		s.retryAt = githubRetryAt(resp, time.Now())
+		if !s.retryAt.IsZero() {
+			s.Reason = "rate_limited"
+		}
 		return resp.StatusCode, false
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxReleaseBytes+1))
@@ -280,6 +309,12 @@ func (c *Console) serveUpdateCheck(w http.ResponseWriter, r *http.Request) {
 	if c.closing || c.client == nil {
 		c.mu.Unlock()
 		http.Error(w, "检查暂不可用", http.StatusServiceUnavailable)
+		return
+	}
+	if time.Now().Before(c.update.retryAt) {
+		result := c.updateSnapshotLocked()
+		c.mu.Unlock()
+		writeJSON(w, result)
 		return
 	}
 	done := c.startUpdateCheckLocked(false)

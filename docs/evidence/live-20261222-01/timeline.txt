@@ -1,0 +1,27 @@
+LIVE-20261222-01  3690 → 5220
+同机时钟，以游戏首次开始解析 3690 的日志秒为零点。游戏精度为秒，跨日志约有 1 秒误差。
+SWD 以地址查询返回的资源键关联曲号，再按请求号配对。省略地址、身份和会话信息。
+发头和首批写入耗时相对各自请求，字节数为服务端写入量。#3、#5 为浏览器式 GET，#4、#6 为 NSPlayer。
+
++00      VRC owner Stop / Attempting to resolve 3690
++01.836  SWD #3 3690 GET 无 Range
++01.837  SWD #3 200 headers_ms=0 bytes=0/51523640 outcome=canceled
++02      VRC 3690 resolved
++02.307  代理 开始延迟上游响应
++02.341  SWD #4 3690 GET bytes=0- role=unknown
++12.342  SWD 3690 prefetch_resolved success=false elapsed_ms=10000 deadline exceeded
++16      VRC owner Stop / Attempting to resolve 5220
++17.264  SWD #5 5220 GET 无 Range
++17.266  SWD #5 200 headers_ms=1 bytes=229376/32328290 outcome=canceled
++17      VRC 5220 resolved
++17.664  SWD #6 5220 GET bytes=0- role=unknown
++20.810  代理 首次放行
++20.833  SWD 5220 prefetch_resolved success=true elapsed_ms=3568
++21.261  SWD #4 206 headers_ms=18724 first_body_ms=18724.2626 bytes=4456448/51523640 outcome=canceled
++26      VRC OnVideoStart: Started video: 5220 (owner)
++26.922  SWD playback_timeline role=owner song_id=5220
++41      VRC ForciblyResumeVideo: ownerPlaying=True waitForSync=False，无需操作
++60.353  SWD #6 206 headers_ms=2 first_body_ms=2.0618 bytes=32328290/32328290 outcome=completed
++75.131  SWD application_stopped
+
+玩家反馈：一直是 5220，音画正常。

@@ -10,6 +10,8 @@ Fluent UI 迁移已替代旧引导布局；浏览器验证记录见[UI 验证](.
 
 ## 文件索引
 
+2026-12-22 [旧歌首块迟到时切歌](../acceptance/live-acceptance-20261222-01.md)记录房主从 3690 切到 5220 的实机复测。[时间线](live-20261222-01/timeline.txt) · [清单](live-20261222-01/manifest.json)。
+
 2026-12-20 [设计取舍与消融](../validation/architecture-ablation.md)汇总队列、交接、选路和竞速的日志统计、历史回放、并发模拟、回环 HTTP 和公网测量。[精简数据清单](design-review-20261220/manifest.json) · [复算与提取](../../experiments/design-review/README.md) · [维护记录](../maintenance.md)。本批未新增 VRC 实机场次。
 
 2026-12-21 [全局块调度](../validation/architecture-ablation.md#全局块调度)用[四个受控场景](../../internal/cacheproxy/scheduling_scenarios_test.go)验证单个 Range 的并发与续读、两个读者的块分配、提队和播放中预览。[历史派发统计](design-review-20261220/scheduling.json)保留首次 GET 的启动序列长度分布及满 16 路时的 22 组相对计时。

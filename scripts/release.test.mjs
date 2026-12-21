@@ -38,8 +38,13 @@ test('one release names both downloads and binds each program to its own depende
   assert.equal(releaseFiles(manifest.tag).length, 7);
   for (const kind of ['formal', 'prerelease']) {
     const notes = renderReleaseNotes({ ...manifest, kind });
-    for (const asset of manifest.assets) assert.ok(notes.includes(`](${asset.url})`));
-    assert.match(notes, /默认版支持直连和外部 SOCKS5，内置 Mihomo 版.*Clash.*切换节点/);
+    const [, downloads, footer] = notes.trimEnd().split('\n\n');
+    assert.deepEqual(downloads.split('\\\n'), [
+      `[下载默认版](${standard.url})　支持直连和外部 SOCKS5 两种上游。`,
+      `[下载内置 Mihomo 版](${full.url})　还支持配置 Mihomo（Clash）上游。`,
+      'Windows 64 位便携包，下载解压后即可运行，免安装。',
+    ]);
+    assert.ok(footer.includes(`[完整对应源码](${source.url})`));
   }
   const summary = renderReleaseSummary(manifest, 'proof', 'v1.6.3');
   const subjects = releaseSubjects(manifest).trim().split('\n');

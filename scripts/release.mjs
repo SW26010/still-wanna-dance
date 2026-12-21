@@ -46,15 +46,18 @@ export function renderReleaseNotes({ kind, tag, revision, assets }, versionNotes
   const links = [`[校验文件与验证来源](${docs}/docs/verify-download.md)`];
   if (buildRunURL) links.push(`[查看发布验证](${buildRunURL})`);
   links.push(`[完整对应源码](${source.url})`, `[许可说明](${docs}/LICENSING.md)`);
+  const downloads = full ? [
+    `[下载默认版](${portable.url})　支持直连和外部 SOCKS5 两种上游。`,
+    `[下载内置 Mihomo 版](${full.url})　还支持配置 Mihomo（Clash）上游。`,
+    'Windows 64 位便携包，下载解压后即可运行，免安装。',
+  ].join('\\\n') : `[下载 Windows 64 位便携版](${portable.url})，解压后运行 \`SWD/SWD.exe\`。`;
   const warning = isFastPrerelease({ kind, tag })
     ? '预发布版未经完整测试，可能出现意外问题。'
     : '这是候选版，仍可能出现意外问题。';
   const sections = [
     versionNotes.trim(),
     kind === 'prerelease' ? `> ${warning}试用前请先备份配置和数据库。` : '## 下载',
-    full ? '默认版支持直连和外部 SOCKS5，内置 Mihomo 版还可导入 Clash 配置并在 SWD 内切换节点。' : '',
-    full ? `Windows 64 位便携包　[下载默认版](${portable.url}) · [下载内置 Mihomo 版](${full.url})\n\n任选一个解压，运行 \`SWD/SWD.exe\`。`
-      : `[下载 Windows 64 位便携版](${portable.url})，解压后运行 \`SWD/SWD.exe\`。`,
+    downloads,
     links.join(' · '),
   ];
   return sections.filter(Boolean).join('\n\n') + '\n';

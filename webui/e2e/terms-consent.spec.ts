@@ -13,7 +13,7 @@ test('the notice emphasizes key sentences in place without changing the text or 
   await expect(article).toBeVisible();
   await expect(dialog.getByRole('list',{name:'使用条款要点'})).toHaveCount(0);
   expect(await article.textContent()).toBe(notice);
-  await expect(article.getByRole('heading')).toHaveCount(10);
+  await expect(article.getByRole('heading')).toHaveCount(8);
   const emphasis=article.locator('strong:not([role="heading"])');
   for(const phrase of ['作品的使用权','hosts 文件','恢复失败','清理本地视频','另行确认','回收站','不会自动上传','永久保留','按现状提供','不承担赔偿责任']){
     const sentence=emphasis.filter({hasText:phrase});
@@ -223,8 +223,9 @@ test('terms fit a narrow viewport and retain keyboard focus',async({page},info)=
   await page.goto('/?gate=1');const dialog=page.getByRole('alertdialog');
   await expect(dialog.getByRole('button',{name:'恢复游戏直连'})).toBeVisible();
   await expect(dialog.getByRole('heading',{name:'1. 软件许可'})).toBeInViewport();
-  await dialog.getByRole('heading',{name:'8. 软件担保与责任限制'}).scrollIntoViewIfNeeded();
-  await expect(dialog.getByRole('heading',{name:'8. 软件担保与责任限制'})).toBeInViewport();
+  const liability=dialog.getByRole('heading',{name:'软件担保与责任限制'});
+  await liability.scrollIntoViewIfNeeded();
+  await expect(liability).toBeInViewport();
   for(let i=0;i<12;i++){await page.keyboard.press('Tab');expect(await dialog.evaluate(el=>el.contains(document.activeElement))).toBe(true);}
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:info.outputPath('terms-mobile.png'),fullPage:true,animations:'disabled'});

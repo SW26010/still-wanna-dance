@@ -40,7 +40,7 @@ HTTP 与下载协调器共用一个 GET 来源，按实际响应接受的字节�
 
 大小和时长都有时按需计算整文件平均总码率。只缺一项用 2 Mbps 推导，二者都缺时用 45 MiB、210 秒（派生码率约 1.8 Mbps）。无效或非正时长视为缺失，估计值不写回数据库。调度器用这个比例把字节位置换算为预计使用时刻，读者实际等待的缺块直接放行。运行时无需解析 MP4 索引或获知播放器缓冲量。VRC 日志不参与媒体参数估算。[变码率与实际交付对照](validation/architecture-ablation.md#变码率会改变哪些调度决定)
 
-[正式播放需求](download-resource-design.md#正式播放需求与-get-入口)按房间进度为未来块提供独立需求，逐块到期。[队列排期](download-resource-design.md#队列预计使用时间)通常随队首滚动，切歌等待期间可沿用旧的绝对 need-by。下载与本地保护共用入窗时刻，交接在退出时冻结 need-by。未知歌曲占位按典型时长及换歌间隔累加。重复快照可更新清单元数据，滚动排期中，队列 URL 解析补齐大小后会细化当前成员的块期限。Debug 的 `playback_timeline` 和 `queue_playback_timing` 记录房间锚点和队列推算结果，便于联合 LA-041 对照真实开播。
+[正式播放需求](download-resource-design.md#正式播放需求与-get-入口)按房间进度为未来块提供独立需求，逐块到期。[队列排期](download-resource-design.md#队列预计使用时间)通常随队首滚动，切歌等待期间可沿用旧的绝对 need-by。下载与本地保护共用入窗时刻，交接在退出时冻结 need-by。未知歌曲占位按典型时长及换歌间隔累加。重复快照可更新清单元数据，滚动排期中，队列 URL 解析补齐大小后会细化当前成员的块期限。Debug 的 `playback_timeline` 和 `queue_playback_timing` 记录房间锚点和队列推算结果，可与游戏开播事件和首个 GET 对照，核对[队首出队与播放器接手的时序](acceptance/live-acceptance-20261028-01.md#逐项结果)。
 
 **读者正在等的缺块立即放行，普通块有空位才启动。** 对已入窗或允许提前执行的普通候选和 Blocking 块，[额度判断](../internal/blocksched/scheduler.go)为 `need.Blocking || active < open`。正在下载的同一块由读者共享。所有执行都计入 `active`，直到正文关闭和收尾完成才扣减。
 

@@ -48,13 +48,11 @@ VRChat 日志目录默认按当前 Windows 用户自动读取 `AppData/LocalLow/
 
 队首消失会在来源管理内原子转移尚未结束的完整使用范围，包含已下载块，交接至真实退出 E+2 秒，原 ReadyBy 不变，并关闭普通启动资格；普通队列删除直接撤销。队首与普通队列互换只更新原来源的属性，不创建交接。队列删除后重加或重置会换用新标识，旧的地址解析结果不能重新登记为新队列来源。
 
-播放 GET 到达后按自己的范围登记，可以直接复用队列准备的可读块和仍在途的下载。接手规则见[常规播放交接](download-resource-design.md#常规播放交接与同块需求重新接入)。
+**播放器能直接接手还没下完的歌。** 播放 GET 按自己的范围登记，复用队列已准备的块和仍在途的下载。[1 Mbps 限速实测](acceptance/live-acceptance-20261028-01.md#逐项结果)中，从 SWD 撤销队首来源到收到正式播放的 Range 请求只隔了 **125 毫秒**。预加载和两个前台读者共享同一个下载任务，切歌时音画正常。
 
 文件保留层不再维护队列专属保护；完整文件回收与手动删除均检查统一的块保护。关闭引擎立即取消所有执行和租约，等待正文/写盘清理；不提供跨重启断点续传。旧等级日志按原版本解释，新调度可通过 block_schedule 事件检查块身份、Blocking、ReadyBy、放行/结束原因、active/open、block_time_ms/prepare_ahead_ms，以及 started 的 overdue（start_urgent 已移除）；不再输出 target/supply。通过 block_demand 与 block_demand_handoff 检查来源汇总和交接转换；常规任务日志继续区分完成、失败与取消。
 
-队列使用同一个「提前准备时间」确定本地保护和普通下载的入窗边界。完整使用范围、配置延续、块文件存储与回收均已接入，现行规则和验证边界见[下载需求与资源管理设计](download-resource-design.md)。
-
-开发验证见[块调度记录](validation/block-scheduler-validation.md)。旧实机报告继续保留；新规则待 LA-040，关联 LA-037/038/039。
+队列使用同一个「提前准备时间」确定本地保护和普通下载的入窗边界。详见[交接规则](download-resource-design.md#常规播放交接与同块需求重新接入)、[两秒交接覆盖的请求](validation/architecture-ablation.md#两秒交接覆盖了哪些请求)和[块调度验证记录](validation/block-scheduler-validation.md)。
 
 ## 队列范围与提前准备
 

@@ -1,4 +1,4 @@
-"""Check the same-IP concurrency multiplier against fixed-IP transfers and SWD download history."""
+"""Compare fixed-IP batch throughput, contiguous prefixes and same-IP block costs."""
 import argparse
 from collections import defaultdict
 import json
@@ -15,6 +15,29 @@ MIB = 1 << 20
 
 def study(kind):
     return json.loads((DATA.parent / f"cf-{kind}-20261014" / "summary.json").read_bytes())
+
+
+def throughput_pairs():
+    """Pair by IP and round within each published run, never across runs."""
+    low = study("concurrency")["rounds"]
+    sweep = study("multi-ip")["arms"]
+    high = study("high-concurrency")["arms"]
+
+    def speeds(arms, a, b):
+        return zip(arms[a]["mibPerSec"]["values"], arms[b]["mibPerSec"]["values"], strict=True)
+
+    yield "30 MiB 1->4", [(r["arms"]["range-1"]["mibPerSec"], r["arms"]["range-4"]["mibPerSec"])
+                          for r in low]
+    yield "30 MiB 4->12", [p for ip in ("ip1", "ip2", "ip3") for p in speeds(sweep, f"{ip}-4", f"{ip}-12")]
+    yield "30 MiB long->12", list(speeds(sweep, "long-ip1", "ip1-12"))
+    for a, b in ((8, 16), (12, 16), (8, 32)):
+        yield f"96 MiB {a}->{b}", list(speeds(high, f"ip1-{a}", f"ip1-{b}"))
+
+
+def prefix_ms(arm, count):
+    # transfers() already checks every offset, size and hash. A later block
+    # cannot close a gap in the first count MiB, even if it finishes first.
+    return max(r["startMS"] + r["elapsedMS"] for r in arm["requests"] if r["offset"] < count * MIB)
 
 
 class Transfer(NamedTuple):
@@ -84,6 +107,7 @@ def compare_rounds(rounds):
 def extract_ranges(root):
     # Use the published round list, including the replacement round and the slow single stream.
     fixed, single, high = defaultdict(list), defaultdict(list), defaultdict(list)
+    prefixes = defaultdict(list)
     records = study("concurrency")
     runs = {}
     for row in records["rounds"]:
@@ -103,7 +127,8 @@ def extract_ranges(root):
             else:
                 fixed[width].append(list(zip(rows, baseline)))
 
-    for file, study_name in (("sweep-01", "multi-ip"), ("high-01", "high-concurrency")):
+    for file, study_name, comparisons in (("sweep-01", "multi-ip", [(4, 12)]),
+                                           ("high-01", "high-concurrency", [(8, 16), (8, 32)])):
         raw = json.loads((root / (file + ".json")).read_bytes())
         summary = study(study_name)
         ips = summary["ips"]
@@ -127,9 +152,14 @@ def extract_ranges(root):
                 baseline = blocks("ip1", 8, ips)
                 for width in (12, 16, 24, 32):
                     high[width].append(list(zip(blocks("ip1", width, ips), baseline)))
+            for i in range(1, len(ips) + 1):
+                for a, b in comparisons:
+                    prefixes[a, b].append((prefix_ms(arms[f"ip{i}-{a}"], 16),
+                                           prefix_ms(arms[f"ip{i}-{b}"], 16)))
 
-    return {key: {str(n): compare_rounds(rounds) for n, rounds in groups.items()}
-            for key, groups in (("vsOne", fixed), ("singleVsThree", single), ("vsEight", high))}
+    ranges = {key: {str(n): compare_rounds(rounds) for n, rounds in groups.items()}
+              for key, groups in (("vsOne", fixed), ("singleVsThree", single), ("vsEight", high))}
+    return ranges, prefixes
 
 
 class Forecast(NamedTuple):
@@ -258,7 +288,18 @@ def extract_logs(root):
                 excludingLargest=errors([r for path in ordered[1:] for r in path]))
 
 
-def report(data):
+def report(data, prefixes):
+    for label, pairs in throughput_pairs():
+        before, after = zip(*pairs)
+        gains = [100 * (b / a - 1) for a, b in pairs]
+        print(label, f"{median(before):.2f} -> {median(after):.2f} MiB/s",
+              f"paired {median(gains):+.1f}% ({min(gains):+.1f}% to {max(gains):+.1f}%)",
+              f"faster {sum(g > 0 for g in gains)}/{len(pairs)}")
+    for (a, b), pairs in prefixes.items():
+        before, after = zip(*pairs)
+        saved = [x - y for x, y in pairs]
+        print(f"First 16 MiB {a}->{b}: {median(before):.0f} -> {median(after):.0f} ms",
+              f"paired saving {median(saved):.0f} ms, faster {sum(d > 0 for d in saved)}/{len(pairs)}")
     print("Fixed path, median duration ratios [whole, after first body byte]")
     for label, groups in data["ranges"].items():
         for width, row in groups.items():
@@ -281,6 +322,9 @@ if __name__ == "__main__":
     data = json.loads(OUTPUT.read_bytes())
     if args.logs and extract_logs(args.logs) != data["history"]:
         raise SystemExit("Log aggregates differ")
-    if args.ranges and extract_ranges(args.ranges) != data["ranges"]:
-        raise SystemExit("Fixed-IP measurements differ")
-    report(data)
+    prefixes = {}
+    if args.ranges:
+        ranges, prefixes = extract_ranges(args.ranges)
+        if ranges != data["ranges"]:
+            raise SystemExit("Fixed-IP measurements differ")
+    report(data, prefixes)

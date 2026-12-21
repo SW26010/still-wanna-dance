@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -242,6 +243,9 @@ func (v *visit) promotions(q []snapshot) {
 func (v *visit) summarize() {
 	c := v.count
 	c["visits"] = 1
+	if c["resolvePlayHTTP"] > 0 && c["catalogHTTPS"] > 0 {
+		c["httpPlayWithHTTPSCatalog"] = 1
+	}
 	q := slices.CompactFunc(v.queue, func(a, b snapshot) bool { return slices.Equal(a.songs, b.songs) })
 	v.promotions(q)
 	for _, a := range v.plays {
@@ -301,6 +305,51 @@ func (v *visit) summarize() {
 	}
 }
 
+// Count attempts before any redirect or playback outcome. The game's
+// string loader and video resolver log different events for the same host.
+func countPlayerURLs(c map[string]int, line string) {
+	_, value, video := strings.Cut(line, "[Video Playback] Attempting to resolve URL ")
+	if video {
+		c["resolveAttempts"]++
+	} else {
+		var found bool
+		_, value, found = strings.Cut(line, "[String Download] Attempting to load String from URL ")
+		if !found {
+			return
+		}
+	}
+	raw, quoted := strings.CutPrefix(value, "'")
+	raw, _, closed := strings.Cut(raw, "'")
+	u, err := url.Parse(raw)
+	if !quoted || !closed || err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		if video {
+			c["resolveUnknown"]++
+		}
+		return
+	}
+	scheme := strings.ToUpper(u.Scheme)
+	api := strings.EqualFold(u.Hostname(), "api.udon.dance")
+	if !video {
+		if api && u.Path == "/Api/Songs/list" {
+			c["catalog"+scheme]++
+		}
+		return
+	}
+	if !api || u.Path != "/Api/Songs/play" {
+		c["resolveOther"+scheme]++
+		return
+	}
+	c["resolvePlay"+scheme]++
+	switch nodes := u.Query()["node"]; {
+	case len(nodes) == 0:
+		c["resolvePlayNoNode"]++
+	case len(nodes) == 1 && nodes[0] == "cf":
+		c["resolvePlayCF"]++
+	case len(nodes) == 1 && nodes[0] == "nya":
+		c["resolvePlayNYA"]++
+	}
+}
+
 func scan(f io.Reader) ([]*visit, error) {
 	var out []*visit
 	var v *visit
@@ -348,6 +397,7 @@ func scan(f io.Reader) ([]*visit, error) {
 		if v.day == "" {
 			continue
 		}
+		countPlayerURLs(v.count, line)
 		if strings.Contains(line, "[VideoQueueManager]") {
 			v.private = v.private || strings.Contains(line, "privateInstance = True")
 			v.nonPrivate = v.nonPrivate || strings.Contains(line, "privateInstance = False")
@@ -376,6 +426,8 @@ func aggregate(batch []*visit) map[string]any {
 	rows := map[string][5]int{}
 	for _, k := range []string{
 		"visits", "snapshots", "roomStarts", "namedEnds", "playingAndTwoQueued", "advancedWhilePlaying",
+		"resolveAttempts", "resolvePlayHTTP", "resolvePlayHTTPS", "resolveOtherHTTP", "resolveOtherHTTPS", "resolveUnknown",
+		"resolvePlayNoNode", "resolvePlayCF", "resolvePlayNYA", "catalogHTTP", "catalogHTTPS", "httpPlayWithHTTPSCatalog",
 		"reorder", "passToHead", "behindToStart30", "thirdToStart30", "passToStart30",
 		"preview", "previewStart", "overlapRequests", "overlap", "overlapWithEnd", "roomStartsWithPreview",
 		"ownerAlreadyPlaying", "forward1", "forward5", "ignoredAnonymousStops", "ignoredNamedEnds",

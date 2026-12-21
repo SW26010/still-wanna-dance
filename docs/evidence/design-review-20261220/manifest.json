@@ -157,9 +157,9 @@
     },
     {
       "name": "rooms.json",
-      "source": "234 VRC logs. Visit and playback counts, same-song confirmation using the room timeline, ignored stop and end callbacks, preview delays and queue promotions. Includes the public-room subsets.",
-      "bytes": 6198,
-      "sha256": "d2a76e76f8fddf4277c63ee2e76881a84be4383037d7aa54334035f8a37d3a08"
+      "source": "234 VRC logs. Catalog load attempts by scheme, playback URL resolution attempts by scheme and endpoint, same-visit overlap, visit and playback counts, same-song confirmation using the room timeline, ignored stop and end callbacks, preview delays and queue promotions. Includes the public-room subsets.",
+      "bytes": 8426,
+      "sha256": "766608eae453165dded30e5cad6d06d089da1345c88c3ece5e5b3b0899acdf27"
     },
     {
       "name": "route-wait.svg",
@@ -169,9 +169,9 @@
     },
     {
       "name": "scheduling.json",
-      "source": "SWD debug logs, December 1 to 19. Initial GET dispatches, missing-read admissions and 22 relative timings at full capacity. Whole-block readability uses block_time_ms. Release, cancellation and tail intervals use event timestamps.",
-      "bytes": 1269,
-      "sha256": "e0e35fdeb25e00881d5164828f6cfbda6d3a029b6ee1e3fc370a957039e8493b"
+      "source": "SWD debug logs, December 1 to 19. Initial GET dispatches, missing-read admissions and 22 relative timings at full capacity. Whole-block readability uses block_time_ms. Release, cancellation and tail intervals use event timestamps. Completed NSPlayer ranges at the play API, including local HIT bytes and nonzero offsets.",
+      "bytes": 1364,
+      "sha256": "2f197c5cf4b190e68aa5a78584e7732b70fef359a0e15bd82981bf61fc0abeb1"
     },
     {
       "name": "scores.json",

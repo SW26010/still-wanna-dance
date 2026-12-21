@@ -20,7 +20,9 @@ Git 保存源码、报告、精简统计、纯矢量 SVG 和清单。完整实�
 
 ## 获取、校验与复算
 
-索引为 [archives.json](evidence/archives.json)。使用 Python 3.10+ 标准库下载并校验一个批次：
+[索引](evidence/archives.json)保留发布时的地址。在线恢复时，脚本按[仓库 ID](../internal/buildinfo/repository.json)查询当前名称，ID 接口返回 404 或 410 时按登记名称查询并核对 ID。下载使用原发布标签和文件名，随后核对归档大小、SHA256 和成员清单。`--local-dir` 全程离线。
+
+可用 Python 3.10+ 标准库下载和校验归档。
 
 ```powershell
 python scripts/evidence_archive.py cf-cpu-20261014

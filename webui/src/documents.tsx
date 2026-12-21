@@ -38,7 +38,7 @@ function About({paths,heading='h1',update,refreshUpdate,updateUnavailable=false}
       <li><strong>全局调度</strong>：根据播放需求动态调整下载优先级，优先保障紧急任务，避免预加载对当前播放的资源争用。</li>
       <li><strong>本地复用</strong>：重复播放优先读取本地视频，按存储预算优先保留常用歌曲，减少重复下载与带宽消耗。</li>
       <li><strong>曲库管理</strong>：集中管理本地视频与歌曲收藏、屏蔽，结合请求历史与响应统计掌握实际使用情况。</li>
-      <li><strong>灵活连接</strong>：支持直连和外部 SOCKS5{build.withMihomo?'，也可用内置 Mihomo 导入配置并切换节点':''}。</li>
+      <li><strong>灵活连接</strong>：默认直连并动态优选 IP，可满足绝大部分场景。也可选择外部 SOCKS5 {build.withMihomo&&'或内置 Mihomo（Clash）'}作为上游。</li>
       <li><strong>轻量界面</strong>：通过 WebUI 完成日常管理，关闭浏览器即可释放界面资源，后台加速与预加载持续运行。</li>
     </ul></Panel>
     <Panel title="版本与构建" action={<Tooltip content="在 GitHub 查看项目（新标签页）" relationship="label">

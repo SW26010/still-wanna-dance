@@ -159,8 +159,10 @@ class EvidenceTest(unittest.TestCase):
     def test_pair_by_seed_not_output_order(self):
         def row(x):
             return {"Metrics": {"wait": x}, "Delivered": [x]}
-        data = {"current": {1: row(1), 2: row(3)}, "other": {2: row(5), 1: row(3)}}
+        data = {"current": {1: row(1), 2: row(3)}, "other": {2: row(5), 1: row(3)},
+                "ranked": {2: row(2), 1: row(1)}}
         self.assertEqual(paired(data)["other"]["wait_delta"], [2, 2, 2])
+        self.assertEqual(paired(data)["ranked"]["wait_equal"], 1)
         del data["other"][1]
         with self.assertRaises(ValueError):
             paired(data)

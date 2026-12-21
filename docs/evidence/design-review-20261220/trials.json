@@ -320,6 +320,40 @@
         0.0
       ]
     },
+    "ranked": {
+      "bytes": 43.6823,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 251.0417,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 20.9759,
+      "repeat": 0,
+      "unused": 7.6823,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 13.2936,
+      "wait": 753.125,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 2622.2369,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wait_equal": 64
+    },
     "simple": {
       "bytes": 44.55,
       "fail": 0,
@@ -500,6 +534,40 @@
         0.0,
         0.0
       ]
+    },
+    "ranked": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1240.3646,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 34.2854,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 22.2854,
+      "wait": 7382.0312,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "wait_equal": 64
     },
     "simple": {
       "bytes": 48.0,
@@ -682,6 +750,40 @@
         0.0
       ]
     },
+    "ranked": {
+      "bytes": 36.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 251.0417,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 13.2936,
+      "repeat": 0,
+      "unused": 0,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 13.2936,
+      "wait": 753.125,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 0,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "wait_equal": 64
+    },
     "simple": {
       "bytes": 36.0,
       "fail": 0,
@@ -862,6 +964,40 @@
         0.0,
         0.0
       ]
+    },
+    "ranked": {
+      "bytes": 40.0907,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 3257.0312,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 24.8726,
+      "repeat": 0,
+      "unused": 4.0907,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 20.782,
+      "wait": 13432.0312,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 1396.2823,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wait_equal": 64
     },
     "simple": {
       "bytes": 43.855,
@@ -1044,6 +1180,40 @@
         0.0
       ]
     },
+    "ranked": {
+      "bytes": 39.0823,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 967.7083,
+      "handoff": 2,
+      "peak": 4,
+      "prefetch": 12.5912,
+      "repeat": 0,
+      "unused": 3.0823,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 9.5089,
+      "wait": 2903.125,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 1052.1035,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wait_equal": 64
+    },
     "simple": {
       "bytes": 40.055,
       "fail": 0,
@@ -1224,6 +1394,40 @@
         604.0128,
         609.8645
       ]
+    },
+    "ranked": {
+      "bytes": 44.596,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 4096.3542,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 25.7312,
+      "repeat": 0,
+      "unused": 8.596,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 17.1352,
+      "wait": 15950,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 2934.0982,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wait_equal": 64
     },
     "simple": {
       "bytes": 48.0,
@@ -1406,6 +1610,40 @@
         0.0
       ]
     },
+    "ranked": {
+      "bytes": 43.6823,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 251.0417,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 20.9759,
+      "repeat": 0,
+      "unused": 7.6823,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 13.2936,
+      "wait": 753.125,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 2622.2369,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wait_equal": 64
+    },
     "simple": {
       "bytes": 44.55,
       "fail": 0,
@@ -1586,6 +1824,40 @@
         1391.4913,
         1401.0732
       ]
+    },
+    "ranked": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 3513.0208,
+      "handoff": 2,
+      "peak": 16,
+      "prefetch": 30.2683,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 18.2683,
+      "wait": 14200,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "wait_equal": 64
     },
     "simple": {
       "bytes": 51.855,
@@ -1768,6 +2040,40 @@
         -37.5467
       ]
     },
+    "ranked": {
+      "bytes": 40.9773,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 251.0417,
+      "handoff": 1,
+      "peak": 4,
+      "prefetch": 21.5239,
+      "repeat": 0,
+      "unused": 8.5742,
+      "unused_delta": [
+        -0.11,
+        -0.11,
+        -0.11
+      ],
+      "used": 12.9497,
+      "wait": 4403.125,
+      "wait_delta": [
+        -100,
+        -100.0,
+        -100.0
+      ],
+      "waste": 3746.9302,
+      "waste_delta": [
+        -37.5467,
+        -37.5467,
+        -37.5467
+      ],
+      "wait_equal": 0
+    },
     "simple": {
       "bytes": 41.995,
       "fail": 0,
@@ -1948,6 +2254,40 @@
         0.0,
         0.0
       ]
+    },
+    "ranked": {
+      "bytes": 46.5062,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 1240.3646,
+      "handoff": 1,
+      "peak": 16,
+      "prefetch": 35.4683,
+      "repeat": 0,
+      "unused": 12.9458,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 22.5225,
+      "wait": 12750,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 5634.1119,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wait_equal": 64
     },
     "simple": {
       "bytes": 48.0,
@@ -2130,6 +2470,40 @@
         0.0
       ]
     },
+    "ranked": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 41.2408,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 29.2408,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "wait_equal": 64
+    },
     "simple": {
       "bytes": 48.0,
       "fail": 0,
@@ -2310,6 +2684,40 @@
         0.0,
         0.0
       ]
+    },
+    "ranked": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 41.5859,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 29.5859,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "wait_equal": 64
     },
     "simple": {
       "bytes": 48.0,
@@ -2492,6 +2900,40 @@
         0.0
       ]
     },
+    "ranked": {
+      "bytes": 42.9309,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 36.1717,
+      "repeat": 0,
+      "unused": 6.9309,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 29.2408,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 2365.7438,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wait_equal": 64
+    },
     "simple": {
       "bytes": 44.0442,
       "fail": 0,
@@ -2672,6 +3114,40 @@
         87.1654,
         99.2845
       ]
+    },
+    "ranked": {
+      "bytes": 43.8968,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 37.4827,
+      "repeat": 0,
+      "unused": 7.8968,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 29.5859,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 2695.4283,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wait_equal": 64
     },
     "simple": {
       "bytes": 48.0,
@@ -2854,6 +3330,40 @@
         0.0
       ]
     },
+    "ranked": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 41.2408,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 29.2408,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "wait_equal": 64
+    },
     "simple": {
       "bytes": 48.0,
       "fail": 0,
@@ -3034,6 +3544,40 @@
         0.0,
         0.0
       ]
+    },
+    "ranked": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 41.5859,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 29.5859,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "wait_equal": 64
     },
     "simple": {
       "bytes": 48.0,
@@ -3216,6 +3760,40 @@
         694.1023
       ]
     },
+    "ranked": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 41.2408,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 29.2408,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "wait_equal": 64
+    },
     "simple": {
       "bytes": 49.9504,
       "fail": 0,
@@ -3396,6 +3974,40 @@
         1730.5193,
         1862.7873
       ]
+    },
+    "ranked": {
+      "bytes": 48.0,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 41.5859,
+      "repeat": 0,
+      "unused": 12,
+      "unused_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "used": 29.5859,
+      "wait": 0,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 4096,
+      "waste_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "wait_equal": 64
     },
     "simple": {
       "bytes": 48.0,
@@ -3578,6 +4190,40 @@
         0.0
       ]
     },
+    "ranked": {
+      "bytes": 47.9246,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 4,
+      "prefetch": 41.2408,
+      "repeat": 0,
+      "unused": 15.241,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 25.9997,
+      "wait": 203.9062,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 6118.2519,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wait_equal": 64
+    },
     "simple": {
       "bytes": 47.9924,
       "fail": 0,
@@ -3758,6 +4404,40 @@
         0.0,
         0.0
       ]
+    },
+    "ranked": {
+      "bytes": 47.7803,
+      "fail": 0,
+      "fail_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "first": 0,
+      "handoff": 0,
+      "peak": 16,
+      "prefetch": 41.5859,
+      "repeat": 0,
+      "unused": 15.4558,
+      "unused_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "used": 26.1301,
+      "wait": 1760.1562,
+      "wait_delta": [
+        0,
+        0.0,
+        0.0
+      ],
+      "waste": 6069.0034,
+      "waste_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wait_equal": 64
     },
     "simple": {
       "bytes": 48.0,

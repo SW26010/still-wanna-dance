@@ -62,6 +62,9 @@ def summarize(scene):
                     metrics[metric + "_vs_plain"] = paired_delta(arm, scene["plain"], metric)
                 elif name == "load":
                     metrics[metric + "_vs_ewma"] = paired_delta(arm, scene["EWMA"], metric)
+        if name == "ranked":
+            metrics["wait_equal"] = sum(row["Metrics"]["wait"] == reference[i]["Metrics"]["wait"]
+                                        for i, row in arm.items())
         complete = sorted(v for row in arm.values() for v in row["Delivered"] or [])
         if complete:
             metrics["complete_p50_p95"] = [round(complete[math.ceil(p*len(complete))-1], 3) for p in (.5, .95)]

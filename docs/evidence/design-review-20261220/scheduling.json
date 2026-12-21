@@ -1,0 +1,45 @@
+{
+  "firstGET": {
+    "prefixLengths": [65, 10, 3, 6, 7, 4, 2, 0, 2, 1, 1, 2, 1, 1, 1, 2, 37],
+    "orderedNonempty": 80,
+    "fromZeroNonempty": 80
+  },
+  "started": 26332,
+  "blocking": 133,
+  "aboveOpen": [
+    [1, 21],
+    [2, 8],
+    [3, 4],
+    [4, 3],
+    [6, 1],
+    [13, 4],
+    [16, 22]
+  ],
+  "at16": {
+    "columns": ["waitToDispatchMs", "outcome", "readableOrTerminationMs", "firstOtherFinishAfterStartMs"],
+    "observations": [
+      [0.0, "readable", 121, 200.6],
+      [0.0, "readable", 130, 17.2],
+      [0.0, "readable", 142, 633.8],
+      [0.0, "readable", 145, 561.2],
+      [0.0, "readable", 194, 78.7],
+      [0.0, "readable", 261, 193.3],
+      [0.0, "readable", 267, 22.5],
+      [0.0, "readable", 332, 85.4],
+      [0.0, "readable", 334, 283.7],
+      [0.0, "readable", 467, 537.7],
+      [0.0, "readable", 511, 1060.7],
+      [0.0, "readable", 534, 787.2],
+      [0.0, "readable", 556, 334.6],
+      [0.0, "readable", 1162, 37.3],
+      [0.0, "readable", 1162, 56.7],
+      [0.0, "readable", 2446, 46.0],
+      [0.0, "readable", 2734, 179.9],
+      [0.0, "readable", 2799, 760.3],
+      [0.0, "readable", 4732, 1139.7],
+      [0.0, "retired", 2327.3, 359.3],
+      [0.0, "tail", 4073.1, 112.3],
+      [0.6, "tail", 2338.3, 118.4]
+    ]
+  }
+}

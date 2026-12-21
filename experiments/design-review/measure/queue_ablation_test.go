@@ -22,8 +22,9 @@ import (
 func queueTrial(t *testing.T, seed, limit int, capacity float64, scene, arm string) measure.Sample {
 	const blocks = 12
 	const tick = 50 * time.Millisecond
-	fixed := arm != "current" && arm != "head"
-	deep := arm == "current" || arm == "fixed" || arm == "paced"
+	timed := arm == "current" || arm == "head"
+	ranked := arm == "ranked"
+	deep := arm == "current" || arm == "fixed" || arm == "paced" || ranked
 	cfg := blocksched.Config{SoftLimit: limit}
 	if arm != "fixed" && arm != "simple" {
 		cfg.GrowInterval = cacheproxy.DefaultDownloadGrowInterval
@@ -48,7 +49,6 @@ func queueTrial(t *testing.T, seed, limit int, capacity float64, scene, arm stri
 	row := measure.Sample{"wait": 0, "fail": 0, "first": 0, "handoff": 0, "repeat": 0, "prefetch": 0, "unused": 0, "used": 0, "peak": 0, "bytes": 0, "waste": 0}
 	playing := -1
 	// Reconcile the same block identities on removal, handoff and seek.
-	// In the fixed arm, one common deadline produces foreground FIFO.
 	publish := func(id int, n blocksched.Need) {
 		b := &items[id]
 		if b.complete {
@@ -138,6 +138,9 @@ func queueTrial(t *testing.T, seed, limit int, capacity float64, scene, arm stri
 	}
 	queue := []int{0, 1, 2, 3}
 	start := time.Now().Add(2 * time.Second)
+	// Encode ordinal priorities on the same heap. All ranks are already
+	// eligible. Rank zero is playback, then the latest queue order.
+	rankZero := time.Now().Add(-time.Minute)
 	enqueue := func() {
 		for j, song := range queue {
 			if j > 0 && !deep {
@@ -145,8 +148,10 @@ func queueTrial(t *testing.T, seed, limit int, capacity float64, scene, arm stri
 			}
 			for i := range blocks {
 				n := blocksched.Need{LeaseUntil: time.Now().Add(time.Hour)}
-				if !fixed {
+				if timed {
 					n.ReadyBy = start.Add(time.Duration(j*blocks+i) * time.Second)
+				} else if ranked {
+					n.ReadyBy = rankZero.Add(time.Duration(j+1) * time.Second)
 				}
 				publish(song*blocks+i, n)
 			}
@@ -173,8 +178,10 @@ func queueTrial(t *testing.T, seed, limit int, capacity float64, scene, arm stri
 		foreground := func(from int) {
 			for i := from; i < blocks; i++ {
 				due := anchor
-				if !fixed {
+				if timed {
 					due = due.Add(time.Duration(i) * time.Second)
+				} else if ranked {
+					due = rankZero
 				}
 				publish(song*blocks+i, blocksched.Need{LeaseUntil: time.Now().Add(time.Hour), ReadyBy: due})
 			}
@@ -266,7 +273,7 @@ func TestPairedQueue(t *testing.T) {
 							name += fmt.Sprintf("-limit%d", limit)
 						}
 						for seed := 5001; seed <= 5064; seed++ {
-							for _, arm := range []string{"current", "simple", "head", "fixed", "paced", "paced-head"} {
+							for _, arm := range []string{"current", "simple", "head", "fixed", "paced", "paced-head", "ranked"} {
 								measure.Log(t, name, arm, seed, queueTrial(t, seed, limit, link, scene, arm))
 							}
 						}

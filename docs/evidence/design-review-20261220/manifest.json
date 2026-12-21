@@ -120,16 +120,52 @@
       "sha256": "66b934d853d770c4f3b6f7d49898d757b0255faaae076525764a816e6924b866"
     },
     {
+      "name": "reader-coverage.json",
+      "source": "193 eligible playback and preview pairs from 196 matched events. Public frequency table in tenths of a second per MiB. Four controlled leads, two registration orders, aggregate coverage with rounded and original rates.",
+      "bytes": 2993,
+      "sha256": "ed0c6d1d4f3b081704b178797d93113026dba988b1b86e90ffca4f3c422bf5ad"
+    },
+    {
+      "name": "reader-media.json",
+      "source": "184 public-room playback and preview pairs matched to progressive MP4 indexes. Anonymous frequencies by rate and counts of blocks needed for 10, 20 and 30 seconds. Coverage aggregates scored against indexed presentation times.",
+      "bytes": 7089,
+      "sha256": "6c3b0894d05a4a0cbcd45c9ace7df34b3dca28ec139f9fa4c6586bc4e8787eb2"
+    },
+    {
+      "name": "reader-slots.svg",
+      "source": "TestSchedulingTwoReaders, same-rate-ahead. Four previously delivered blocks on A and sixteen new admissions. The even split is calculated at two seconds per block.",
+      "bytes": 3096,
+      "sha256": "adfc9c9d8cf90a113aba5c9050b63246a6f0e2817a2c8d3b155c84fc18464236"
+    },
+    {
+      "name": "reader-times.json",
+      "source": "December 1 to 19. Anonymous block_time_ms matrix from 116 groups of 32 successful full blocks started at 16 active transfers. Paired readiness for six orderings, three starting offsets and three media targets. Includes the 68-group sensitivity check.",
+      "bytes": 27337,
+      "sha256": "c7498ec0c1ce59cc7d4b692f0795766f7f6a7d9fca93473b3dd4916e33d9b9d5"
+    },
+    {
       "name": "recovery.json",
       "source": "Historical debug log aggregates, three previous top-ten handoff examples, one slow majority pick and a synchronous trial summary. Times relative in ms unless noted, no request or route identities.",
       "bytes": 7009,
       "sha256": "dc158e6f8420c3247b2ac51f6502f766212c9ff249888018af8cdbcb8c87e3fc"
     },
     {
+      "name": "rooms.json",
+      "source": "234 VRC logs. Visit and playback counts, same-song confirmation using the room timeline, ignored stop and end callbacks, preview delays and queue promotions. Includes the public-room subsets.",
+      "bytes": 6198,
+      "sha256": "d2a76e76f8fddf4277c63ee2e76881a84be4383037d7aa54334035f8a37d3a08"
+    },
+    {
       "name": "route-wait.svg",
       "source": "expected.json / wait_s, rounded to milliseconds",
       "bytes": 3892,
       "sha256": "7c3162f71eb8faaec7fdb129b4f0c57d28cf0bf6ea8128c0494194a2516adcd2"
+    },
+    {
+      "name": "scheduling.json",
+      "source": "SWD debug logs, December 1 to 19. Initial GET dispatches, missing-read admissions and 22 relative timings at full capacity. Whole-block readability uses block_time_ms. Release, cancellation and tail intervals use event timestamps.",
+      "bytes": 1269,
+      "sha256": "e0e35fdeb25e00881d5164828f6cfbda6d3a029b6ee1e3fc370a957039e8493b"
     },
     {
       "name": "scores.json",
@@ -145,9 +181,9 @@
     },
     {
       "name": "trials.json",
-      "source": "93 controlled scenarios including 15 matched history and bandwidth sharing comparisons, 24 downstream capacity comparisons and 10 using the default scheduler limit. Mean results and paired differences from experiments/design-review/trials.py. The 10 trickle scenarios were recomputed with the 8% rate limit applied before the remaining-byte cap, using the original seeds.",
-      "bytes": 155587,
-      "sha256": "1ac1329688f4c4b7a451be632e8fcd6302772106a68b0278d1913139a8240750"
+      "source": "93 controlled scenarios including 15 matched history and bandwidth sharing comparisons, 24 downstream capacity comparisons and 10 using the default scheduler limit. Mean results and paired differences from experiments/design-review/trials.py. The 10 trickle scenarios were recomputed with the 8% rate limit applied before the remaining-byte cap, using the original seeds. The 20 queue scenarios also include a current-queue-rank control on the same seeds.",
+      "bytes": 166687,
+      "sha256": "9323eace8c2b80364d670ec7c5b2a0fda5909e5dea721e03af06ba390e7108b1"
     },
     {
       "name": "window.json",

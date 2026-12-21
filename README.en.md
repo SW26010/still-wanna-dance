@@ -75,44 +75,17 @@ Closing the browser leaves acceleration and queue preloading running. The defaul
 
 ## Game accelerator compatibility
 
-| [NetEase UU](docs/research/uu-vrchat-modes-20261217.md) | Works with SWD |
-| --- | :---: |
-| Process Mode | ✅ |
-| Route Mode (Wintun) | ✅ |
-| Route Mode (NetEase TAP) | ✅ |
+| Accelerator | Works with SWD ✅ | Not recommended ⚠️ | Incompatible ❌ |
+| --- | --- | --- | --- |
+| [NetEase UU](docs/research/uu-vrchat-modes-20261217.md) | Process Mode, Route Mode (Wintun or NetEase TAP) | — | — |
+| [LeiGod](docs/research/leigod-modes-20261217.md) | Mode 1, Mode 2, Mode 3 | AI | Mode 4 |
+| [Xunyou](docs/research/xunyou-vrchat-modes-20261217.md) | Auto Mode, Process Mode, Route Mode | — | — |
+| [Heybox](docs/research/heybox-vrchat-modes-20261217.md)<sup>1,2</sup> | Mode 1, Mode 2, Mode 4 | Mode 3 | — |
+| [AK Accelerator](docs/research/ak-vrchat-modes-20261217.md)<sup>3</sup> | Auto Mode, Mode 4, Mode 5 | — | — |
 
-| [LeiGod](docs/research/leigod-modes-20261217.md) | Works with SWD |
-| --- | :---: |
-| Mode 1 | ✅ |
-| Mode 2 | ✅ |
-| Mode 3 | ✅ |
-| Mode 4 | ❌ |
-| AI | ⚠️ Not recommended |
-
-| [Xunyou](docs/research/xunyou-vrchat-modes-20261217.md) | Works with SWD |
-| --- | :---: |
-| Auto Mode | ✅ |
-| Process Mode | ✅ |
-| Route Mode | ✅ |
-
-| [Heybox](docs/research/heybox-vrchat-modes-20261217.md) | Works with SWD |
-| --- | :---: |
-| Mode 1 | ✅\* |
-| Mode 2 | ✅\* |
-| Mode 3 | ⚠️ Not recommended |
-| Mode 4 | ✅\* |
-
-You can use either Heybox entry, “VRChat” or “VRChat-模型加载慢时使用” (for slow model loading).
-
-\* We recommend starting acceleration in SWD first, then in Heybox. SWD may stop working for about 2 minutes after you start acceleration in Heybox. Please wait for it to recover automatically.
-
-| [AK Accelerator](docs/research/ak-vrchat-modes-20261217.md) | Works with SWD |
-| --- | :---: |
-| Auto Mode | ✅ |
-| Mode 4 | ✅ |
-| Mode 5 | ✅ |
-
-<sub>All three modes also work with SWD when you select “加载异常专用” (for loading issues).</sub>
+<sub>1. You can use either Heybox entry, “VRChat” or “VRChat-模型加载慢时使用” (for slow model loading).</sub><br>
+<sub>2. We recommend starting acceleration in SWD first, then in Heybox. SWD may stop working for about 2 minutes after you start acceleration in Heybox. Wait for it to recover automatically.</sub><br>
+<sub>3. All three AK modes also work with SWD when you select “加载异常专用” (for loading issues).</sub>
 
 ## Common questions
 

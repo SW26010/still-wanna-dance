@@ -78,44 +78,17 @@ Still Wanna Dance（SWD）是面向 VRChat WannaDance 的视频加速与管理�
 
 ## 加速器兼容性
 
-| [网易 UU 加速器](docs/research/uu-vrchat-modes-20261217.md) | 能否与 SWD 共用 |
-| --- | :---: |
-| 进程模式 | ✅ |
-| 路由模式（Wintun） | ✅ |
-| 路由模式（网易 TAP） | ✅ |
+| 加速器 | 可用模式✅ | 不建议⚠️ | 不可用❌ |
+| --- | --- | --- | --- |
+| [网易 UU 加速器](docs/research/uu-vrchat-modes-20261217.md) | 进程模式、路由模式（Wintun、网易 TAP） | — | — |
+| [雷神加速器](docs/research/leigod-modes-20261217.md) | 模式一、模式二、模式三 | AI 智能 | 模式四 |
+| [迅游加速器](docs/research/xunyou-vrchat-modes-20261217.md) | 自动模式、进程模式、路由模式 | — | — |
+| [小黑盒加速器](docs/research/heybox-vrchat-modes-20261217.md)<sup>1,2</sup> | 模式一、模式二、模式四 | 模式三 | — |
+| [AK 加速器](docs/research/ak-vrchat-modes-20261217.md)<sup>3</sup> | 自动模式、模式四、模式五 | — | — |
 
-| [雷神加速器](docs/research/leigod-modes-20261217.md) | 能否与 SWD 共用 |
-| --- | :---: |
-| 模式一 | ✅ |
-| 模式二 | ✅ |
-| 模式三 | ✅ |
-| 模式四 | ❌ |
-| AI 智能 | ⚠️ 不建议 |
-
-| [迅游加速器](docs/research/xunyou-vrchat-modes-20261217.md) | 能否与 SWD 共用 |
-| --- | :---: |
-| 自动模式 | ✅ |
-| 进程模式 | ✅ |
-| 路由模式 | ✅ |
-
-| [小黑盒加速器](docs/research/heybox-vrchat-modes-20261217.md) | 能否与 SWD 共用 |
-| --- | :---: |
-| 模式一 | ✅\* |
-| 模式二 | ✅\* |
-| 模式三 | ⚠️ 不建议 |
-| 模式四 | ✅\* |
-
-「VRChat」和「VRChat-模型加载慢时使用」两个入口均可使用。
-
-\* 建议先开启 SWD 的加速，再开启小黑盒的加速。开启小黑盒加速后，SWD 可能会暂时失效约 2 分钟，请耐心等待其自动恢复。
-
-| [AK 加速器](docs/research/ak-vrchat-modes-20261217.md) | 能否与 SWD 共用 |
-| --- | :---: |
-| 自动模式 | ✅ |
-| 模式四 | ✅ |
-| 模式五 | ✅ |
-
-<sub>选择「加载异常专用」区服时，以上三种模式也都能与 SWD 正常共用。</sub>
+<sub>1. 小黑盒的「VRChat」和「VRChat-模型加载慢时使用」两个入口均可使用。</sub><br>
+<sub>2. 建议先开启 SWD 加速，再开启小黑盒加速。开启小黑盒加速后，SWD 可能会暂时失效约 2 分钟，等待自动恢复即可。</sub><br>
+<sub>3. AK 选择「加载异常专用」区服时，表中三种可用模式也都能与 SWD 正常共用。</sub>
 
 ## 常见问题
 

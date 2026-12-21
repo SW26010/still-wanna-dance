@@ -1298,22 +1298,74 @@ test('the color pool rotates when full and only frees a color after its last res
   expect(color(initial, 0)).toBe(0);
 });
 
-test('offscreen timeline stops painting while demand events continue and unchanged rows do not repaint', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 500 });
+async function observePaints(page: Page) {
   await page.addInitScript(() => {
-    const metrics = { timeline: 0, demands: 0 };
+    const metrics = { timeline: 0, demands: 0, duplicates: 0 };
+    let lastFrame: CSSNumberish | null = null;
     Object.assign(window, { observationPaints: metrics });
     const clear = CanvasRenderingContext2D.prototype.clearRect;
     CanvasRenderingContext2D.prototype.clearRect = function (...args) {
-      if (this.canvas.classList.contains('timeline-canvas')) metrics.timeline++;
+      if (this.canvas.classList.contains('timeline-canvas')) {
+        const time = document.timeline.currentTime;
+        if (time !== null && time === lastFrame) metrics.duplicates++;
+        lastFrame = time;
+        metrics.timeline++;
+      }
       if (this.canvas.classList.contains('demand-block-canvas')) metrics.demands++;
       return clear.apply(this, args);
     };
   });
+  return () => page.evaluate(() => ({
+    ...(window as unknown as { observationPaints: { timeline: number; demands: number; duplicates: number } }).observationPaints,
+    at: performance.now(),
+  }));
+}
+
+test('timeline adapts its clock, coalesces wheel events and resumes after untimed blocks', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const paints = await observePaints(page);
+  const f = await setup(page);
+  await f.open();
+  const count = async () => (await paints()).timeline;
+  await expect.poll(count).toBeGreaterThan(2);
+  const sampleHz = async () => {
+    const before = await paints();
+    await page.waitForTimeout(750);
+    const after = await paints();
+    return (after.timeline - before.timeline) * 1000 / (after.at - before.at);
+  };
+  // Allow headroom above the default 4 Hz while distinguishing the zoomed view.
+  const idleLimitHz = 7;
+  const idleHz = await sampleHz();
+  expect(idleHz).toBeGreaterThan(0);
+  expect(idleHz).toBeLessThanOrEqual(idleLimitHz);
+
+  await f.canvas.evaluate(canvas => {
+    for (let i = 0; i < 8; i++) canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -500, cancelable: true }));
+  });
+  await expect.poll(async () => (await f.axis()).span).toBe(31000);
+  expect(await sampleHz()).toBeGreaterThan(idleLimitHz);
+  expect((await paints()).duplicates).toBe(0);
+
+  const height = () => f.canvas.evaluate(canvas => (canvas as HTMLCanvasElement).height);
+  const timedHeight = await height();
+  await f.emit({ reset: true, blocks: [block(0, 0)] });
+  await expect.poll(height).not.toBe(timedHeight);
+  expect(await sampleHz()).toBe(0);
+  const stopped = await count();
+  await f.emit({ blocks: [block(0, 0, { state: 'downloading' })] });
+  await expect.poll(count).toBeGreaterThan(stopped);
+  await f.emit({ reset: true, blocks: f.blocks });
+  await expect.poll(height).toBe(timedHeight);
+  expect(await sampleHz()).toBeGreaterThan(idleLimitHz);
+});
+
+test('offscreen timeline stops painting while demand events continue and unchanged rows do not repaint', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 500 });
+  const paints = await observePaints(page);
   const f = await setup(page);
   const rows = [demand(1, f.blocks), demand(2, f.blocks, { kind: 'queue', position: 2 })];
   await f.emit({ demands: rows }); await f.open(); await f.canvas.scrollIntoViewIfNeeded();
-  const paints = () => page.evaluate(() => ({ ...(window as unknown as { observationPaints: { timeline: number; demands: number } }).observationPaints }));
   await expect.poll(async () => (await paints()).timeline).toBeGreaterThan(2);
   const beforeCapacity = await paints();
   await f.emit({ active: 7, open: 17 });
@@ -1802,7 +1854,8 @@ test('4096 blocks render with viewport canvases and no animation after collapse'
   });
   const f = await setup(page, 4096); await f.emit({ demands: [demand(1, f.blocks)] }); await f.open();
   await expect(f.canvas).toHaveAccessibleName(/4096 个块/); await expect(f.panel.locator('canvas')).toHaveCount(2);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { timelineMetrics: { paints: number } }).timelineMetrics.paints)).toBeGreaterThan(20);
+  // At the default four clock updates per second, 21 samples take over five seconds.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { timelineMetrics: { paints: number } }).timelineMetrics.paints), { timeout: 10000 }).toBeGreaterThan(20);
   await f.panel.screenshot({ path: info.outputPath('timeline-4096.png') });
   const metrics = await page.evaluate(() => (window as unknown as { timelineMetrics: { paints: number; durations: number[] } }).timelineMetrics);
   const metricsPath = info.outputPath('canvas-frame-cost.json');
@@ -1810,6 +1863,6 @@ test('4096 blocks render with viewport canvases and no animation after collapse'
   await info.attach('canvas-frame-cost', { path: metricsPath, contentType: 'application/json' });
   await f.panel.getByRole('button', { name: '收起时间轴视图' }).click(); await expect.poll(f.totalStreams).toBe(1);
   const paints = await page.evaluate(() => (window as unknown as { timelineMetrics: { paints: number } }).timelineMetrics.paints);
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await page.waitForTimeout(550); // Cover two potential clock updates after collapse.
   expect(await page.evaluate(() => (window as unknown as { timelineMetrics: { paints: number } }).timelineMetrics.paints)).toBe(paints);
 });

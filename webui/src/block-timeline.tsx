@@ -120,7 +120,7 @@ const TimelineViewport = memo(function TimelineViewport({ data, active, expanded
   const latest = useRef({ data, active, expanded, view, timed, untimed, untimedOffset: visibleUntimedOffset, selection, width, palette, reducedMotion, blockSize, layers });
   latest.current = { data, active, expanded, view, timed, untimed, untimedOffset: visibleUntimedOffset, selection, width, palette, reducedMotion, blockSize, layers };
   const frame = useRef<TimelineFrame | undefined>(undefined), frozenNow = useRef(data.at || Date.now());
-  const animation = useRef(0), repaint = useRef<(force?: boolean) => void>(() => {}), interacting = useRef(false);
+  const repaint = useRef<(force?: boolean) => void>(() => {}), interacting = useRef(false);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const controls = useRef({ zoom: (_factor: number) => {}, setFollow: (_follow: boolean) => {}, pan: (_center: number) => {} });
@@ -198,9 +198,16 @@ const TimelineViewport = memo(function TimelineViewport({ data, active, expanded
   useEffect(() => {
     const element = canvas.current!, ctx = element.getContext('2d');
     if (!ctx || !palette) return;
-    let disposed = false;
+    let pending: number | undefined, timer: number | undefined;
+    // Changes preempt the clock and share the next display frame.
+    const requestPaint = () => {
+      clearTimeout(timer);
+      pending ??= requestAnimationFrame(() => {
+        pending = undefined;
+        paint();
+      });
+    };
     const paint = (force = false) => {
-      if (disposed) return;
       const c = latest.current, currentTime = now();
       // Demand rows can open the same detail while the axis is folded.
       if (c.reducedMotion && c.selection) setPaintTime(currentTime);
@@ -214,11 +221,22 @@ const TimelineViewport = memo(function TimelineViewport({ data, active, expanded
       const currentFrame: TimelineFrame = { data: c.data, timed: c.timed, untimed: c.untimed, center, now: currentTime, span, width: c.width, untimedOffset: c.untimedOffset, selected: c.selection?.ids[c.selection.index], palette: c.palette!, blockSize: c.blockSize, layers: c.layers };
       frame.current = currentFrame;
       drawTimeline(ctx, currentFrame);
+      if (!c.active || c.reducedMotion || !canvasInView || !c.timed.length) return;
+
+      // Aim for half a CSS pixel per step, with at least four clock updates
+      // per second. Leave a few milliseconds for alignment to the next frame.
+      const [left, right] = timelineRange(c.width);
+      const interval = Math.min(250, span / (2 * (right - left)));
+      if (interacting.current || interval <= 8) requestPaint();
+      else timer = window.setTimeout(requestPaint, interval - 4);
     };
-    const animate = () => { paint(); animation.current = requestAnimationFrame(animate); };
-    repaint.current = paint; paint();
-    if (expanded && active && canvasInView && !reducedMotion) animation.current = requestAnimationFrame(animate);
-    return () => { disposed = true; cancelAnimationFrame(animation.current); repaint.current = () => {}; };
+    repaint.current = force => force ? paint(true) : requestPaint();
+    requestPaint();
+    return () => {
+      clearTimeout(timer);
+      if (pending !== undefined) cancelAnimationFrame(pending);
+      repaint.current = () => {};
+    };
   }, [expanded, active, reducedMotion, palette, canvasInView]);
   useEffect(() => { repaint.current(); }, [data, width, view, selection, untimedOffset, blockSize, layers]);
 
@@ -253,7 +271,7 @@ const TimelineViewport = memo(function TimelineViewport({ data, active, expanded
         }
         const domain = event.transform.rescaleX(base).domain();
         const next = { follow: false, center: anchor + (domain[0] + domain[1]) / 2, span: domain[1] - domain[0], offset: 0 };
-        latest.current.view = next; setView(next); repaint.current();
+        latest.current.view = next; setView(next);
       }).on('end.timeline', () => {
         if (quiet) return;
         if (untimedDrag) {
@@ -267,7 +285,7 @@ const TimelineViewport = memo(function TimelineViewport({ data, active, expanded
       quiet = true; anchor = next.center;
       const k = defaultSpan / next.span;
       target.call(behavior.transform, zoomIdentity.translate(plotCenter * (1 - k), 0).scale(k));
-      quiet = false; latest.current.view = next; setView(next); repaint.current();
+      quiet = false; latest.current.view = next; setView(next);
     };
     const zoomBy = (factor: number) => {
       const current = latest.current.view;

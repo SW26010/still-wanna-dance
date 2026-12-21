@@ -20,7 +20,7 @@ import (
 type delivery struct {
 	ms    [32]int
 	gates [32]chan struct{}
-	ready [32]int
+	ready readyTimes
 }
 
 func (d *delivery) drain(t *testing.T, reads *blocksched.ReadRequests, stop [2]func(), seen [32]bool, starts <-chan int) {
@@ -131,11 +131,12 @@ func (s *timesSummary) add(v [3]int, timed int) {
 	}
 }
 
+func median(x []int) int {
+	slices.Sort(x)
+	return (x[(len(x)-1)/2] + x[len(x)/2] + 1) / 2
+}
+
 func (s *timesSummary) stats(have, target int) [9]int {
-	median := func(x []int) int {
-		slices.Sort(x)
-		return (x[(len(x)-1)/2] + x[len(x)/2] + 1) / 2
-	}
 	n := len(s.both)
 	var sum int64
 	for _, x := range s.both {
@@ -162,7 +163,7 @@ func (s *pairedStats) replay(t *testing.T, input [32]int, pairs [][9]int) {
 			for k, o := range schedules(r, have) {
 				if _, ok := cache[o]; !ok {
 					d := delivery{ms: input}
-					n := runPair(t, o.r, o.lead, o.reverse, &d)
+					n := runPair(t, o.r.offsets(o.lead), o.reverse, &d)
 					if k == 4 && n != proportional(r) {
 						t.Fatal("proportional split mismatch")
 					}
@@ -194,20 +195,51 @@ func (s *pairedStats) replay(t *testing.T, input [32]int, pairs [][9]int) {
 	}
 }
 
-func TestReaderDelivery(t *testing.T) {
-	media := readMedia(t)
+type deliveryData struct {
+	SamplesMs       [][32]int
+	Delivery        map[string][][9]int
+	Under30         map[string][9]int
+	IndexComparison struct {
+		All      [][11]int
+		Under30  [][11]int
+		Before30 [][4]int
+	}
+}
+
+func readDelivery(t *testing.T) deliveryData {
+	t.Helper()
 	raw, err := os.ReadFile("../../../docs/evidence/design-review-20261220/reader-times.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var data struct {
-		SamplesMs [][32]int
-		Delivery  map[string][][9]int
-		Under30   map[string][9]int
-	}
+	var data deliveryData
 	if err := json.Unmarshal(raw, &data); err != nil {
 		t.Fatal(err)
 	}
+	if len(data.SamplesMs) != 116 || len(data.Delivery) != len(policies) {
+		t.Fatal("incomplete paired data")
+	}
+	return data
+}
+
+func (data deliveryData) assignments() [][32]int {
+	var inputs [][32]int
+	for _, row := range data.SamplesMs {
+		for swap := range 2 {
+			var input [32]int
+			for i := range 16 {
+				input[i] = row[2*i+swap]
+				input[16+i] = row[2*i+1-swap]
+			}
+			inputs = append(inputs, input)
+		}
+	}
+	return inputs
+}
+
+func TestReaderDelivery(t *testing.T) {
+	media := readMedia(t)
+	data := readDelivery(t)
 	var count int
 	for _, pair := range media.Pairs {
 		if pair[8] < 1 || pair[0] <= 0 || pair[1] <= 0 || slices.Min(pair[2:8]) < 1 || slices.Max(pair[2:8]) > 16 {
@@ -215,26 +247,19 @@ func TestReaderDelivery(t *testing.T) {
 		}
 		count += pair[8]
 	}
-	if count != 184 || len(data.SamplesMs) != 116 || len(data.Delivery) != len(policies) {
+	if count != 184 {
 		t.Fatal("incomplete paired data")
 	}
 	var sums pairedStats
 	var lateFirst int
 	synctest.Test(t, func(t *testing.T) {
-		for _, row := range data.SamplesMs {
-			for swap := range 2 {
-				var input [32]int
-				for i := range 16 {
-					input[i] = row[2*i+swap]
-					input[16+i] = row[2*i+1-swap]
-				}
-				// B starts at zero in every arm. Its first block is
-				// dispatched immediately and is due at the start.
-				if input[16] > 30000 {
-					lateFirst += count
-				}
-				sums.replay(t, input, media.Pairs)
+		for _, input := range data.assignments() {
+			// B starts at zero in every arm. Its first block is
+			// dispatched immediately and is due at the start.
+			if input[16] > 30000 {
+				lateFirst += count
 			}
+			sums.replay(t, input, media.Pairs)
 		}
 	})
 	if lateFirst != 4416 {

@@ -1,4 +1,5 @@
 {
+  "playbackRanges": {"completed": 523, "hits": 137, "hitBytes": 6314742085, "hitNonzero": 25},
   "firstGET": {
     "prefixLengths": [65, 10, 3, 6, 7, 4, 2, 0, 2, 1, 1, 2, 1, 1, 1, 2, 37],
     "orderedNonempty": 80,

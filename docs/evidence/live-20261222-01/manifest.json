@@ -1,0 +1,21 @@
+{
+  "batch": "LIVE-20261222-01",
+  "hashBasis": "git-blob",
+  "sourceRevision": "441224f7376da94864eacb37a29c0cf2ccc9d9af",
+  "executableSHA256": "9fbdea0974403659946adbad208371e4de84340c778e4f333942267254e82a99",
+  "build": "SWD.exe, Windows amd64, Go 1.27.3, development, clean checkout, default desktop build",
+  "source": "VRChat, SWD and local proxy logs, player feedback and cleanup checks",
+  "sanitization": "Relative times and selected fields only. User, room, paths, addresses, session IDs and media omitted.",
+  "files": [
+    {
+      "path": "docs/acceptance/live-acceptance-20261222-01.md",
+      "bytes": 2782,
+      "sha256": "9893ae2e794254f7ddcbfa0c8a3def383d6a9fd33fc955acc4a743abdd1dd398"
+    },
+    {
+      "path": "docs/evidence/live-20261222-01/timeline.txt",
+      "bytes": 1566,
+      "sha256": "1f2f9d483e2a1b890f25085950e772a0e09c3795b4eb8348f5a21a186e947fa1"
+    }
+  ]
+}

@@ -35,6 +35,40 @@ func TestVisitBoundariesAndPublicSample(t *testing.T) {
 	}
 }
 
+func TestPlaybackResolutionProtocols(t *testing.T) {
+	const event = "[Video Playback] Attempting to resolve URL "
+	const load = "[String Download] Attempting to load String from URL "
+	const enter = "[Behaviour] Entering Room: WannaDance\n2026.08.15 10:00:00 [Behaviour] Successfully joined room\n"
+	const retry = event + "'http://api.udon.dance/Api/Songs/play?id=42&node=cf'\n"
+	log := retry + enter + retry + retry +
+		event + "'http://api.udon.dance/Api/Songs/play?id=7'\n" +
+		event + "'https://API.UDON.DANCE/Api/Songs/play?node=nya&id=42'\n" +
+		event + "'https://other.example/Api/Songs/play?id=42'\n" +
+		event + "'http://api.udon.dance/Api/Songs/list'\n" +
+		event + "unrecognized\n" +
+		"[Video Playback] URL 'http://api.udon.dance/Api/Songs/play?id=42' resolved to 'https://other.example/file'\n" +
+		load + "'https://api.udon.dance/Api/Songs/list'\n" +
+		load + "'http://api.udon.dance/Api/Songs/list'\n" +
+		load + "'https://other.example/Api/Songs/list'\n" +
+		"[String Download] A web request exception occurred while loading string from URL 'https://api.udon.dance/Api/Songs/list'\n" +
+		"[Behaviour] OnLeftRoom\n" + retry
+	visits, err := scan(strings.NewReader(log))
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts := report(visits, 1)["all"].(map[string]any)["counts"].(map[string][5]int)
+	for key, want := range map[string]int{
+		"resolveAttempts": 7, "resolvePlayHTTP": 3, "resolvePlayHTTPS": 1,
+		"resolveOtherHTTP": 1, "resolveOtherHTTPS": 1, "resolveUnknown": 1,
+		"resolvePlayNoNode": 1, "resolvePlayCF": 2, "resolvePlayNYA": 1,
+		"catalogHTTP": 1, "catalogHTTPS": 1, "httpPlayWithHTTPSCatalog": 1,
+	} {
+		if got := counts[key][0]; got != want {
+			t.Errorf("%s = %d, want %d", key, got, want)
+		}
+	}
+}
+
 func TestPreviewAndRoomClock(t *testing.T) {
 	v := &visit{count: map[string]int{}}
 	send := func(sec int64, kind string, song int64, owner *bool, target float64, current string) {

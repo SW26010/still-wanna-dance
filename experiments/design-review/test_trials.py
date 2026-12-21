@@ -7,7 +7,8 @@ from unittest.mock import Mock
 
 from field import first_wave, late_by_slack
 from history import ewma, transfer_cost
-from ip_concurrency import MIB, compare_rounds, forecasts, paired_choices, paired_summary, transfers
+from ip_concurrency import (MIB, compare_rounds, forecasts, paired_choices, paired_summary,
+                            prefix_ms, study, throughput_pairs, transfers)
 from overlap import seconds, summarize
 from trials import INDEPENDENT, OUTPUT, SCORES, summarize as paired
 
@@ -37,6 +38,21 @@ class EvidenceTest(unittest.TestCase):
         scores = json.loads(SCORES.read_bytes())
         for scene, alias in (("stable", "independent"), ("large", "large-independent"), ("stale", "stale-independent")):
             self.assertEqual(data["independent/" + scene]["current"], scores["route/" + alias]["current"])
+
+    def test_throughput_pairs_keep_ip_and_round(self):
+        pairs = dict(throughput_pairs())
+        sweep = study("multi-ip")
+        ratios = [v for ip in ("ip1", "ip2", "ip3") for v in sweep["pairedRatios"][f"{ip}:12/4"]["values"]]
+        self.assertEqual([b / a for a, b in pairs["30 MiB 4->12"]], ratios)
+        self.assertEqual([a for a, _ in pairs["30 MiB long->12"]],
+                         sweep["arms"]["long-ip1"]["mibPerSec"]["values"])
+        self.assertEqual([b > a for a, b in pairs["96 MiB 12->16"]], [False, True, True, True, False])
+
+    def test_prefix_waits_for_gaps_and_ignores_later_offsets(self):
+        arm = {"requests": [dict(offset=MIB, startMS=1, elapsedMS=3),
+                            dict(offset=2*MIB, startMS=3, elapsedMS=50),
+                            dict(offset=0, startMS=2, elapsedMS=7)]}
+        self.assertEqual(prefix_ms(arm, 2), 9)
 
     def test_fixed_ip_pairs_and_body_overlap(self):
         def block(offset, start, first):

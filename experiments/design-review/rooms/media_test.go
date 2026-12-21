@@ -3,13 +3,16 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
+	"fmt"
 	"io"
 	"math"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -71,11 +74,12 @@ func readIndexes(t *testing.T, root string) map[string]mediaIndex {
 	return result
 }
 
-// Rows store anonymous rate bins and cumulative block counts only. No
-// resource identities, file timelines or visit order leave the machine.
+// Only anonymous rate bins, cumulative counts and relative block order
+// leave the machine. File timestamps and visit sequences stay private.
 type mediaData struct {
 	Excluded [5]int
 	Pairs    [][9]int
+	Orders   []mediaOrder
 	Coverage map[string][][8]int
 }
 
@@ -95,6 +99,34 @@ func readMedia(t *testing.T) mediaData {
 type mediaPair struct {
 	r    rates
 	a, b []float64
+}
+
+// Only the order matters while all candidates are in the window. Merge
+// 20 A blocks and 16 B blocks, breaking ties by registration (A first).
+type mediaOrder struct {
+	Need    [6]int `json:"need"`
+	Linear  string `json:"linear"`
+	Indexed string `json:"indexed"`
+	Count   int    `json:"count"`
+}
+
+func (p mediaPair) order(indexed bool) string {
+	a, b := 0, 0
+	var order [36]byte
+	for i := range order {
+		first := p.r.a*time.Duration(a) <= p.r.b*time.Duration(b)
+		if indexed {
+			first = p.a[a] <= p.b[b]
+		}
+		if b == 16 || a < 20 && first {
+			order[i] = 'A'
+			a++
+		} else {
+			order[i] = 'B'
+			b++
+		}
+	}
+	return string(order[:])
 }
 
 // The public bins suffice to check the 30-second target without the files.
@@ -133,6 +165,7 @@ func TestReaderMediaSource(t *testing.T) {
 	public, _ := publicVisits(visits)
 	got := mediaData{Coverage: map[string][][8]int{}}
 	bins := map[[8]int]int{}
+	orders := map[mediaOrder]int{}
 	var pairs []mediaPair
 	for _, v := range public {
 		for _, a := range v.plays {
@@ -160,6 +193,7 @@ func TestReaderMediaSource(t *testing.T) {
 						key[3+i*2], _ = slices.BinarySearch(pair.b, target)
 					}
 					bins[key]++
+					orders[mediaOrder{Need: [6]int(key[2:]), Linear: pair.order(false), Indexed: pair.order(true)}]++
 				}
 			}
 		}
@@ -174,6 +208,13 @@ func TestReaderMediaSource(t *testing.T) {
 		got.Pairs = append(got.Pairs, row)
 	}
 	slices.SortFunc(got.Pairs, func(a, b [9]int) int { return slices.Compare(a[:], b[:]) })
+	for order, n := range orders {
+		order.Count = n
+		got.Orders = append(got.Orders, order)
+	}
+	slices.SortFunc(got.Orders, func(a, b mediaOrder) int {
+		return cmp.Or(slices.Compare(a.Need[:], b.Need[:]), strings.Compare(a.Linear, b.Linear), strings.Compare(a.Indexed, b.Indexed))
+	})
 	synctest.Test(t, func(t *testing.T) {
 		// Identical priorities give FIFO within the playback tier.
 		firstA, firstB := admitted(t, rates{}, 0, false), admitted(t, rates{}, 0, true)
@@ -219,5 +260,160 @@ func TestReaderMediaSource(t *testing.T) {
 	t.Logf("eligible %d, anonymous bins %d", len(pairs), len(bins))
 	if !reflect.DeepEqual(got, readMedia(t)) {
 		t.Fatal("MP4 coverage or frequency table changed")
+	}
+}
+
+// All blocks start in the window. Replacing absolute timestamps by
+// their ranks keeps every comparison, after dropping A's cached prefix.
+func rankOffsets(t *testing.T, order string, have int) [32]time.Duration {
+	if strings.Count(order, "A") != 20 || strings.Count(order, "B") != 16 || len(order) != 36 {
+		t.Fatal("invalid order")
+	}
+	var offsets [32]time.Duration
+	a, b := -have, 16
+	for i, reader := range order {
+		if reader == 'A' {
+			if a >= 0 && a < 16 {
+				offsets[a] = time.Duration(i) * time.Millisecond
+			}
+			a++
+		} else {
+			offsets[b] = time.Duration(i) * time.Millisecond
+			b++
+		}
+	}
+	return offsets
+}
+
+type comparison struct{ linear, indexed []int }
+
+func (c *comparison) add(linear, indexed, count int) {
+	for range count {
+		c.linear = append(c.linear, linear)
+		c.indexed = append(c.indexed, indexed)
+	}
+}
+
+// Count both 30-second prefixes delivered before the earliest possible
+// GET expiry.
+func (c comparison) before30(have int) [4]int {
+	row := [4]int{have}
+	for i, a := range c.linear {
+		b := c.indexed[i]
+		switch {
+		case a < 30000 && b < 30000:
+			row[1]++
+		case a < 30000:
+			row[2]++
+		case b < 30000:
+			row[3]++
+		}
+	}
+	return row
+}
+
+func (c comparison) stats(have, target int) [11]int {
+	earlier, later, gained, lost := 0, 0, 0, 0
+	var sum int64
+	for i, a := range c.linear {
+		delta := a - c.indexed[i]
+		sum += int64(delta)
+		if delta > 0 {
+			earlier++
+			if delta > 1000 {
+				gained++
+			}
+		} else if delta < 0 {
+			later++
+			if delta < -1000 {
+				lost++
+			}
+		}
+	}
+	n := len(c.linear)
+	return [11]int{have, target, median(slices.Clone(c.linear)), median(slices.Clone(c.indexed)), earlier, n - earlier - later, later,
+		int(math.Round(1000 * float64(sum) / float64(n))), gained, lost, max(slices.Max(c.linear), slices.Max(c.indexed))}
+}
+
+// Both arms use the real scheduler. The indexed arm knows the MP4
+// presentation order before its first transfer, at zero acquisition cost.
+func TestReaderIndexedDelivery(t *testing.T) {
+	media, data := readMedia(t), readDelivery(t)
+	for _, have := range []int{0, 2, 4} {
+		t.Run(fmt.Sprintf("A%dMiB", have), func(t *testing.T) {
+			checkIndexedDelivery(t, media, data, have)
+		})
+	}
+}
+
+func checkIndexedDelivery(t *testing.T, media mediaData, data deliveryData, have int) {
+	inputs := data.assignments()
+	j := have / 2
+	want := data.IndexComparison
+	if len(want.All) != 9 || len(want.Under30) != 9 || len(want.Before30) != 3 {
+		t.Fatal("missing MP4 timing summary")
+	}
+	var all, under30 [3]comparison
+	var hits, best [3]int
+	changed := 0
+	synctest.Test(t, func(t *testing.T) {
+		for _, p := range media.Orders {
+			if p.Count <= 0 || slices.Min(p.Need[:]) < 1 || slices.Max(p.Need[:]) > 16 {
+				t.Fatal("invalid order frequency or block count")
+			}
+			linear, indexed := rankOffsets(t, p.Linear, have), rankOffsets(t, p.Indexed, have)
+			for k, input := range inputs {
+				a, b := delivery{ms: input}, delivery{ms: input}
+				n, m := runPair(t, linear, false, &a), runPair(t, indexed, false, &b)
+				if k == 0 && n != m {
+					changed += p.Count
+				}
+				shortProfile := slices.Max(input[:]) < 30000
+				for i := range 3 {
+					x, y := max(0, p.Need[2*i]-have), p.Need[2*i+1]
+					if k == 0 {
+						if n >= x && 16-n >= y {
+							hits[i] += p.Count
+						}
+						if m >= x && 16-m >= y {
+							best[i] += p.Count
+						}
+					}
+					u, v := a.ready.by(x, y)[2], b.ready.by(x, y)[2]
+					// For 10 and 20 seconds the indexed order also hits
+					// the lower bound with every required block started at once.
+					floor := slices.Max(input[16 : 16+y])
+					if x > 0 {
+						floor = max(floor, slices.Max(input[:x]))
+					}
+					if u < floor || v < floor || i < 2 && v != floor {
+						t.Fatal("indexed replay missed the simultaneous-start bound")
+					}
+					all[i].add(u, v, p.Count)
+					if shortProfile {
+						under30[i].add(u, v, p.Count)
+					}
+				}
+			}
+		}
+	})
+	t.Logf("A has %d blocks, changed splits: %d, joint targets: %v vs %v", have, changed, hits, best)
+	if got := all[2].before30(have); got != want.Before30[j] {
+		t.Errorf("30-second prefixes before the cutoff: %v", got)
+	}
+	for i := range 3 {
+		if len(all[i].linear) != 184*116*2 || len(under30[i].linear) != 184*68*2 {
+			t.Fatal("incomplete MP4 comparison")
+		}
+		if hits[i] != media.Coverage["swd"][j][i+2] || best[i] != media.Coverage["bestWithIndex"][j][i+2] {
+			t.Fatal("first wave differs from original MP4 coverage")
+		}
+		target := 10 * (i + 1)
+		if got := all[i].stats(have, target); got != want.All[3*j+i] {
+			t.Errorf("MP4 comparison changed: %v", got)
+		}
+		if got := under30[i].stats(have, target); got != want.Under30[3*j+i] {
+			t.Errorf("MP4 comparison changed for short profiles: %v", got)
+		}
 	}
 }

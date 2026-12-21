@@ -1,0 +1,379 @@
+{
+  "scan": {
+    "matched": 10152,
+    "progressive": 10030,
+    "blocksAfterFirst": 439406,
+    "strictAfterFirst": 10030,
+    "sameOpeningWindow": 10024,
+    "blocksOnlyLinear": 1,
+    "blocksOnlyIndexed": 10
+  },
+  "cohort": {
+    "segments": 404,
+    "handoffs": 4121,
+    "playedInterior": 3717,
+    "distinctTargetSongs": 1449,
+    "blocksFor20s": {
+      "linearTooFew": 844,
+      "same": 2346,
+      "linearTooMany": 931
+    }
+  },
+  "columns": [
+    "linear",
+    "onlyLinear",
+    "onlyIndexed"
+  ],
+  "rows": [
+    {
+      "mbps": 2,
+      "seconds": 500,
+      "handoffsWithDifferentBytes": 7,
+      "first": [
+        3237,
+        0,
+        0
+      ],
+      "10s": [
+        3152,
+        0,
+        0
+      ],
+      "20s": [
+        3073,
+        0,
+        0
+      ],
+      "30s": [
+        2993,
+        0,
+        0
+      ],
+      "full": [
+        1621,
+        0,
+        0
+      ],
+      "behind": [
+        680,
+        0,
+        0
+      ]
+    },
+    {
+      "mbps": 2.5,
+      "seconds": 500,
+      "handoffsWithDifferentBytes": 5,
+      "first": [
+        4026,
+        0,
+        0
+      ],
+      "10s": [
+        4012,
+        0,
+        0
+      ],
+      "20s": [
+        3972,
+        0,
+        0
+      ],
+      "30s": [
+        3903,
+        0,
+        0
+      ],
+      "full": [
+        2974,
+        0,
+        0
+      ],
+      "behind": [
+        48,
+        0,
+        0
+      ]
+    },
+    {
+      "mbps": 4,
+      "seconds": 500,
+      "handoffsWithDifferentBytes": 3,
+      "first": [
+        4107,
+        0,
+        0
+      ],
+      "10s": [
+        4095,
+        0,
+        0
+      ],
+      "20s": [
+        4095,
+        0,
+        0
+      ],
+      "30s": [
+        4092,
+        0,
+        0
+      ],
+      "full": [
+        3884,
+        0,
+        0
+      ],
+      "behind": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "mbps": 10,
+      "seconds": 500,
+      "handoffsWithDifferentBytes": 0,
+      "first": [
+        4121,
+        0,
+        0
+      ],
+      "10s": [
+        4111,
+        0,
+        0
+      ],
+      "20s": [
+        4104,
+        0,
+        0
+      ],
+      "30s": [
+        4098,
+        0,
+        0
+      ],
+      "full": [
+        4083,
+        0,
+        0
+      ],
+      "behind": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "mbps": 50,
+      "seconds": 500,
+      "handoffsWithDifferentBytes": 0,
+      "first": [
+        4121,
+        0,
+        0
+      ],
+      "10s": [
+        4120,
+        0,
+        0
+      ],
+      "20s": [
+        4118,
+        0,
+        0
+      ],
+      "30s": [
+        4116,
+        0,
+        0
+      ],
+      "full": [
+        4097,
+        0,
+        0
+      ],
+      "behind": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "mbps": 2.5,
+      "seconds": 100,
+      "handoffsWithDifferentBytes": 2594,
+      "first": [
+        3971,
+        1,
+        0
+      ],
+      "10s": [
+        3942,
+        2,
+        0
+      ],
+      "20s": [
+        3883,
+        0,
+        0
+      ],
+      "30s": [
+        3783,
+        0,
+        0
+      ],
+      "full": [
+        81,
+        1,
+        6
+      ],
+      "behind": [
+        102,
+        0,
+        0
+      ]
+    },
+    {
+      "mbps": 2.5,
+      "seconds": 200,
+      "handoffsWithDifferentBytes": 1768,
+      "first": [
+        4018,
+        0,
+        0
+      ],
+      "10s": [
+        4002,
+        0,
+        0
+      ],
+      "20s": [
+        3960,
+        1,
+        0
+      ],
+      "30s": [
+        3886,
+        1,
+        0
+      ],
+      "full": [
+        788,
+        0,
+        37
+      ],
+      "behind": [
+        53,
+        0,
+        0
+      ]
+    },
+    {
+      "mbps": 2.5,
+      "seconds": 300,
+      "handoffsWithDifferentBytes": 157,
+      "first": [
+        4026,
+        0,
+        0
+      ],
+      "10s": [
+        4011,
+        0,
+        0
+      ],
+      "20s": [
+        3970,
+        0,
+        0
+      ],
+      "30s": [
+        3900,
+        0,
+        0
+      ],
+      "full": [
+        2785,
+        4,
+        5
+      ],
+      "behind": [
+        48,
+        0,
+        0
+      ]
+    },
+    {
+      "mbps": 2.5,
+      "seconds": 400,
+      "handoffsWithDifferentBytes": 14,
+      "first": [
+        4026,
+        0,
+        0
+      ],
+      "10s": [
+        4012,
+        0,
+        0
+      ],
+      "20s": [
+        3972,
+        0,
+        0
+      ],
+      "30s": [
+        3902,
+        0,
+        0
+      ],
+      "full": [
+        2956,
+        0,
+        0
+      ],
+      "behind": [
+        48,
+        0,
+        0
+      ]
+    },
+    {
+      "mbps": 2.5,
+      "seconds": 600,
+      "handoffsWithDifferentBytes": 4,
+      "first": [
+        4026,
+        0,
+        0
+      ],
+      "10s": [
+        4012,
+        0,
+        0
+      ],
+      "20s": [
+        3972,
+        0,
+        0
+      ],
+      "30s": [
+        3903,
+        0,
+        0
+      ],
+      "full": [
+        2981,
+        0,
+        0
+      ],
+      "behind": [
+        48,
+        0,
+        0
+      ]
+    }
+  ]
+}

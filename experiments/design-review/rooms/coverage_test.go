@@ -53,14 +53,23 @@ func readCoverage(t *testing.T) coverageData {
 	return data
 }
 
+func (r rates) offsets(lead time.Duration) [32]time.Duration {
+	var offsets [32]time.Duration
+	for j := range 16 {
+		offsets[j] = lead + r.a*time.Duration(j)
+		offsets[16+j] = r.b * time.Duration(j)
+	}
+	return offsets
+}
+
+func admitted(t *testing.T, r rates, lead time.Duration, reverse bool) int {
+	return runPair(t, r.offsets(lead), reverse, nil)
+}
+
 // Fill the ordinary slots before either GET registers. The two waiting
 // readers secure their first missing blocks. Release the background jobs
 // together and count the contiguous prefixes admitted by the real scheduler.
-func admitted(t *testing.T, r rates, lead time.Duration, reverse bool) int {
-	return runPair(t, r, lead, reverse, nil)
-}
-
-func runPair(t *testing.T, r rates, lead time.Duration, reverse bool, replay *delivery) int {
+func runPair(t *testing.T, offsets [32]time.Duration, reverse bool, replay *delivery) int {
 	t.Helper()
 	s := blocksched.New(blocksched.Config{SoftLimit: 16})
 	defer s.Close()
@@ -105,17 +114,13 @@ func runPair(t *testing.T, r rates, lead time.Duration, reverse bool, replay *de
 	var stop [2]func()
 	for _, reader := range order {
 		for j := range 16 {
-			offset := r.b * time.Duration(j)
-			if reader == 0 {
-				offset = lead + r.a*time.Duration(j)
-			}
 			id := 16*reader + j
 			var gate chan struct{}
 			if replay != nil {
 				gate = make(chan struct{})
 				replay.gates[id] = gate
 			}
-			schedule(id, offset, gate)
+			schedule(id, offsets[id], gate)
 		}
 		stop[reader] = reads.Wait(t.Context(), int64(16*reader))
 	}

@@ -1,4 +1,4 @@
-"""Check the first GET dispatches and missing-read admissions in archived SWD logs."""
+"""Check playback delivery, first GET dispatches and missing reads in archived SWD logs."""
 import argparse
 from collections import Counter, defaultdict
 from datetime import date, datetime
@@ -7,11 +7,35 @@ from pathlib import Path
 from statistics import median
 
 from history import DATA
+from queue_delivery import parse_range
 from recovery import MIB, TIME, read_logs
 
 OUTPUT = DATA / "scheduling.json"
 TIMINGS = DATA / "reader-times.json"
 EVENTS = {b"block_schedule", b"playback_timing", b"prefetch_started", b"request_finished"}
+
+
+def playback_ranges(sessions):
+    """Measure completed player responses, not unique files or upstream savings."""
+    seen = set()
+    hits = hit_bytes = nonzero = 0
+    for session, rows in sessions.items():
+        for t, e in rows:
+            if (e["event_name"] != "request_finished"
+                    or e["host"] != "api.udon.dance" or e["path"] != "/Api/Songs/play"):
+                continue
+            span = parse_range(t, e)
+            if span is None:
+                continue
+            key = session, e["service_id"], e["request_id"]
+            if key in seen:
+                raise ValueError("Duplicate playback response")
+            seen.add(key)
+            if span.hit:
+                hits += 1
+                hit_bytes += span.hi - span.lo
+                nonzero += span.lo > 0
+    return dict(completed=len(seen), hits=hits, hitBytes=hit_bytes, hitNonzero=nonzero)
 
 
 def prefixes(events):
@@ -149,7 +173,8 @@ def extract(root):
                         lag = t - datetime.fromisoformat(e["wait_since"]).timestamp()*1000
                         full.append([round(lag, 1), *at_limit(jobs, i, active)])
                 active.add(key)
-    data = dict(firstGET=dict(prefixLengths=[lengths[n] for n in range(17)],
+    data = dict(playbackRanges=playback_ranges(sessions),
+                firstGET=dict(prefixLengths=[lengths[n] for n in range(17)],
                              orderedNonempty=ordered, fromZeroNonempty=from_zero),
                 started=starts, blocking=blocking, aboveOpen=sorted(map(list, bypass.items())),
                 at16=dict(columns=["waitToDispatchMs", "outcome", "readableOrTerminationMs", "firstOtherFinishAfterStartMs"],
@@ -158,6 +183,7 @@ def extract(root):
 
 
 def report(data):
+    print("Completed player ranges at the play API:", data["playbackRanges"])
     span = data["firstGET"]
     counts = span["prefixLengths"]
     n = sum(counts[1:])

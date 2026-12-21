@@ -1,9 +1,29 @@
 import unittest
 
-from scheduling import MIB, at_limit, prefixes, service_times, time_matrix
+from scheduling import MIB, at_limit, playback_ranges, prefixes, service_times, time_matrix
 
 
 class SchedulingTest(unittest.TestCase):
+    def test_playback_ranges_count_delivered_bytes_at_the_api(self):
+        hit = dict(event_name="request_finished", service_id="gateway", request_id="1",
+                   host="api.udon.dance", path="/Api/Songs/play", method="GET", status="206",
+                   outcome="completed", cache="HIT", content_range='"bytes 2-5/8"', bytes="4",
+                   content_length="4", user_agent='"NSPlayer/12.00"', elapsed="1s")
+        miss = dict(hit, request_id="2", cache="MISS")
+
+        def measure(*requests):
+            return playback_ranges({"session": list(enumerate(requests))})
+
+        self.assertEqual(measure(hit, miss, dict(hit, outcome="canceled"),
+                                 dict(hit, status="304"), dict(hit, host="other.example"),
+                                 dict(hit, path="/media/preview"), dict(hit, user_agent="browser")),
+                         dict(completed=2, hits=1, hitBytes=4, hitNonzero=1))
+        for invalid in (dict(hit, bytes="3"), dict(hit, content_length="5"),
+                        dict(hit, content_range='"bytes 2-5/5"')):
+            self.assertEqual(measure(invalid)["completed"], 0)
+        with self.assertRaises(ValueError):
+            measure(hit, hit)
+
     def test_readable_time_excludes_cleanup_even_when_an_old_slot_finishes_first(self):
         key = f"new/{40*MIB}/1"
         start = dict(event="started", block_key=key, active="16", work_bytes=str(MIB))

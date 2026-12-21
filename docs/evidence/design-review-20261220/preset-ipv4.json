@@ -1,0 +1,96 @@
+{
+  "selectionDate": "2026-11-27",
+  "timeZone": "Asia/Shanghai",
+  "source": "internal/upstreamnet/udon_ipv4.go",
+  "rosterSHA256": "f90ff86b360d93fb9efbb49d0b3834c2b1d8a2faa146a84eb526622af36ca77a",
+  "rosterEncoding": "IPv4 in numeric order, one dotted-decimal address per ASCII line, LF including the last line",
+  "defaults": {
+    "selectedIPv4": 1000,
+    "existingIPv4": 14,
+    "existingIPv6": 2,
+    "addressesBeforeDNS": 1016
+  },
+  "video": {
+    "plannedIPv4Prefixes": 15,
+    "plannedIPv4": 1524736,
+    "bytesPerBlock": 1048576,
+    "success": "HTTP 206, requested range matched and full block read. Count one final result per IP per batch, including rechecks.",
+    "measurement": "Connection start to last byte, seconds. Minimum throughput in each batch is 0.5 MiB/s.",
+    "batches": [
+      {
+        "period": "2026-11-25 through 10:00",
+        "attempted": 243831,
+        "pendingAtCutoff": 876,
+        "complete": 94108,
+        "selectedViaRecheck": 0
+      },
+      {
+        "period": "2026-11-25 to 2026-11-27",
+        "attempted": 1524736,
+        "pendingAtCutoff": 0,
+        "complete": 562403,
+        "selectedViaRecheck": 16
+      }
+    ],
+    "completeInBoth": 89081,
+    "metSpeedFloorInBoth": 30012,
+    "distinct24AtSpeedFloor": 2290
+  },
+  "selection": {
+    "withEndpointRecordsAtSpeedFloor": 2639,
+    "eligibleAfterExclusions": 2394,
+    "distinctEligible24": 2118,
+    "validPlaybackRedirectWithin2sAmongSelected": 1000,
+    "rule": "Keep the original 200. Fill 800 places in tier order, then descending lower video throughput, breaking ties by ascending IPv4 number. At most one address per /24 in the selected 1000.",
+    "catalogTiers": [
+      {
+        "result": "validated within 8 s",
+        "eligible": 813,
+        "first": 200,
+        "added": 613,
+        "selected": 813
+      },
+      {
+        "result": "validated after 8 s",
+        "eligible": 68,
+        "first": 0,
+        "added": 52,
+        "selected": 52
+      },
+      {
+        "result": "TLS and HTTP 200, then body timeout",
+        "eligible": 1513,
+        "first": 0,
+        "added": 135,
+        "selected": 135
+      }
+    ],
+    "completeCatalogEligible": 881,
+    "completeCatalogDistinct24": 865,
+    "selectedDistinct24": 1000,
+    "selectedDistinct20": 160
+  },
+  "followUp": {
+    "firstDay": "2026-11-28",
+    "lastDay": "2026-12-07",
+    "filter": "Business video downloads only. 1 MiB read, no network failure flag. Excludes independent measurements. Quantiles by nearest rank over full-block records.",
+    "observedAddresses": 1000,
+    "fullBlocks": 14299,
+    "p50Seconds": 4.558471,
+    "p90Seconds": 12.889765,
+    "byCatalogTier": [
+      {
+        "observedAddresses": 813,
+        "fullBlocks": 11593
+      },
+      {
+        "observedAddresses": 52,
+        "fullBlocks": 690
+      },
+      {
+        "observedAddresses": 135,
+        "fullBlocks": 2016
+      }
+    ]
+  }
+}

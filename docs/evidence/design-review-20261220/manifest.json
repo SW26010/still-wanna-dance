@@ -90,6 +90,12 @@
       "sha256": "d0ffa34dc9c52c528be12cc4c11e90797cb593f8c7775edebe4033a9787aa8c3"
     },
     {
+      "name": "preset-ipv4.json",
+      "source": "Two November 2026 video measurement batches, playback and catalog results, and full-block business downloads from 28 November to 7 December. Aggregate counts and duration quantiles plus the digest of the public roster. No request or address records.",
+      "bytes": 2925,
+      "sha256": "166f6c8bb13f8c65cb706e2fbd52faf50bc31c7d3c763eb5a53bfa3abf267860"
+    },
+    {
       "name": "queue-delivery.json",
       "source": "SWD logs from December 1-19. Per-session counts, position and dispatch lead groups for queued blocks later covered by completed 206 responses. No resource or session keys.",
       "bytes": 2002,

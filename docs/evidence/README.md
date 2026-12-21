@@ -18,6 +18,8 @@ Fluent UI 迁移已替代旧引导布局；浏览器验证记录见[UI 验证](.
 
 [领先线路退化与重试接手](../validation/route-recovery.md)对照同块公网测量与调试日志，列出可按任务确认的交付和时间唯一匹配的串行链。[分日汇总与相对计时](design-review-20261220/recovery.json) · [八批同步首块的匿名矩阵](design-review-20261220/cold.json)
 
+[1,000 个内置 IPv4 的来源](../research/direct-preset-ipv4.md)说明筛选过程。两批测量、接口结果和入选名单已逐地址核对。[公开附件](design-review-20261220/preset-ipv4.json)仅含筛选汇总、后续业务下载统计及入选名单的 SHA-256 摘要。
+
 2026-12-17 [切歌时提前返回 MP4 响应头的实机对照](../acceptance/live-acceptance-20261217-02.md)记录两次串歌复现、播放器缓存校验和旧歌正文延迟的对照。[时间线](live-20261217-02/timeline.txt)、[解析器](live-20261217-02/resolver.txt)、[构建差异](live-20261217-02/overlay.patch)与[清单](live-20261217-02/manifest.json)
 
 2026-12-17 [切歌后旧歌解析晚到与网关重新接入](../acceptance/live-acceptance-20261217-01.md)核对 4827 与 5220 的解析顺序、实际播放器请求、单次刷新、首次替换 hosts 失败，以及新回环地址上的两首正常播放。[时间线](live-20261217-01/timeline.txt)与[清单](live-20261217-01/manifest.json)

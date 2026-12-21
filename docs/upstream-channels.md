@@ -65,7 +65,7 @@ Monitor 记录清单和播放地址的实际执行协议。业务下载、手动
 
 直连 Transport 固定目标 IP，但保留原 URL、HTTP Host、TLS SNI 和证书校验。候选仅允许自己的主机；禁止重定向悄悄变成另一条通道。请求和建立新连接前检查 IP 是否仍在当前直连候选池中。仅由 DNS 提供的地址到期时，通过共享解析器重新确认同一 IP。已建立连接和进行中的响应不因 TTL 到期被取消。
 
-直连的 `play.udon.dance`、`api.udon.dance:443` 和 `http://api.udon.dance/Api/Songs/play` 提供[预制 IP](../internal/upstreamnet/dns_pool.go)。各入口的有效 DNS 地址与预制地址按 IP 去重，同一个 IP 在该入口保留同一份观测。DNS 租约到期后，预制地址仍可用于对应入口。三个入口使用同一份预制地址，默认列表合并了原有 IPv4、IPv6 和[1,000 个按视频测速及接口响应记录筛选的 IPv4](../internal/upstreamnet/udon_ipv4.go)。用户可以在配置文件中用 `directPresetIPs` 整份替换列表，详见[配置生命周期](settings-lifecycle.md#直连预制-ip)。清单和播放地址分别按各自的探测结果选路，资源池使用视频块观测。Monitor 的探测名额与评分均独立于地址来源。
+直连的 `play.udon.dance`、`api.udon.dance:443` 和 `http://api.udon.dance/Api/Songs/play` 提供[预制 IP](../internal/upstreamnet/dns_pool.go)。各入口的有效 DNS 地址与预制地址按 IP 去重，同一个 IP 在该入口保留同一份观测。DNS 租约到期后，预制地址仍可用于对应入口。三个入口共用一份预制地址。默认列表含 **1,016 个地址**，由原有的 14 个 IPv4、2 个 IPv6 和[另外 1,000 个 IPv4](../internal/upstreamnet/udon_ipv4.go)组成。[筛选记录](research/direct-preset-ipv4.md)列出两批视频测量、接口校验和网段去重的结果。用户可以在配置文件中用 `directPresetIPs` 整份替换列表，详见[配置生命周期](settings-lifecycle.md#直连预制-ip)。清单和播放地址分别按各自的探测结果选路，资源池使用视频块观测。Monitor 的探测名额与评分均独立于地址来源。
 
 曲库刷新和统一检测读取歌曲清单时，按各条已验证线路的权重抽取首路，失败后按余下线路原有顺序尝试，每次重新读取并完整校验，总共最多三条。没有有效观测时，两者在自身期限内等待同一轮抽样，直接使用首份通过完整校验的清单。普通拨号继续使用 DNS 结果。
 

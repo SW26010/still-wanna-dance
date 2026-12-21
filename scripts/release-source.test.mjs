@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { pathToFileURL } from 'node:url';
 import { withTemp, run, jsonStream, safePath, cleanRevision, createSource, extractSource, verifyBundle, readJSON, writeJSON, rebuild, checkExecutable, supplementalInputs, desktopBuildFlags, goEnv, filesUnder, sha256, withMihomo } from './release-source.mjs';
 import { checkBuildMetadata } from './build-info.mjs';
+import { repositoryId } from './repository.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 test('temporary cleanup errors retain the original build diagnostic', async t => {
@@ -39,9 +40,9 @@ function fixture(temp) {
     const dest = path.join(root, name); fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, text);
   }
   fs.copyFileSync(path.join(here, 'release-source.mjs'), path.join(root, 'scripts/release-source.mjs'));
-  for(const name of ['webui-source.mjs','dashboard-source.mjs','fetch-source-input.mjs','npm-source.mjs','check-webui.mjs','build-info.mjs','build-desktop.mjs','go-patches.mjs','archive-source.ps1'])fs.copyFileSync(path.join(here,name),path.join(root,'scripts',name));
+  for(const name of ['webui-source.mjs','dashboard-source.mjs','fetch-source-input.mjs','npm-source.mjs','check-webui.mjs','build-info.mjs','repository.mjs','build-desktop.mjs','go-patches.mjs','archive-source.ps1'])fs.copyFileSync(path.join(here,name),path.join(root,'scripts',name));
   fs.mkdirSync(path.join(root, 'internal/buildinfo'), {recursive:true});
-  for (const file of ['buildinfo.go', 'standard.go', 'mihomo.go']) fs.copyFileSync(path.join(here, '../internal/buildinfo', file), path.join(root, 'internal/buildinfo', file));
+  for (const file of ['buildinfo.go', 'standard.go', 'mihomo.go', 'repository.go', 'repository.json']) fs.copyFileSync(path.join(here, '../internal/buildinfo', file), path.join(root, 'internal/buildinfo', file));
   fs.writeFileSync(path.join(root, 'cmd/still-wanna-dance-console/main.go'), 'package main\nimport ("encoding/json"; "os"; "still-wanna-dance/internal/buildinfo")\nfunc main() { json.NewEncoder(os.Stdout).Encode(buildinfo.Current()) }\n');
   fs.copyFileSync(path.join(here, '../.gitattributes'), path.join(root, '.gitattributes'));
   run('git', ['init', '--quiet'], root);
@@ -100,12 +101,17 @@ test('complete source archive rebuilds without Git metadata or populated Go cach
   const manifestFile = path.join(bundle, 'source-manifest.json');
   const original = readJSON(manifestFile);
   assert.equal(original.schemaVersion, 3);
+  assert.equal(original.repositoryId, repositoryId);
+  writeJSON(manifestFile, { ...original, files: original.files.filter(f => f.path !== 'source/scripts/repository.mjs') });
+  assert.throws(() => verifyBundle(bundle), /Missing source input: scripts\/repository/);
+  writeJSON(manifestFile, { ...original, repositoryId: '0' });
+  assert.throws(() => verifyBundle(bundle), /source identity/);
   assert.doesNotMatch(fs.readFileSync(path.join(bundle,'BUILD.txt'),'utf8'),/frontend-store|offline.*pnpm/);
   assert.equal(original.productionFlags.portable[0], '-tags=no_easytier');
   assert.equal(original.productionFlags['portable-with-mihomo'][0], '-tags=no_easytier,with_mihomo');
   writeJSON(manifestFile, { ...original, productionFlags: { portable: original.productionFlags.portable } });
   assert.throws(() => verifyBundle(bundle), /source identity/);
-  writeJSON(manifestFile, { ...original, schemaVersion: 1, productionFlags: original.productionFlags.portable, tag: 'v1.02.3' });
+  writeJSON(manifestFile, { ...original, schemaVersion: 1, repositoryId: undefined, productionFlags: original.productionFlags.portable, tag: 'v1.02.3' });
   assert.equal(verifyBundle(bundle).tag, 'v1.02.3', 'existing manifests retain their original tag grammar');
   assert.throws(() => rebuild({ bundle, variant: withMihomo, output: output + '.other' }), /Variant unavailable/);
   const { goPatches: omittedPatchIdentity, ...withoutPatchIdentity } = original;
@@ -139,6 +145,7 @@ test('v2 frontend source still requires registry metadata for cold-cache policy 
     const file = path.join(bundle, name); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, content);
   }
   manifest.schemaVersion = 2;
+  delete manifest.repositoryId;
   manifest.frontend = { packageManager: 'pnpm@11.25.0', store: 'frontend-store' };
   const saveManifest = () => {
     manifest.files = filesUnder(bundle).filter(p => p !== 'source-manifest.json').map(p => ({ path: p, bytes: fs.statSync(path.join(bundle, p)).size, sha256: sha256(path.join(bundle, p)) }));

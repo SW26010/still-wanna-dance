@@ -13,9 +13,9 @@ import { fetchSources } from './fetch-source-input.mjs';
 import { collectDashboard, verifyDashboardBundle } from './dashboard-source.mjs';
 import { assetTag, identityFlags, versionTag } from './build-info.mjs';
 import { runGo, mihomoPatch, patchManifest, readPatchedModule } from './go-patches.mjs';
+import { matchesRepository, repository, repositoryId } from './repository.mjs';
 
 export const desktopEntry = './cmd/still-wanna-dance-console';
-export const repository = 'SW26010/still-wanna-dance';
 export const standard = { kind: 'portable', withMihomo: false, tags: 'no_easytier' };
 export const withMihomo = { kind: 'portable-with-mihomo', withMihomo: true, tags: 'no_easytier,with_mihomo' };
 export const variants = [standard, withMihomo];
@@ -23,7 +23,7 @@ const productionFlags = variant => ['-tags=' + variant.tags, '-trimpath', '-mod=
 const variantFlags = Object.fromEntries(variants.map(v => [v.kind, productionFlags(v)]));
 export function desktopBuildFlags(identity, variant = standard) {
   const flags = productionFlags(variant);
-  flags[flags.length - 1] += ' ' + identityFlags(identity);
+  flags[flags.length - 1] += ' ' + identityFlags({ repository, ...identity });
   return flags;
 }
 export function run(command, args, cwd, env = {}, options = {}) {
@@ -248,7 +248,7 @@ Only the Mihomo edition embeds the unmodified zashboard no-fonts ZIP.
 dashboard/source/ contains the pinned upstream source and build scripts.
 The project archive omits historical experiments/ and docs/evidence/.
 `);
-    const manifest = { schemaVersion: 3, tag, revision, repository, target: 'windows/amd64', toolchain, entry: desktopEntry, productionFlags: variantFlags, modules, goPatches: patchManifest(source, modules), supplementalInputs: extras, frontend, dashboard,
+    const manifest = { schemaVersion: 3, tag, revision, repository, repositoryId, target: 'windows/amd64', toolchain, entry: desktopEntry, productionFlags: variantFlags, modules, goPatches: patchManifest(source, modules), supplementalInputs: extras, frontend, dashboard,
       files: filesUnder(bundle).map(p => ({ path: p, bytes: fs.statSync(safePath(bundle, p)).size, sha256: sha256(safePath(bundle, p)) })) };
     writeJSON(path.join(bundle, 'source-manifest.json'), manifest);
     verifyBundle(bundle);
@@ -266,7 +266,7 @@ export function verifyBundle(bundle) {
   // Historical bundles predate strict SemVer. New builds pass cleanRevision first.
   const legacyTag = /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
   const flags = m.schemaVersion === 1 ? productionFlags(standard) : variantFlags;
-  if (![1, 2, 3].includes(m.schemaVersion) || !/^[a-f0-9]{40}$/.test(m.revision) || !(versionTag.test(m.tag) || m.schemaVersion < 3 && legacyTag.test(m.tag)) || !/^go\d+\.\d+/.test(m.toolchain) || m.repository !== repository || m.entry !== desktopEntry || m.target !== 'windows/amd64' || JSON.stringify(m.productionFlags) !== JSON.stringify(flags)) throw Error('Invalid corresponding-source identity');
+  if (![1, 2, 3].includes(m.schemaVersion) || !/^[a-f0-9]{40}$/.test(m.revision) || !(versionTag.test(m.tag) || m.schemaVersion < 3 && legacyTag.test(m.tag)) || !/^go\d+\.\d+/.test(m.toolchain) || !matchesRepository(m) || m.entry !== desktopEntry || m.target !== 'windows/amd64' || JSON.stringify(m.productionFlags) !== JSON.stringify(flags)) throw Error('Invalid corresponding-source identity');
   const seen = new Set();
   for (const f of m.files) {
     const full = safePath(bundle, f.path);
@@ -282,6 +282,12 @@ export function verifyBundle(bundle) {
   if (!seen.has('BUILD.txt')) throw Error('Missing build instructions');
   const source = path.join(bundle, 'source');
   const legacy = m.schemaVersion < 3;
+  if (!legacy) {
+    for (const name of ['scripts/repository.mjs', 'internal/buildinfo/repository.go', 'internal/buildinfo/repository.json']) {
+      if (!seen.has('source/' + name)) throw Error('Missing source input: ' + name);
+    }
+    if (readJSON(path.join(source, 'internal/buildinfo/repository.json')).id !== m.repositoryId) throw Error('Source repository ID mismatch');
+  }
   if (seen.has('source/webui/package.json') || m.frontend) {
     const pkg = readJSON(path.join(source, 'webui/package.json'));
     if (m.frontend?.packageManager !== pkg.packageManager) throw Error('Missing frontend package manager');
@@ -394,7 +400,7 @@ export function rebuildVariants(bundle, builds, buildCache) {
     if (manifest.schemaVersion < 3) rebuildLegacyFrontend(source, bundle, temp);
     if (run('go', ['env', 'GOVERSION'], source, env).trim() !== manifest.toolchain) throw Error(`Install recorded toolchain ${manifest.toolchain} for independent verification`);
     const rebuilt = builds.map(({ variant, output }) => {
-      const args = ['build', ...desktopBuildFlags({ kind: 'rebuild', version: manifest.tag, revision: manifest.revision }, variant), '-buildvcs=false', '-o', path.resolve(output), desktopEntry];
+      const args = ['build', ...desktopBuildFlags({ kind: 'rebuild', version: manifest.tag, revision: manifest.revision, repository: manifest.repository }, variant), '-buildvcs=false', '-o', path.resolve(output), desktopEntry];
       if (manifest.goPatches !== undefined) runGo(args, source, env);
       else run('go', args, source, env); // Preserve the inputs of earlier releases.
       const info = executableInfo(output);

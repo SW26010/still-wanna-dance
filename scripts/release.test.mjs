@@ -6,9 +6,12 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { withTemp, repository } from './release-source.mjs';
+import { withTemp } from './release-source.mjs';
+import { repository, repositoryId } from './repository.mjs';
 import { assetURL, releaseNames, releaseFiles, releaseSubjects, renderReleaseNotes, renderReleaseSummary, checkReleaseManifest, downloadAssets, downloadPreviousPortable, verifyRelease } from './release.mjs';
 
+const lookup = `https://api.github.com/repositories/${repositoryId}`;
+const project = { id: Number(repositoryId), full_name: repository };
 const content = Buffer.from('test asset');
 const hash = crypto.createHash('sha256').update(content).digest('hex');
 function fixture(tag = 'v1.2.3') {
@@ -66,7 +69,7 @@ test('one release names both downloads and binds each program to its own depende
 function currentFixture() {
   const old = dualFixture();
   const assets = old.assets.map(({independentRebuild, ...asset}) => independentRebuild ? {...asset, sourceRebuild: independentRebuild} : asset);
-  return {...old, schemaVersion: 3, assets};
+  return {...old, schemaVersion: 3, repositoryId, assets};
 }
 
 test('v3 distinguishes source rebuilds from historical independent rebuild evidence', () => {
@@ -75,8 +78,8 @@ test('v3 distinguishes source rebuilds from historical independent rebuild evide
   assert.doesNotThrow(() => checkReleaseManifest(current));
   assert.equal(releaseSubjects(current), releaseSubjects(old));
   assert.match(renderReleaseSummary(current, 'proof'), /源码.*Go/);
-  assert.throws(() => checkReleaseManifest({...old, schemaVersion: 3}), /evidence/);
-  assert.throws(() => checkReleaseManifest({...current, schemaVersion: 2}), /evidence/);
+  assert.throws(() => checkReleaseManifest({...old, schemaVersion: 3, repositoryId}), /evidence/);
+  assert.throws(() => checkReleaseManifest({...current, schemaVersion: 2, repositoryId: undefined}), /evidence/);
   for (const change of [{verified:false},{executableSHA256:null},{bitReproducible:true}]) {
     const bad={...assets[1],sourceRebuild:{...assets[1].sourceRebuild,...change}};
     assert.throws(()=>checkReleaseManifest({...current,assets:[assets[0],bad,assets[2]]}),/evidence/);
@@ -146,6 +149,20 @@ test('published legacy risk records remain verifiable without allowing other exc
   assert.doesNotThrow(() => checkReleaseManifest({ ...fixture(), acceptedRisks: [legacy] }));
   for (const patch of [{ module: 'unreviewed/module' }, { version: 'v9.0.0' }, { status: 'unreviewed' }]) assert.throws(() => checkReleaseManifest({ ...fixture(), acceptedRisks: [{ ...legacy, ...patch }] }));
 });
+test('release identity binds modern manifests by ID and older releases by registered name', () => {
+  const m = currentFixture();
+  for (const invalid of [undefined, '0', Number(repositoryId)]) {
+    assert.throws(() => checkReleaseManifest({ ...m, repositoryId: invalid }), /release identity/);
+  }
+  const previous = 'previous-owner/old-project';
+  const renamed = manifest => ({ ...manifest, repository: previous,
+    assets: manifest.assets.map(a => ({ ...a, url: assetURL(manifest.tag, a.name, previous) })) });
+  assert.doesNotThrow(() => checkReleaseManifest(renamed(m)));
+  assert.throws(() => checkReleaseManifest({ ...m, repository: previous }), /portable asset/);
+  assert.throws(() => checkReleaseManifest(renamed(dualFixture())), /release identity/);
+  assert.throws(() => checkReleaseManifest({ ...renamed(dualFixture()), repositoryId }), /release identity/);
+});
+
 test('all public release assets are accessible and match the verified delivery', async () => {
   const m = fixture();
   const published = () => new Map([
@@ -153,6 +170,7 @@ test('all public release assets are accessible and match the verified delivery',
     [assetURL(m.tag, releaseNames(m.tag).manifest), JSON.stringify(m)],
   ]);
   const fetchFrom = (files, requested = []) => async url => {
+    if (url === lookup) return Response.json(project);
     requested.push(url);
     return files.has(url) ? new Response(files.get(url)) : new Response('missing', { status: 404 });
   };
@@ -203,11 +221,14 @@ test('publish an RC once, then retry only public verification of the locked asse
   const core = { setOutput: (name, value) => { outputs[name] = value; }, summary: { addRaw: body => ({ write: () => summaries.push(body) }) } };
   const require = createRequire(import.meta.url);
   const local = name => name === 'node:path' ? { ...path, join: (_, file) => path.join(temp, file) } : require(name);
-  const env = { RELEASE_ID: '1', RELEASE_TAG: manifest.tag, PREVIOUS_TAG: 'v1.6.3', SWD_RELEASE_KIND: manifest.kind };
+  const env = { GITHUB_REPOSITORY_ID: repositoryId, RELEASE_ID: '1', RELEASE_TAG: manifest.tag, PREVIOUS_TAG: 'v1.6.3', SWD_RELEASE_KIND: manifest.kind };
   const [owner, repo] = repository.split('/');
   const context = { repo: { owner, repo }, sha: manifest.revision };
   const github = { rest: { repos, git: { getRef: async () => ({}) } }, paginate: async () => [release] };
   const prepare = () => destination(context, core, github, local, { env });
+  env.GITHUB_REPOSITORY_ID = '0';
+  await assert.rejects(prepare(), /does not match this workflow/);
+  env.GITHUB_REPOSITORY_ID = repositoryId;
   const checksum = manifest.assets.find(asset => asset.withMihomo).name + '.sha256';
   fs.writeFileSync(path.join(temp, checksum), 'invalid');
   await assert.rejects(prepare(), /Wrong checksum file: .*with-mihomo/);
@@ -236,17 +257,20 @@ test('publish an RC once, then retry only public verification of the locked asse
   assert.match(summaries[0], /v1\.6\.3/);
 }));
 
-test('public asset-only CLI checks all seven downloads without a toolchain or another rebuild', () => withTemp(temp => {
+test('public CLI fetches all seven assets from the new name and verifies the original manifest', () => withTemp(temp => {
   const m = currentFixture();
   const manifest = path.join(temp, 'manifest.json'), preload = path.join(temp, 'fetch.mjs');
   fs.writeFileSync(manifest, JSON.stringify(m));
+  const moved = 'next-owner/new.name';
+  const url = name => assetURL(m.tag, name, moved);
   const files = [
-    ...m.assets.flatMap(a => [[a.url, (a.withMihomo ? fullContent : content).toString()], [a.url + '.sha256', `${a.sha256}  ${a.name}\n`]]),
-    [assetURL(m.tag, releaseNames(m.tag).manifest), JSON.stringify(m)],
+    [lookup, JSON.stringify({ ...project, full_name: moved })],
+    ...m.assets.flatMap(a => [[url(a.name), (a.withMihomo ? fullContent : content).toString()], [url(a.name) + '.sha256', `${a.sha256}  ${a.name}\n`]]),
+    [url(releaseNames(m.tag).manifest), JSON.stringify(m)],
   ];
   fs.writeFileSync(preload, `const files = new Map(${JSON.stringify(files)}); globalThis.fetch = async url => files.has(url) ? new Response(files.get(url)) : new Response('missing', {status: 404});`);
   const script = fileURLToPath(new URL('./release.mjs', import.meta.url));
-  const child = spawnSync(process.execPath, ['--import', pathToFileURL(preload).href, script, 'verify-published-assets', '--manifest', manifest], { encoding: 'utf8', env: { ...process.env, PATH: '' }, windowsHide: true });
+  const child = spawnSync(process.execPath, ['--import', pathToFileURL(preload).href, script, 'verify-published-assets', '--manifest', manifest], { encoding: 'utf8', env: { ...process.env, GITHUB_REPOSITORY_ID: '', PATH: '' }, windowsHide: true });
   assert.equal(child.status, 0, child.stderr);
   const result = JSON.parse(child.stdout.trim().split(/\r?\n/).at(-1));
   assert.deepEqual(result, { tag: m.tag, revision: m.revision, verifiedAssets: true });
@@ -259,14 +283,21 @@ test('local verification rejects missing or corrupt source before extraction', (
 }));
 
 test('upgrade baseline downloads only the published portable and reuses it after rechecking identity', () => withTemp(async temp => {
-  const m = fixture(), a = m.assets[0], requested = [];
-  const files = new Map([[assetURL(m.tag, releaseNames(m.tag).manifest), JSON.stringify(m)], [a.url, content], [a.url + '.sha256', `${a.sha256}  ${a.name}\n`]]);
-  const fetcher = async url => { requested.push(url); return files.has(url) ? new Response(files.get(url)) : new Response('missing', { status: 404 }); };
+  const m = currentFixture(), a = m.assets[0], requested = [];
+  m.repository = 'previous-owner/old-project';
+  for (const asset of m.assets) asset.url = assetURL(m.tag, asset.name, m.repository);
+  const url = assetURL(m.tag, a.name);
+  const files = new Map([[assetURL(m.tag, releaseNames(m.tag).manifest), JSON.stringify(m)], [url, content], [url + '.sha256', `${a.sha256}  ${a.name}\n`]]);
+  const fetcher = async url => {
+    if (url === lookup) return Response.json(project);
+    requested.push(url);
+    return files.has(url) ? new Response(files.get(url)) : new Response('missing', { status: 404 });
+  };
   const file = await downloadPreviousPortable({ tag: m.tag, directory: temp, fetcher });
   assert.deepEqual(fs.readFileSync(file), content);
   assert.equal(requested.length, 3);
   await downloadPreviousPortable({ tag: m.tag, directory: temp, fetcher });
-  assert.equal(requested.filter(url => url === a.url).length, 1);
+  assert.equal(requested.filter(request => request === url).length, 1);
   fs.writeFileSync(file, 'tampered');
   await assert.rejects(downloadPreviousPortable({ tag: m.tag, directory: temp, fetcher }), /Existing previous portable differs/);
 }));
@@ -275,6 +306,7 @@ test('bad or unavailable upgrade inputs fail before exposing a usable baseline',
   for (const kind of ['manifest unavailable', 'wrong tag', 'checksum', 'bytes']) await withTemp(async temp => {
     const m = fixture(), a = m.assets[0], tag = kind === 'wrong tag' ? 'v9.9.9' : m.tag;
     const fetcher = async url => {
+      if (url === lookup) return Response.json(project);
       if (url.endsWith('-release.json')) return kind === 'manifest unavailable' ? new Response('', { status: 404 }) : new Response(JSON.stringify(m));
       if (url.endsWith('.sha256')) return new Response(kind === 'checksum' ? 'wrong' : `${a.sha256}  ${a.name}`);
       return new Response(kind === 'bytes' ? 'tampered' : content);

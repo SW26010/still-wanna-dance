@@ -5,12 +5,13 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { run, goEnv, sha256, readJSON, writeJSON, filesUnder, withTemp, cleanRevision, createSource, extractSource, extractArchive, executableInfo, checkExecutable, rebuildVariants, repository, desktopEntry, desktopBuildFlags, standard, withMihomo, variants } from './release-source.mjs';
+import { run, goEnv, sha256, readJSON, writeJSON, filesUnder, withTemp, cleanRevision, createSource, extractSource, extractArchive, executableInfo, checkExecutable, rebuildVariants, desktopEntry, desktopBuildFlags, standard, withMihomo, variants } from './release-source.mjs';
+import { matchesRepository, repository, repositoryId, publicRepository } from './repository.mjs';
 import { validateNotices } from './release-notices.mjs';
 import { assetTag, checkBuildMetadata, isFastPrerelease, releaseKind, versionTag } from './build-info.mjs';
 import { mihomoPatch, runGo } from './go-patches.mjs';
 
-export const assetURL = (tag, name) => `https://github.com/${repository}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(name)}`;
+export const assetURL = (tag, name, project = repository) => `https://github.com/${project}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(name)}`;
 export function releaseNames(tag) {
   const base = `still-wanna-dance-${assetTag(tag)}`;
   const zips = Object.fromEntries(variants.map(({ kind }) => [kind, `${base}-windows-amd64-${kind}.zip`]));
@@ -38,7 +39,7 @@ export function releaseSubjects(manifest) {
 }
 // Retained only to verify existing artifacts; new releases have no accepted go-lzo risk.
 const legacyAcceptedRisk = { module: 'github.com/rasky/go-lzo', version: 'v0.0.0-20200203143853-96a758eda86e', status: 'accepted-nonblocking', acceptedOn: '2026-10-12', evidence: 'source/docs/issue-30-license-audit.md' };
-export function renderReleaseNotes({ kind, tag, revision, assets }, versionNotes = '', buildRunURL) {
+export function renderReleaseNotes({ kind, tag, revision, assets, repository }, versionNotes = '', buildRunURL) {
   const portable = assets.find(asset => asset.kind === 'portable');
   const full = assets.find(asset => asset.kind === withMihomo.kind);
   const source = assets.find(asset => asset.kind === 'source');
@@ -65,7 +66,7 @@ export function renderReleaseNotes({ kind, tag, revision, assets }, versionNotes
 
 // Only called after the public release and all downloads have been verified.
 export function renderReleaseSummary(manifest, attestationURL, previousTag) {
-  const { tag, kind, revision } = manifest;
+  const { tag, kind, revision, repository } = manifest;
   const repo = `https://github.com/${repository}`;
   return [
     `## [SWD ${tag}](${repo}/releases/tag/${tag}) 发布验证`,
@@ -93,13 +94,13 @@ export function checkReleaseManifest(m) {
   const legacy = m.schemaVersion === 1;
   const risks = JSON.stringify(m.acceptedRisks);
   // V1 used 'formal' for all packaged builds, including v1.0.0-rc.1 and rc.2.
-  if (![1, 2, 3].includes(m.schemaVersion) || !['formal', 'prerelease'].includes(m.kind) || m.repository !== repository || !versionTag.test(m.tag) || (!legacy && m.kind === 'formal' && releaseKind(m.tag) !== 'formal') || !/^[a-f0-9]{40}$/.test(m.revision) || m.target !== 'windows/amd64' || !/^go\d+\.\d+/.test(m.toolchain) || (risks !== '[]' && !(legacy && risks === JSON.stringify([legacyAcceptedRisk])))) throw Error('Invalid formal release identity');
+  if (![1, 2, 3].includes(m.schemaVersion) || !['formal', 'prerelease'].includes(m.kind) || !matchesRepository(m) || !versionTag.test(m.tag) || (!legacy && m.kind === 'formal' && releaseKind(m.tag) !== 'formal') || !/^[a-f0-9]{40}$/.test(m.revision) || m.target !== 'windows/amd64' || !/^go\d+\.\d+/.test(m.toolchain) || (risks !== '[]' && !(legacy && risks === JSON.stringify([legacyAcceptedRisk])))) throw Error('Invalid formal release identity');
   const names = releaseNames(m.tag);
   const kinds = legacy ? ['portable', 'source'] : [...variants.map(v => v.kind), 'source'];
   if (!Array.isArray(m.assets) || m.assets.length !== kinds.length) throw Error('Missing portable or corresponding source');
   for (const kind of kinds) {
     const a = m.assets.find(a => a.kind === kind);
-    if (!a || a.name !== names[kind] || a.url !== assetURL(m.tag, a.name) || !/^[a-f0-9]{64}$/.test(a.sha256) || !Number.isSafeInteger(a.bytes) || a.bytes < 1) throw Error(`Invalid ${kind} asset`);
+    if (!a || a.name !== names[kind] || a.url !== assetURL(m.tag, a.name, m.repository) || !/^[a-f0-9]{64}$/.test(a.sha256) || !Number.isSafeInteger(a.bytes) || a.bytes < 1) throw Error(`Invalid ${kind} asset`);
   }
   const executables = new Set(), archives = new Set();
   for (const { variant, asset, evidence } of portableBuilds(m)) {
@@ -121,7 +122,7 @@ export function checkDelivery(folder, manifest, sourceAsset, sourceRoot, accepte
   if (JSON.stringify(filesUnder(folder)) !== JSON.stringify(expected)) throw Error('Unexpected Portable layout or missing legal/source files');
   const record = readJSON(path.join(folder, 'licenses/SOURCE.json'));
   if (manifest.schemaVersion >= 2 && (record.schemaVersion !== manifest.schemaVersion || record.withMihomo !== variant.withMihomo)) throw Error('Portable/source variant mismatch');
-  if (record.kind !== kind || record.tag !== manifest.tag || record.revision !== manifest.revision || record.sourceSHA256 !== sourceAsset.sha256 || record.sourceURL !== assetURL(manifest.tag, sourceAsset.name) || record.executableSHA256 !== sha256(path.join(folder, 'SWD.exe')) || JSON.stringify(record.acceptedRisks) !== JSON.stringify(acceptedRisks)) throw Error('Portable/source identity mismatch');
+  if (record.repositoryId !== manifest.repositoryId || record.kind !== kind || record.tag !== manifest.tag || record.revision !== manifest.revision || record.sourceSHA256 !== sourceAsset.sha256 || record.sourceURL !== assetURL(manifest.tag, sourceAsset.name, manifest.repository) || record.executableSHA256 !== sha256(path.join(folder, 'SWD.exe')) || JSON.stringify(record.acceptedRisks) !== JSON.stringify(acceptedRisks)) throw Error('Portable/source identity mismatch');
   // Windows packaging/verification also exercises the runtime diagnostic, before any app startup.
   // Other hosts still inspect real EXE VCS/module settings above, without executing foreign code.
   if (process.platform === 'win32') {
@@ -170,7 +171,7 @@ export function createRelease({ root, tag, outputDir, previousZip }) {
     const source = createSource({ root: checkout, tag, outputDir: results });
     const bundle = extractSource(source.archive, path.join(temp, 'unpacked'));
     const deliveredSource = readJSON(path.join(bundle, 'source-manifest.json'));
-    if (deliveredSource.schemaVersion !== 3 || deliveredSource.tag !== tag || deliveredSource.revision !== revision || deliveredSource.toolchain !== source.manifest.toolchain) throw Error('Release/source version mismatch');
+    if (deliveredSource.schemaVersion !== 3 || deliveredSource.repositoryId !== repositoryId || deliveredSource.repository !== repository || deliveredSource.tag !== tag || deliveredSource.revision !== revision || deliveredSource.toolchain !== source.manifest.toolchain) throw Error('Release/source version mismatch');
     const sourceAsset = { kind: 'source', name: names.source, sha256: source.sha256, bytes: fs.statSync(source.archive).size, url: assetURL(tag, names.source) };
     const env = goEnv({ GOPROXY: pathToFileURL(path.join(bundle, 'proxy')).href, GOSUMDB: 'off', GONOPROXY: 'none', GONOSUMDB: 'none', GOPRIVATE: '', GOMODCACHE: path.join(temp, 'modules'), GOCACHE: path.join(temp, 'build') });
     const sourceRoot = path.join(bundle, 'source');
@@ -183,7 +184,7 @@ export function createRelease({ root, tag, outputDir, previousZip }) {
       runGo(['build', ...desktopBuildFlags({ kind, version: tag }, variant), '-buildvcs=true', '-o', exe, desktopEntry], checkout, env);
       for (const name of ['LICENSE', 'LICENSE-MIT', 'LICENSING.md']) fs.copyFileSync(path.join(checkout, name), path.join(licenses, name));
       run('pwsh', ['-NoProfile', '-File', path.join(checkout, 'scripts/package-notices.ps1'), '-Executable', exe, '-Output', path.join(licenses, 'THIRD-PARTY-NOTICES.txt')], checkout, goEnv());
-      const record = { schemaVersion: deliveredSource.schemaVersion, kind, tag, revision, withMihomo: variant.withMihomo, sourceURL: sourceAsset.url, sourceSHA256: source.sha256, executableSHA256: sha256(exe), acceptedRisks: [] };
+      const record = { schemaVersion: deliveredSource.schemaVersion, kind, repositoryId, tag, revision, withMihomo: variant.withMihomo, sourceURL: sourceAsset.url, sourceSHA256: source.sha256, executableSHA256: sha256(exe), acceptedRisks: [] };
       writeJSON(path.join(licenses, 'SOURCE.json'), record);
       fs.writeFileSync(path.join(licenses, 'SOURCE.txt'), `Complete Corresponding Source / 完整对应源码\nVersion: ${tag}\nCommit: ${revision}\nBuild: ${variant.kind}\nDownload: ${sourceAsset.url}\nSHA256: ${source.sha256}\n\nDownload the source asset from the same official GitHub Release as this ZIP.\nThe automatic GitHub Source code ZIP/TAR is not a substitute. Extract the\nsource asset and follow BUILD.txt for both editions. Rebuilding the Go programs\nuses the embedded web assets. Editing the frontend requires pnpm and network access.\nMirrors must retain notices and provide this matching source with equivalent\naccess. For offline redistribution supply the matching source archive too;\na network-only link is not an offline source-delivery plan. See LICENSING.md.\n`);
       const info = checkDelivery(folder, deliveredSource, sourceAsset, sourceRoot, [], kind, variant);
@@ -209,7 +210,7 @@ export function createRelease({ root, tag, outputDir, previousZip }) {
     runGo(['test', '-tags=' + standard.tags, './internal/console', '-run=^TestPortableVariantSwitch$', '-count=1', '-v'], checkout, goEnv({
       SWD_STANDARD_EXE: packagedExe(standard), SWD_MIHOMO_EXE: packagedExe(withMihomo), SWD_VARIANT_VERSION: tag,
     }), { stdio: 'inherit' });
-    const manifest = { schemaVersion: deliveredSource.schemaVersion, kind, repository, tag, revision, target: source.manifest.target, toolchain: source.manifest.toolchain, acceptedRisks: [], assets: [...packages.map(p => p.asset), sourceAsset] };
+    const manifest = { schemaVersion: deliveredSource.schemaVersion, kind, repository, repositoryId, tag, revision, target: source.manifest.target, toolchain: source.manifest.toolchain, acceptedRisks: [], assets: [...packages.map(p => p.asset), sourceAsset] };
     checkReleaseManifest(manifest);
     writeJSON(path.join(results, names.manifest), manifest);
     const notesFile = path.join(checkout, 'docs', 'releases', tag + '.md');
@@ -232,7 +233,7 @@ export function verifyRelease({ manifest, directory }) {
     const sourceAsset = manifest.assets.find(a => a.kind === 'source');
     const bundle = extractSource(path.join(directory, sourceAsset.name), path.join(temp, 'source'));
     const source = readJSON(path.join(bundle, 'source-manifest.json'));
-    if (source.schemaVersion !== manifest.schemaVersion || source.tag !== manifest.tag || source.revision !== manifest.revision || source.toolchain !== manifest.toolchain) throw Error('Release/source version mismatch');
+    if (source.schemaVersion !== manifest.schemaVersion || source.repositoryId !== manifest.repositoryId || source.repository !== manifest.repository || source.tag !== manifest.tag || source.revision !== manifest.revision || source.toolchain !== manifest.toolchain) throw Error('Release/source version mismatch');
     const builds = portableBuilds(manifest);
     const originals = builds.map(({ variant, asset, evidence }) => checkPortableArchive({
       archive: path.join(directory, asset.name), destination: path.join(temp, variant.kind), source, sourceAsset,
@@ -246,9 +247,9 @@ export function verifyRelease({ manifest, directory }) {
   });
 }
 
-async function downloadAsset(a, directory, fetcher) {
+async function downloadAsset(a, url, directory, fetcher) {
   console.log(`Checking public ${a.kind} asset...`);
-  const response = await fetcher(a.url, { signal: AbortSignal.timeout(600000) });
+  const response = await fetcher(url, { signal: AbortSignal.timeout(600000) });
   if (!response.ok || response.status !== 200 || !response.body) throw Error(`Public ${a.kind} asset is unavailable (HTTP ${response.status})`);
   const file = path.join(directory, a.name);
   await pipeline(Readable.fromWeb(response.body), fs.createWriteStream(file, { flags: 'wx' }));
@@ -258,12 +259,14 @@ async function downloadAsset(a, directory, fetcher) {
 
 export async function downloadPreviousPortable({ tag, directory, fetcher = fetch }) {
   if (!versionTag.test(tag)) throw Error('Invalid previous release tag');
-  const response = await fetcher(assetURL(tag, releaseNames(tag).manifest), { signal: AbortSignal.timeout(60000) });
+  const current = await publicRepository(fetcher);
+  const response = await fetcher(assetURL(tag, releaseNames(tag).manifest, current), { signal: AbortSignal.timeout(60000) });
   if (!response.ok || response.status !== 200) throw Error(`Previous release manifest is unavailable (HTTP ${response.status})`);
   const manifest = checkReleaseManifest(await response.json());
   if (manifest.tag !== tag) throw Error('Previous release manifest has a different tag');
   const a = manifest.assets.find(asset => asset.kind === 'portable');
-  const checksum = await fetcher(a.url + '.sha256', { signal: AbortSignal.timeout(60000) });
+  const url = assetURL(tag, a.name, current);
+  const checksum = await fetcher(url + '.sha256', { signal: AbortSignal.timeout(60000) });
   if (!checksum.ok || checksum.status !== 200 || (await checksum.text()).trim() !== `${a.sha256}  ${a.name}`) throw Error('Previous portable checksum is unavailable or differs');
   directory = path.resolve(directory); fs.mkdirSync(directory, { recursive: true });
   const file = path.join(directory, a.name), checksumFile = file + '.sha256', text = `${a.sha256}  ${a.name}\n`;
@@ -271,7 +274,7 @@ export async function downloadPreviousPortable({ tag, directory, fetcher = fetch
     if (fs.statSync(file).size !== a.bytes || sha256(file) !== a.sha256) throw Error('Existing previous portable differs from release manifest');
   } else {
     await withTemp(async temp => {
-      const downloaded = await downloadAsset(a, temp, fetcher);
+      const downloaded = await downloadAsset(a, url, temp, fetcher);
       fs.copyFileSync(downloaded, file, fs.constants.COPYFILE_EXCL);
     });
   }
@@ -283,13 +286,15 @@ export async function downloadPreviousPortable({ tag, directory, fetcher = fetch
 
 export async function downloadAssets(manifest, directory, fetcher = fetch) {
   checkReleaseManifest(manifest);
-  for (const a of manifest.assets) await downloadAsset(a, directory, fetcher);
+  const current = await publicRepository(fetcher);
+  const url = name => assetURL(manifest.tag, name, current);
+  for (const a of manifest.assets) await downloadAsset(a, url(a.name), directory, fetcher);
   console.log('Checking public checksums and manifest...');
   for (const a of manifest.assets) {
-    const response = await fetcher(a.url + '.sha256', { signal: AbortSignal.timeout(60000) });
+    const response = await fetcher(url(a.name) + '.sha256', { signal: AbortSignal.timeout(60000) });
     if (!response.ok || response.status !== 200 || (await response.text()).trim() !== `${a.sha256}  ${a.name}`) throw Error(`Public ${a.kind} checksum is unavailable or differs`);
   }
-  const response = await fetcher(assetURL(manifest.tag, releaseNames(manifest.tag).manifest), { signal: AbortSignal.timeout(60000) });
+  const response = await fetcher(url(releaseNames(manifest.tag).manifest), { signal: AbortSignal.timeout(60000) });
   if (!response.ok || response.status !== 200) throw Error(`Public release manifest is unavailable (HTTP ${response.status})`);
   let published;
   try { published = await response.json(); } catch { throw Error('Public release manifest is not valid JSON'); }

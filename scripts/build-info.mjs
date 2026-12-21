@@ -48,11 +48,16 @@ export function localVersion(version, suffix, cwd = process.cwd()) {
   return version;
 }
 
-export function identityFlags({ kind = 'development', version = 'dev', builtAtUtc = new Date().toISOString(), revision = '' } = {}) {
+export function validRepositoryName(name) {
+  return typeof name === 'string' && /^[A-Za-z0-9-]+\/(?!\.{1,2}$)[\w.-]+$/.test(name);
+}
+
+export function identityFlags({ kind = 'development', version = 'dev', builtAtUtc = new Date().toISOString(), revision = '', repository = '' } = {}) {
   if (!['development', 'formal', 'prerelease', 'rebuild'].includes(kind) || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(builtAtUtc)) throw Error('Invalid executable build identity');
   validateVersion(version, kind);
   if ((kind === 'rebuild' && !/^[a-f0-9]{40}$/.test(revision)) || (kind !== 'rebuild' && revision !== '')) throw Error('Only source rebuilds supply the recorded source revision');
-  return Object.entries({ Kind: kind, Version: version, BuiltAtUTC: builtAtUtc, SourceRevision: revision }).filter(([, value]) => value).map(([key, value]) => `-X still-wanna-dance/internal/buildinfo.${key}=${value}`).join(' ');
+  if (repository && !validRepositoryName(repository)) throw Error('Invalid build repository');
+  return Object.entries({ Kind: kind, Version: version, BuiltAtUTC: builtAtUtc, SourceRevision: revision, Repository: repository }).filter(([, value]) => value).map(([key, value]) => `-X still-wanna-dance/internal/buildinfo.${key}=${value}`).join(' ');
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {

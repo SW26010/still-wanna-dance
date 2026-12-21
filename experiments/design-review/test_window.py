@@ -5,7 +5,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from window import OUTPUT, Departure, compare, match, rooms, schedule, segments, simulate
+import media_timing
+from window import MIB, OUTPUT, Departure, compare, match, rooms, schedule, segments, simulate, transfers
 
 
 class WindowStudyTest(unittest.TestCase):
@@ -50,6 +51,57 @@ class WindowStudyTest(unittest.TestCase):
         self.assertEqual(at_edge, ([(True, False, False, False, False)], 1, 0, 0))
         self.assertEqual(outside[1:], (0, 0, 0))
 
+    def test_indexed_admission_and_common_scoring(self):
+        p, r = Departure(0, 1, 0, 0, 0), Departure(4, 2, 0, 4, 1)
+        run = [(p, r, [(0, (2,))], False)]
+        durations, sizes = {1: 4, 2: 20}, {1: 1, 2: 1.5}
+        # At the last tick, exactly two seconds of the next song are in range.
+        # Its second block enters only under indexed admission.
+        pts = {1: [0], 2: [0, 2]}
+        row = media_timing.compare([run], durations, sizes, pts, 8.388608, 13)
+        self.assertEqual(row["first"], [1, 0, 0])
+        self.assertEqual(row["10s"], [0, 0, 1])
+        self.assertEqual(row["full"], [0, 0, 1])
+        self.assertEqual(row["behind"], [0, 0, 0])
+        self.assertEqual(row["handoffsWithDifferentBytes"], 1)
+        # A sample starting at exactly 10 s is outside the first 10 s.
+        pts[2] = [0, 10]
+        row = media_timing.compare([run], durations, sizes, pts, 8.388608, 13)
+        self.assertEqual(row["10s"], [1, 0, 0])
+        self.assertEqual(row["20s"], [0, 0, 0])
+
+    def test_indexed_lag_uses_complete_blocks(self):
+        p, r = Departure(0, 1, 0, 0, 0), Departure(4, 2, 0, 4, 1)
+        args = [(p, r, [(0, ())], False)], {1: 4}, {1: 2}, 8.388608, 500
+        self.assertEqual(transfers(*args, score_by={1: [0, 1]})[0], [(0, False)])
+        self.assertEqual(transfers(*args, score_by={1: [0, .99]})[0], [(0, True)])
+
+    def test_prefix_difference_counts_departures_not_distinct_songs(self):
+        durations = {1: 40, 2: 30, 3: 15}
+        sizes = {1: 2, 2: 2, 3: 1.5}
+        pts = {1: [0, 19], 2: [0, 20], 3: [0, 4]}
+        counts = media_timing.prefix_counts([1, 1, 2, 3], durations, sizes, pts)
+        self.assertEqual(counts, {"linearTooFew": 2, "same": 1, "linearTooMany": 1})
+
+    def test_require_every_schedulable_song_and_ordered_index(self):
+        p, r = Departure(0, 1, 0, 0, 0), Departure(4, 2, 0, 4, 1)
+        run = [(p, r, [(0, (2, -1, 3))], False)]
+        songs, pts = {1: 4, 2: 4, 3: 4}, {1: [0], 2: [0]}
+        self.assertFalse(media_timing.complete(run, songs, songs, pts))
+        self.assertTrue(media_timing.complete(run, songs, songs, {**pts, 3: [0]}))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "part-0.jsonl"
+            entry = dict(key="test", bytes=3 * MIB, catalogSeconds=4, progressive=True,
+                         blocks=[[.02], [0], [2]])
+            path.write_text(json.dumps(entry))
+            media, counts = media_timing.indexes(path.parent)
+            self.assertEqual(media["test"][2], [0, 0, 2])
+            self.assertEqual(counts["strictAfterFirst"], 1)
+            entry["blocks"] = [[0], [2], [1]]
+            path.write_text(json.dumps(entry))
+            with self.assertRaisesRegex(ValueError, "not ordered"):
+                media_timing.indexes(path.parent)
+
     def test_head_change_removals_and_end_of_segment(self):
         history = [(0, (2, 3, 4)), (3, (3, 4)), (5, (4,))]
         plays = [Departure(0, 1, 0, 0, 0), Departure(5, 3, 0, 5, 2)]
@@ -86,3 +138,19 @@ class WindowStudyTest(unittest.TestCase):
             self.assertLessEqual(r["promotedFull"], counts["promoted"])
             self.assertLessEqual(r["behind"], counts["playedInterior"])
             self.assertLessEqual(r["removedMiB"] + r["pendingMiB"], r["downloadedMiB"])
+
+    def test_indexed_archive_pairs_and_denominators(self):
+        data = json.loads(media_timing.OUTPUT.read_bytes())
+        cohort = data["cohort"]
+        n = cohort["handoffs"]
+        self.assertEqual(sum(cohort["blocksFor20s"].values()), n)
+        self.assertEqual(n - cohort["segments"], cohort["playedInterior"])
+        self.assertEqual(data["columns"], ["linear", "onlyLinear", "onlyIndexed"])
+        for row in data["rows"]:
+            for metric in ("first", "10s", "20s", "30s", "full", "behind"):
+                linear, lost, gained = row[metric]
+                total = cohort["playedInterior"] if metric == "behind" else n
+                self.assertTrue(0 <= lost <= linear <= total)
+                self.assertTrue(0 <= gained <= total - linear)
+                if metric != "behind":
+                    self.assertLessEqual(lost + gained, row["handoffsWithDifferentBytes"])

@@ -1,5 +1,6 @@
 """Estimate prefetch readiness from queue history. Export aggregate counts only."""
 import argparse
+from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from contextlib import closing
 from datetime import datetime
@@ -136,13 +137,18 @@ def intervals(snapshots, stop):
             yield t, q, end
 
 
-def simulate(run, duration, size, mbps, window, head=False, warm=False):
+def transfers(run, duration, size, mbps, window, head=False, warm=False, *, admit_by=None, score_by=None):
+    """Return the MiB available at each departure and any lag during the preceding song.
+
+    The two optional maps supply first presentation times by block. Keep
+    admission independent of scoring so both policies face the same test.
+    """
     first = run[0][0].song
     got = {first: size[first]} if warm else {}
     previous, current = set(), first
     removed = downloaded = 0.
     results = []
-    for index, (p, r, snapshots, promoted) in enumerate(run):
+    for p, r, snapshots, _ in run:
         late = False
         for t, q, end in intervals(snapshots, r.at):
             slots = schedule(p, q, t, duration, size)
@@ -164,20 +170,35 @@ def simulate(run, duration, size, mbps, window, head=False, warm=False):
                     have = got.get(song, 0)
                     if have >= size[song]:
                         continue
-                    limit = min(size[song], floor(slack * size[song] / duration[song]) + 1)
-                    take = min(capacity, max(0, limit - have))
+                    if admit_by is None:
+                        blocks = floor(slack * size[song] / duration[song]) + 1
+                    else:
+                        blocks = bisect_right(admit_by[song], slack)
+                    take = min(capacity, max(0, min(size[song], blocks) - have))
                     capacity -= take
                     got[song] = have + take
                     downloaded += take
-                need = min(1, max(0, (now + 1 - p.start) / duration[current])) * size[current]
+                elapsed = now + 1 - p.start
+                if score_by is None:
+                    need = min(1, max(0, elapsed / duration[current])) * size[current]
+                else:
+                    need = min(size[current], bisect_left(score_by[current], elapsed))
                 if got.get(current, 0) + 1e-7 < need:
                     late = True
-        have = got.get(r.song, 0)
+        results.append((got.get(r.song, 0), late))
+    # Stop at the last observed handoff. Its target is known, the rest of the queue is censored.
+    pending = sum(amount for song, amount in got.items() if song not in (current, run[-1][1].song))
+    return results, downloaded, removed, pending
+
+
+def simulate(run, duration, size, mbps, window, head=False, warm=False):
+    trace, downloaded, removed, pending = transfers(run, duration, size, mbps, window, head, warm)
+    results = []
+    for index, (have, late) in enumerate(trace):
+        _, r, _, promoted = run[index]
         full = have >= size[r.song] * .999999
         results.append((have >= min(1, size[r.song]), full, full and duration[r.song] >= 270,
                         full and promoted, index > 0 and late))
-    # Stop at the last observed handoff. Its target is known, the rest of the queue is censored.
-    pending = sum(amount for song, amount in got.items() if song not in (current, run[-1][1].song))
     return results, downloaded, removed, pending
 
 
@@ -207,11 +228,10 @@ def compare(runs, duration, size, rate, windows, warm):
     return rows
 
 
-def extract(logs, database):
-    duration, size = library(database)
-    counts, depth = Counter(), Counter()
+def collect(paths, duration, size):
+    counts = Counter()
     runs, all_plays = [], []
-    for path in sorted(logs.glob("*.txt")):
+    for path in paths:
         counts["files"] += 1
         for events in rooms(path, counts):
             history, plays = match(events, counts)
@@ -226,6 +246,13 @@ def extract(logs, database):
     counts["segments"] = len(runs)
     counts["handoffs"] = sum(map(len, runs))
     counts["playedInterior"] = counts["handoffs"] - len(runs)
+    return runs, all_plays, counts
+
+
+def extract(logs, database):
+    duration, size = library(database)
+    runs, all_plays, counts = collect(sorted(logs.glob("*.txt")), duration, size)
+    depth = Counter()
     for run in runs:
         for p, r, snapshots, promoted in run:
             counts["long"] += duration[r.song] >= 270

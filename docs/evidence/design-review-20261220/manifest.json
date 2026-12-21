@@ -2,7 +2,7 @@
   "batch": "design-review-20261220",
   "hashBasis": "git-blob",
   "reviewRevision": "874fd12c282f2f035adeb07269cba371efbb7e8d",
-  "scope": "Base experiments on 874fd12c. Follow-up score ablation on f7b1d88b, offline rechecks on 138076a8 and 0e6653ad. Includes historical measurements and simulations, not a new in-game run.",
+  "scope": "Base experiments on 874fd12c. Follow-up score ablation on f7b1d88b, offline rechecks on 138076a8 and 0e6653ad. MP4 order comparison using the scheduler from d7db23b5. Historical measurements and offline simulations only.",
   "sanitization": "Numeric summaries, anonymous matrices, relative durations and public Git references. No raw requests, logs, timestamps, media, routes, identities or private paths.",
   "files": [
     {
@@ -72,6 +72,12 @@
       "sha256": "cb1e03e60a4b31706675c6abc9e4ab01c4212092e3c41bd0f9e2a26c4ecccd3a"
     },
     {
+      "name": "media-timing.json",
+      "source": "10,030 progressive MP4 files matched to the catalog. Paired linear and indexed window admission for 4,121 handoffs in 404 complete segments of the window study. Both scored against MP4 presentation times. Aggregate counts only.",
+      "bytes": 5029,
+      "sha256": "55d9045af77beae9ce06827536d02913a6d6c71707e2d6dc6fcab0a0e4bdc844"
+    },
+    {
       "name": "metadata.json",
       "source": "metadata-live-panel, 2026-12-09, valid seconds per route or timeout",
       "bytes": 745,
@@ -127,9 +133,9 @@
     },
     {
       "name": "reader-media.json",
-      "source": "184 public-room playback and preview pairs matched to progressive MP4 indexes. Anonymous frequencies by rate and counts of blocks needed for 10, 20 and 30 seconds. Coverage aggregates scored against indexed presentation times.",
-      "bytes": 7089,
-      "sha256": "6c3b0894d05a4a0cbcd45c9ace7df34b3dca28ec139f9fa4c6586bc4e8787eb2"
+      "source": "184 public-room playback and preview pairs matched to progressive MP4 indexes. Anonymous frequencies by rate and by relative order of blocks, with counts needed for 10, 20 and 30 seconds. Coverage aggregates scored against indexed presentation times.",
+      "bytes": 29822,
+      "sha256": "fba8562d64551040ef6e0cffaeff9fc50ff9a0d0d1ade19a42ac009ebcbf6dd7"
     },
     {
       "name": "reader-slots.svg",
@@ -139,9 +145,9 @@
     },
     {
       "name": "reader-times.json",
-      "source": "December 1 to 19. Anonymous block_time_ms matrix from 116 groups of 32 successful full blocks started at 16 active transfers. Paired readiness for six orderings, three starting offsets and three media targets. Includes the 68-group sensitivity check.",
-      "bytes": 27337,
-      "sha256": "c7498ec0c1ce59cc7d4b692f0795766f7f6a7d9fca93473b3dd4916e33d9b9d5"
+      "source": "December 1 to 19. Anonymous block_time_ms matrix from 116 groups of 32 successful full blocks started at 16 active transfers. Six orderings and a separate comparison of unrounded linear and indexed order. Includes the 68-group sensitivity check.",
+      "bytes": 28864,
+      "sha256": "9665573095c103f9dd000ec3eb439c53b2ebb9483ad207bcb724f15190fffde6"
     },
     {
       "name": "recovery.json",

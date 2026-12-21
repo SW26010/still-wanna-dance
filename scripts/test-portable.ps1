@@ -14,6 +14,12 @@ New-Item -ItemType Directory -Path $root | Out-Null
 $process = $null
 $duplicate = $null
 $customProcesses = @()
+$smokePassed = $false
+
+function Get-SmokePathPattern([string]$Path) {
+    # Go %q and JSON escape Windows separators. Quote all other path characters.
+    [regex]::Escape($Path).Replace('\\', '[\\/]+')
+}
 
 function Expand-Portable($archivePath, $destination) {
     $checksum = [IO.File]::ReadAllText("$archivePath.sha256").Trim()
@@ -87,6 +93,15 @@ function Free-Port {
     return $port
 }
 
+# Capture each launch separately, including failures before the application
+# creates its own log directory. Keep diagnostics outside the tested installation.
+function Start-PortableTestProcess([string]$Executable, [int]$Port, [string]$Stage, [string]$ConfigFile) {
+    $arguments = @('-no-tray', '-no-open', '-listen', "127.0.0.1:$Port")
+    if ($ConfigFile) { $arguments += @('-config', ('"' + $ConfigFile + '"')) }
+    $stderr = Join-Path $root "$Stage.stderr.txt"
+    Start-Process -FilePath $Executable -ArgumentList $arguments -WorkingDirectory $root -WindowStyle Hidden -RedirectStandardError $stderr -PassThru
+}
+
 function Wait-ConsentGate($child, $port) {
     for ($i = 0; $i -lt 40; $i++) {
         if ($child.HasExited) { throw "Console exited: $($child.ExitCode)" }
@@ -152,7 +167,7 @@ try {
     $listener.Start()
     $port = $listener.LocalEndpoint.Port
     $listener.Stop()
-    $process = Start-Process -FilePath $exe[0].FullName -ArgumentList @('-no-tray', '-no-open', '-listen', "127.0.0.1:$port") -WorkingDirectory $root -WindowStyle Hidden -PassThru
+    $process = Start-PortableTestProcess $exe[0].FullName $port 'initial'
     $url = "http://127.0.0.1:$port"
     $status = $null
     for ($i = 0; $i -lt 40; $i++) {
@@ -219,7 +234,7 @@ try {
     if ($process.HasExited) { throw 'Portable process did not remain alive.' }
     # Use a different port so rejection proves config ownership, not a bind conflict.
     $duplicateError = Join-Path $root 'duplicate.stderr.txt'
-    $duplicate = Start-Process -FilePath $exe[0].FullName -ArgumentList @('-no-tray', '-no-open', '-listen', '127.0.0.1:0') -WorkingDirectory $root -WindowStyle Hidden -RedirectStandardError $duplicateError -PassThru
+    $duplicate = Start-PortableTestProcess $exe[0].FullName 0 'duplicate'
     if (!$duplicate.WaitForExit(10000)) { throw 'Duplicate process did not reject the occupied config.' }
     if ($duplicate.ExitCode -eq 0) { throw 'Duplicate process unexpectedly succeeded.' }
     $diagnostic = Get-Content -LiteralPath $duplicateError -Raw
@@ -232,7 +247,7 @@ try {
     # This checks startup/lock recovery, not interrupted download or power-loss durability.
     $process.Kill()
     $process.WaitForExit()
-    $process = Start-Process -FilePath $exe[0].FullName -ArgumentList @('-no-tray', '-no-open', '-listen', "127.0.0.1:$port") -WorkingDirectory $root -WindowStyle Hidden -PassThru
+    $process = Start-PortableTestProcess $exe[0].FullName $port 'restart'
     $restarted = $false
     for ($i = 0; $i -lt 40; $i++) {
         if ($process.HasExited) { throw "Restart exited: $($process.ExitCode)" }
@@ -265,7 +280,7 @@ try {
         if ($before[$key] -cne $after[$key]) { throw "Upgrade changed user data: $key" }
     }
     # Start the replacement at the original path before testing a whole-directory move.
-    $process = Start-Process -FilePath $exe[0].FullName -ArgumentList @('-no-tray', '-no-open', '-listen', "127.0.0.1:$port") -WorkingDirectory $root -WindowStyle Hidden -PassThru
+    $process = Start-PortableTestProcess $exe[0].FullName $port 'replacement'
     Wait-ConsentGate $process $port
     Assert-Identity $process $port $exe[0].FullName $configPath
     if ([IO.File]::ReadAllText($configPath) -cne $configBefore) { throw 'Replacement startup rewrote configuration.' }
@@ -287,7 +302,7 @@ try {
     Move-Item -LiteralPath $folder -Destination $moved
     $folder = $moved
     $exePath = Join-Path $folder 'SWD.exe'
-    $process = Start-Process -FilePath $exePath -ArgumentList @('-no-tray', '-no-open', '-listen', "127.0.0.1:$port") -WorkingDirectory $root -WindowStyle Hidden -PassThru
+    $process = Start-PortableTestProcess $exePath $port 'moved'
     Wait-ConsentGate $process $port
     Assert-Identity $process $port $exePath (Join-Path $folder 'config.json')
     if ([IO.File]::ReadAllText((Join-Path $folder 'config.json')) -cne $configBefore) { throw 'Move rewrote portable configuration.' }
@@ -301,7 +316,7 @@ try {
         $config = Join-Path $profiles $name
         $configArgument = if ($name -eq 'a.json') { Join-Path 'profiles' $name } else { $config }
         $customPort = Free-Port
-        $child = Start-Process -FilePath $exePath -ArgumentList @('-no-tray', '-no-open', '-listen', "127.0.0.1:$customPort", '-config', ('"' + $configArgument + '"')) -WorkingDirectory $root -WindowStyle Hidden -PassThru
+        $child = Start-PortableTestProcess $exePath $customPort "custom-$name" $configArgument
         $customProcesses += $child
         Wait-ConsentGate $child $customPort
         Assert-Identity $child $customPort $exePath $config
@@ -321,11 +336,25 @@ try {
     }
     if (Test-Path -LiteralPath (Join-Path $profiles 'work')) { throw 'External configuration moved block work away from the executable.' }
 
+    $smokePassed = $true
     Write-Host 'Portable smoke passed: stable ZIP paths, lazy data layout, independent launch directory, config lock, consent, legal notices, JSON logs, duplicate rejection, restart, overlay upgrade, whole-directory move, concurrent custom configurations.'
 } finally {
     foreach ($child in $customProcesses) { if (!$child.HasExited) { $child.Kill(); $child.WaitForExit() } }
     if ($null -ne $duplicate -and !$duplicate.HasExited) { $duplicate.Kill(); $duplicate.WaitForExit() }
     if ($null -ne $process -and !$process.HasExited) { $process.Kill(); $process.WaitForExit() }
+    # CI only collects *.log. Keep the original stderr local and publish a
+    # filtered copy on failure, including errors before the app logger starts.
+    if (!$smokePassed) {
+        try {
+            foreach ($file in Get-ChildItem -LiteralPath $root -File -Filter '*.stderr.txt') {
+                if (!$file.Length) { continue }
+                $text = [IO.File]::ReadAllText($file.FullName) -replace (Get-SmokePathPattern $root), '<smoke>'
+                if ($env:USERPROFILE) { $text = $text -replace (Get-SmokePathPattern $env:USERPROFILE), '<home>' }
+                $text = $text -replace '(?im)^.*(?:://|authorization|cookie|password|secret|token|key["'']?\s*[=:]).*$', '<redacted>'
+                [IO.File]::WriteAllText([IO.Path]::ChangeExtension($file.FullName, 'log'), $text)
+            }
+        } catch { Write-Warning 'Could not prepare filtered smoke diagnostics.' }
+    }
     # Keep the isolated extraction for inspection; never touch an existing installation.
     Write-Host "Smoke test files: $root"
 }

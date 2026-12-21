@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withTemp, run, sha256 } from './release-source.mjs';
 
 const scripts = path.dirname(fileURLToPath(import.meta.url));
 const tempRoot = path.resolve(process.env.SWD_TEST_TEMP_ROOT || path.join(scripts, '../artifacts/_tmp'));
@@ -155,6 +156,51 @@ test('Go package discovery ignores packages in the default temporary directory',
   `);
   assert.deepEqual(result.packages, ['example.test/fixture']);
 });
+
+test('a failed launch publishes a scrubbed log while raw stderr stays out of CI artifacts', windows, () => withTemp(work => {
+  const folder = path.join(work, 'SWD'), zip = path.join(work, 'test.zip');
+  mkdirSync(path.join(folder, 'licenses'), { recursive: true });
+  const build = {
+    version: 'test', kind: 'development', revision: 'a'.repeat(40), builtAtUtc: '2026-01-01T00:00:00Z',
+    toolchain: 'go1.27.3', target: 'windows/amd64', dirty: false, withMihomo: false,
+  };
+  for (const file of JSON.parse(readFileSync(path.join(scripts, 'portable-files.json')))) {
+    if (file !== 'SWD.exe') writeFileSync(path.join(folder, file),
+      file.endsWith('SOURCE.json') ? JSON.stringify(build) : 'Go runtime and standard library: ' + build.toolchain);
+  }
+  writeFileSync(path.join(work, 'exit.go'), `package main
+import ("fmt";"os")
+func main() {
+  if os.Args[1] == "-build-info" {
+    fmt.Println(\`${JSON.stringify(build)}\`)
+    return
+  }
+  cwd, _ := os.Getwd()
+  fmt.Fprintln(os.Stderr, "cannot start in", cwd)
+  fmt.Fprintf(os.Stderr, "workdir=%q\\n", cwd)
+  fmt.Fprintf(os.Stderr, \`{"profile":%q}\`+"\\n", os.Getenv("USERPROFILE"))
+  fmt.Fprintln(os.Stderr, "Authorization: Bearer fixture-private")
+  fmt.Fprintln(os.Stderr, \`{"api_key":"fixture-private"}\`)
+  fmt.Fprintln(os.Stderr, "https://example.invalid/?key=fixture-private")
+  os.Exit(1)
+}`);
+  run('go', ['build', '-o', path.join(folder, 'SWD.exe'), 'exit.go'], work);
+  run('pwsh', ['-NoProfile', '-File', path.join(scripts, 'archive-portable.ps1'), '-Folder', folder, '-Zip', zip], work);
+  writeFileSync(zip + '.sha256', sha256(zip) + '  test.zip');
+  const result = spawnSync('pwsh', ['-NoProfile', '-File', path.join(scripts, 'test-portable.ps1'),
+    '-Zip', zip, '-EvidenceDir', work], { encoding: 'utf8', windowsHide: true, timeout: 30000,
+      env: { ...process.env, USERPROFILE: 'C:\\Users\\fixture-user' } });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Portable process exited/);
+  const evidence = result.stdout.match(/Smoke test files: ([^\r\n]+)/)?.[1].trim();
+  assert.ok(evidence, result.stdout);
+  const log = readFileSync(path.join(evidence, 'initial.stderr.log'), 'utf8');
+  assert.match(log, /cannot start in <smoke>/);
+  assert.match(log, /workdir="<smoke>"/);
+  assert.match(log, /"profile":"<home>"/);
+  assert.doesNotMatch(log, /fixture-private|fixture-user|Still Wanna Dance smoke|https?:/);
+  assert.match(readFileSync(path.join(evidence, 'initial.stderr.txt'), 'utf8'), /fixture-private/);
+}));
 
 test('failed portable smoke retains extracted evidence after wrapper and checkout cleanup', windows, () => {
   const evidenceRoot = path.resolve(scripts, '../artifacts/portable-smoke');

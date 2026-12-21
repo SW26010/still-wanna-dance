@@ -1,6 +1,6 @@
 # 游戏接入退出策略与权限助手验证（2026-10-21）
 
-现行行为与安全边界以[hosts 契约](../console.md#hosts)为准；本记录说明本轮实现及验证范围，不替代真实 UAC、系统会话结束或断电验证。
+现行行为以[游戏接入与恢复](../console.md#hosts)为准。下文按日期记录各版本的验证结果，早期的单次 `-hosts-action` 入口已移除。当前[专用提权助手](../console.md#专用提权助手)的操作范围和拒绝条件见[Windows 隔离验证](#2026-12-22-专用提权助手与接入范围)。
 
 后续补证： [2026-10-26 Windows 原生验收](windows-native-validation.md)已实际完成托盘启动、UAC 取消/同意、默认恢复策略的托盘与网页退出，且修复取消提示乱码。下方保留 2026-10-21 的历史实现与限制；其中引导和保存后重启策略已被现行契约替代，不能沿用为当前验收预期。
 
@@ -134,3 +134,33 @@
 新增场景修复前连续两轮失败。修复后与原有持续占用、预检冲突用例合跑五轮通过。短时读者通过 Go 虚拟时钟控制释放时刻，文件读写和替换使用实际 Windows 调用。授权、启停、撤销、恢复、退出策略、系统解析及独立子进程命名管道定向回归通过。新增并发场景、助手会话、诊断读取让位及两首歌乱序交付的定向 race 检查通过，真实命名管道仅跑普通回归。
 
 首次扩展回归受沙箱的 `renameat` 及命名管道限制，切换后工作区临时目录的数据库夹具仍报访问被拒。普通用户环境下经测试包装器改用系统临时目录通过。扩展 race 尝试因 GCC 临时文件或目标文件写入失败，随后在工作区隔离目录完成上述定向 race。未改系统 hosts，未请求真实 UAC。重试边界见 [hosts 契约](../console.md#hosts)。
+
+## 2026-12-22 专用提权助手与接入范围
+
+Windows 上使用 `10d06939` 的代码复核，**71 个顶层测试全部通过**。测试使用临时 hosts 和本地测试上游，直接启动独立子进程验证生产代码中的管道通信与会话逻辑。首次运行受沙箱的文件替换和命名管道限制，按相同命令在沙箱外复跑通过。
+
+| 检查 | 结果 |
+| --- | --- |
+| [授权前的网关检查](../../internal/console/activation_test.go)与[已有映射](../../internal/console/hosts_markers_test.go) | HTTP 或 HTTPS 端口冲突时不调用助手。现用地址和旧版 `127.0.0.1` 的有效用户映射在接入和恢复时保持原文。 |
+| [管理入口](../../internal/console/management_test.go)与[操作范围](../../internal/console/hosts_session_test.go) | 准备权限的请求缺少令牌、令牌错误、Host 或 Origin 不匹配时均返回 403。助手拒绝 `run-command` 和携带旧条款版本的接入请求，文件未变。 |
+| [Windows 子进程和命名管道](../../internal/console/hosts_session_windows_test.go) | 拒绝远程管道名、无效会话名和错误的主程序进程 ID。恢复开关两档分别测试正常关闭和断连，四种组合中连续接入两次均只启动一个助手，助手退出后文件状态均符合策略。 |
+| [文件替换](../../internal/console/hosts_file_windows_test.go)与[接入撤销](../../internal/console/activation_rollback_test.go) | 替换保留原访问控制表及继承设置。接入后外部修改了文件，撤销报告失败并保留该修改。 |
+| [HTTPS 透传](../../internal/console/https_test.go) | TLS 1.2 和 1.3 下客户端均验证了测试上游的证书链。上游收到原 SNI、Host、路径和查询参数，GET 和 HEAD 的 Range 请求均返回预期的 206。 |
+
+真实 UAC 的取消、重新授权及退出恢复见[原生复测](#同日原生复测修复-powershell-丢失取消码)。游戏中的[单域名冷播与复播](../acceptance/live-acceptance-20261007.md#验收矩阵)和[中途接入与退出](../acceptance/live-acceptance-20261028-01.md#逐项结果)由对应版本的实机报告记录。本轮未修改系统 hosts、触发 UAC 或启动游戏。
+
+<details>
+<summary>在 Windows 运行这组定向测试</summary>
+
+```powershell
+$run = '^Test(Hosts|WindowsHosts|Activation|Acceleration|AutoAcceleration|RestoreHosts|' +
+       'RestoreDirectConnection|HTTPSRelay|HTTPSPortConflict|HTTPSStartup|ClientHello|' +
+       'QueueFollowsGateway|TermsRestoreOnlyManagedHosts|ManagementAdmissionThroughRouter)'
+$skip = 'Browser|^TestHostsSessionChildProcess$|^TestHostsReplacementKeepsUnixPermissions$'
+./scripts/with-test-temp.ps1 node scripts/go-patches.mjs test '-tags=no_easytier' `
+    ./internal/console -count=1 -v -run $run -skip $skip
+```
+
+`TestHostsSessionChildProcess` 由父测试单独启动，不计入顶层测试数。
+
+</details>

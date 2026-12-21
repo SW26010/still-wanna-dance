@@ -82,6 +82,28 @@ A 出队、B 升到队首时，A 往往才刚要开始播放。[4,321 次切歌�
 
 **正式播放。** [同曲缺块对照](acceptance/live-acceptance-20261117-02.md)中，控制房间进度的 owner 在开头提前收到 504 后重载回零，起播至结束从 133 秒延长到 170 秒。[跟随者实测](acceptance/live-acceptance-20261121-01.md)中，播放器连续收到四次 504 后越过缺块，自动恢复播放。已确认的 owner 读取下载流时，[Range 入口](download-resource-design.md#正式播放器的-range-入口)先发送成功响应头，再等首块。对跟随者，只有在请求与播放锚点、媒体版本匹配，且目标块过了预计使用时刻仍未就绪时，才按进度提前返回 504。
 
+## 为什么用 hosts 接入游戏
+
+**对 WannaDance 现有的 HTTP 播放入口，单域名 hosts 是 SWD 当前的最优选择。** 玩家可以自行启停本地播放，无需修改游戏、房间脚本或系统代理。
+
+[游戏日志](evidence/game-events-round2.txt)显示，播放器先请求 `http://api.udon.dance/Api/Songs/play?id=…`，再根据响应读取视频。即使整首歌已经下载到硬盘，播放器的请求仍要到达本地网关，才能读到这份视频。SWD 的上游代理设置只决定它如何向外下载。
+
+**播放入口固定，视频来源可变。** 一条 hosts 映射就能让 [Windows 解析器](https://learn.microsoft.com/en-us/windows-server/networking/dns/queries-lookups)把 `api.udon.dance` 指向本机。播放器沿用原 URL，SWD 在 80 端口直接返回视频并处理后续 Range 读取，命中就读本地，缺块就边下边播。[资源域名](resource-domains.md#仅接管-api-的适用范围与验证)由 SWD 根据上游响应确定，换 CDN 无需再改 hosts。直连回源使用[独立 DNS](console.md#解析与连接)，避开本机映射。
+
+| 接入方式 | 用在已有房间的取舍 |
+| --- | --- |
+| **单域名 hosts** | 复用 Windows 现有解析机制。只需维护一条可移除的映射，其他使用系统解析的程序访问同一域名时也会受影响。 |
+| 让播放器直接请求本机 URL | 能精确到一次播放，需要房间或播放器提供改写入口。 |
+| 系统代理或 PAC 脚本 | 能按域名分流，前提是播放器采用这套[代理配置](https://learn.microsoft.com/en-us/windows/win32/winhttp/setting-wininet-proxy-configurations-in-winhttp)，还要与用户已有的代理规则协调。 |
+| 本地 DNS 服务 | 同样能返回回环地址，需要部署解析服务并配置查询分流，或接手其余域名的查询转发。 |
+| 进程过滤或虚拟网卡 | 可按进程或网络范围分流，需要维护流量识别、转发及 SWD 自身回源的排除规则。 |
+
+**同一映射也会把 HTTPS 连接引到本机。** 因此 SWD 在 443 端口[原样转发 TLS](console.md#网页-https-播放)，由客户端验证原站证书。接入无需安装根证书或网络驱动。只有两个端口都就绪后，SWD 才按需启动[专用提权助手](console.md#专用提权助手)写入映射。播放网关和下载服务保持普通权限，停止加速或退出时默认撤销 SWD 的映射。
+
+- **一条映射覆盖冷播、复播和拖动。** [只映射 API 的实机验收](acceptance/live-acceptance-20261007.md#验收矩阵)中，7963 首播回源，切换线路后复播命中本地，拖动得到不同偏移的 206 响应。7628 在下载第 2 秒起播，随后四次跳转，第 16 秒才完成整曲发布。
+- **玩家可以中途接入并恢复直连。** [另一轮实机验收](acceptance/live-acceptance-20261028-01.md#逐项结果)中，启用 SWD 时原先直连的 3261 播放正常，新开的预览 1343 经过 SWD。正常退出后 hosts 的 SHA-256 与接入前一致，新预览 3893 直连播放正常。
+- **播放入口可以与游戏加速器分别选路。** [UU 的两组 Wintun 路由测试](research/uu-vrchat-modes-20261217.md#端口和-hosts-共享访问)中，启停网关时 `api.udon.dance` 在本机回环和原网卡之间切换，`api.vrchat.cloud` 始终走 Wintun。
+
 ## 直连线路的成绩按业务隔离
 
 [双线路实测](validation/architecture-ablation.md#同一-ip-的表现因业务而异)中，同一 IP 的八次清单请求都收到 200，却只有一次读完，八次播放地址查询则全部有效。因此清单、播放地址和视频块各自判定可用性。

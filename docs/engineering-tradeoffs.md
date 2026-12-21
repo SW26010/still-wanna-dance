@@ -104,7 +104,9 @@ A 出队、B 升到队首时，A 往往才刚要开始播放。[4,321 次切歌�
 
 [游戏日志](evidence/game-events-round2.txt)显示，播放器先请求 `http://api.udon.dance/Api/Songs/play?id=…`，再根据响应读取视频。即使整首歌已经下载到硬盘，播放器的请求仍要到达本地网关，才能读到这份视频。SWD 的上游代理设置只决定它如何向外下载。
 
-**播放入口固定，视频来源可变。** 一条 hosts 映射就能让 [Windows 解析器](https://learn.microsoft.com/en-us/windows-server/networking/dns/queries-lookups)把 `api.udon.dance` 指向本机。播放器沿用原 URL，SWD 在 80 端口直接返回视频并处理后续 Range 读取，命中就读本地，缺块就边下边播。[资源域名](resource-domains.md#仅接管-api-的适用范围与验证)由 SWD 根据上游响应确定，换 CDN 无需再改 hosts。直连回源使用[独立 DNS](console.md#解析与连接)，避开本机映射。
+**播放入口固定，视频来源可变。** 一条 hosts 映射就能让 [Windows 解析器](https://learn.microsoft.com/en-us/windows-server/networking/dns/queries-lookups)把 `api.udon.dance` 指向本机。播放器沿用原 URL，SWD 在 80 端口直接返回视频并处理后续 Range 读取，命中就读本地，缺块就边下边播。[资源域名](resource-domains.md#仅接管-api-的适用范围与验证)由 SWD 根据上游响应确定，切换 Auto、CF、HKG 都无需再改 hosts。直连回源使用[独立 DNS](console.md#解析与连接)，避开本机映射。
+
+本机记录了 162 次普通公开房访问，其中 160 次有播放器地址解析记录。**[这 4,036 次解析](validation/architecture-ablation.md#游戏播放器实际请求什么地址)全部指向 `api.udon.dance`。** 已停止维护的 [SHA 节点](resource-domains.md#房间-cdn-选项与播放入口)采用 IP 直连，增加 hosts 条目也无法接入。一条映射已经覆盖 Auto、CF 和 HKG，SWD 无需为旧入口引入流量拦截驱动。
 
 | 接入方式 | 用在已有房间的取舍 |
 | --- | --- |
@@ -122,7 +124,7 @@ A 出队、B 升到队首时，A 往往才刚要开始播放。[4,321 次切歌�
 
 ## 游戏播放与 HTTPS 选路
 
-**游戏播放走 HTTP，SWD 直接提供本地视频。歌曲清单走 HTTPS，直连时 SWD 为它优选 IP。** [234 份游戏日志](validation/architecture-ablation.md#游戏播放器实际请求什么地址)里，6,888 次播放 API 解析全部使用 HTTP，669 次清单加载尝试全部使用 HTTPS。记录到播放 API 的 300 次房间访问中，每次都能看到这两条链路。
+**Auto、CF 和 HKG 的播放请求走 HTTP，SWD 直接提供本地视频。歌曲清单走 HTTPS，直连时 SWD 为它优选 IP。** [234 份游戏日志](validation/architecture-ablation.md#游戏播放器实际请求什么地址)里，6,888 次针对 `api.udon.dance` 的播放 API 解析全部使用 HTTP，669 次清单加载尝试全部使用 HTTPS。记录到播放 API 的 300 次房间访问中，每次都能看到这两条链路。
 
 **点歌和预览。** WannaDance 的 Auto、CF、HKG 都使用 HTTP 播放入口，能直接复用本地视频、已下载的块和在途任务。另查 [SWD 网关记录](validation/architecture-ablation.md#游戏播放器实际请求什么地址)，523 个完整交付的播放器 Range 中，137 个命中本地视频，共交付 **5.88 GiB**。
 

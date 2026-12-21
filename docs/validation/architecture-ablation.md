@@ -71,7 +71,9 @@ python -B experiments/design-review/window.py
 | 清单 `api.udon.dance/Api/Songs/list` | 0 | **669** | 0 | **328** |
 | 播放器解析的其他地址 | 114 | 7 | 0 | 0 |
 
-播放入口中，1,198 次未带 `node`，5,518 次带 `node=cf`，172 次带 `node=nya`，分别对应[观察到的 Auto、CF 和 HKG 地址格式](../history/original-cdn-routing.md#房间-ui-实际映射)。仓库首次提交日之前的普通公开房里，2,975 次播放 API 解析已全部使用 HTTP，251 次清单加载全部使用 HTTPS。
+**普通公开房记录的 4,036 次播放器地址解析，全部指向同一个 HTTP 播放入口。** 按[房间路由记录](../history/original-cdn-routing.md#房间-ui-实际映射)中的地址格式拆分，515 次对应 Auto（省略 `node`），3,482 次对应 CF（`node=cf`），39 次对应 HKG（`node=nya`）。三项之和等于该组全部解析次数，未出现 [SHA 的 IP 直连入口](../resource-domains.md#房间-cdn-选项与播放入口)。
+
+全部房型中，以上三种格式分别有 1,198、5,518、172 次，合计 6,888 次。仓库首次提交日之前的普通公开房里，2,975 次播放 API 解析已全部使用 HTTP，251 次清单加载全部使用 HTTPS。
 
 [提取程序](../../experiments/design-review/rooms/main.go)在每次成功进房后，分别取 `[Video Playback] Attempting to resolve URL` 和 `[String Download] Attempting to load String from URL` 中的原始 URL。先按事件取数，再按域名、路径和协议归类。播放器共发起 7,009 次解析，全部能识别协议，包含表中其他地址的 121 次。清单只数对应接口的加载尝试。重试另计，解析结果和报错行不重复计数。[分组汇总](../evidence/design-review-20261220/rooms.json)中的 `httpPlayWithHTTPSCatalog` 每次访问最多计一次。这里统计游戏提交的 URL，缓存命中和实际交付另查网关。
 

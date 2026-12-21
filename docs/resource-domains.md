@@ -16,13 +16,21 @@
 
 ## 仅接管 API 的适用范围与验证
 
-SWD 通过本地 HTTP 播放 API 直接提供视频，支持播放器后续读取、Range 和重请求。该入口已取得冷／热播放、中途接入、冷 Seek 恢复、队列交接和非 owner 多人同步的分场景实机证据，见[当前台账](live-acceptance-backlog.md)。2026-10-06 提出的接入兼容性假设已由这些样本验证，不再作为通用待验事项。SHA、外部自定义视频地址及 HTTPS API 透传不属于这项 HTTP 缓存接管范围。
+SWD 通过本地 HTTP 播放 API 直接提供视频，支持播放器后续读取、Range 和重请求。[实机验收](live-acceptance-backlog.md#分场景验收结果)覆盖冷播、复播、中途接入、拖动到未缓存位置后的恢复、队列交接和多人房进度追赶。外部自定义视频地址和原站 HTTPS 透传不经过本地 HTTP 视频缓存。
 
 已有证据支持的历史链路是“游戏提供 API URL → 解析得到资源 URL → 播放器读取资源”。[实机请求记录](history/original-observed-behavior.md#房间与播放器链路)中存在向 `play.udon.dance/files/...` 发出的 Range 请求；[游戏事件记录](evidence/game-events-round2.txt)也记录了 API 到资源 URL 的解析。这些记录确认了游戏会请求资源 URL。判断一次新播放是否跳过 API、复用前次解析结果，需要关联该次播放的完整请求链。重载、切换和重试样本中多次出现 API 入口及解析日志；仅凭这些日志也不能确认每一次都实际发出了 API 网络请求。
 
 接管范围由请求入口决定：直接发往外部资源地址的请求不经过本地 API。早期讨论过客户端跨次播放复用旧资源 URL 的可能性，但没有取得对应复现证据；它不是当前已知故障，也不构成恢复固定资源域名映射的依据。
 
 自动化验证本地服务返回视频和处理 HEAD/Range 的能力；[2026-10-15](acceptance/live-acceptance-20261015-01.md)、[2026-10-19](acceptance/live-acceptance-20261019-01.md)记录冷／热播放，[2026-10-28](acceptance/live-acceptance-20261028-01.md)补齐中途接入、冷 Seek 恢复、队列交接及多人同步，[2026-11-13 非 owner 恢复](acceptance/live-acceptance-20261113-06.md)记录正文截止后重新供数并追上播放进度。具体构建与条件以各报告为准。世界播放器的时间轴、解码和按钮状态由世界／播放器控制，相关观察与 SWD 的 HTTP 供数结果分别记录。
+
+### 房间 CDN 选项与播放入口
+
+**Auto、CF、HKG 共用一个域名，切换这三项无需调整 hosts。** [房间路由记录](history/original-cdn-routing.md#房间-ui-实际映射)中，三项都请求 `http://api.udon.dance/Api/Songs/play`，区别是 Auto 省略 `node`，CF 带 `node=cf`，HKG 带 `node=nya`。请求进入 SWD 后，缺少本地视频时按[统一回源规则](console.md#统一回源选路)取数。
+
+**经向 WannaDance 相关人员确认，SHA 节点已停止维护。** 这个旧入口直接使用 IP 地址。[游戏日志](evidence/game-events-round2.txt#L26-L31)显示，选中 SHA 后，房间脚本把播放地址改写为 `https://<IP>:51886/Api/Songs/play?id=…`，再交给播放器。播放器直接连接指定的 IP 和端口，无须解析 `api.udon.dance`。[Windows 的 hosts 文件](https://learn.microsoft.com/en-us/windows-server/networking/dns/queries-lookups)只提供主机名到 IP 地址的映射，无法将这类连接重定向到 SWD。
+
+[2026 年 9 月 25 日的同曲实测](evidence/auto-sha-live-20260925.json)中，玩家用 Auto 重新加载 10271，命中当时的 StepStash 本地缓存。切到 SHA 后，游戏访问独立 IP 入口超时，期间本地网关收到 **0 次视频请求**。即使视频已经保存在本机，播放器也要先访问本地网关才能读到它。
 
 ## 来源与历史记录
 

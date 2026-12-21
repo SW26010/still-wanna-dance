@@ -26,7 +26,7 @@
 ## 使用与兼容边界
 
 - SWD 为 WannaDance 的 HTTP 播放提供本地视频与边下边播，通过 hosts 接入。API 直接返回视频、冷／热播放、中途接入及恢复已有[分场景实机证据](live-acceptance-backlog.md)。视频解码、房间播放时间轴和游戏内刷新按钮由世界／播放器控制；传输结果与这些行为分别判断。
-- [游戏日志与实测](engineering-tradeoffs.md#游戏播放与-https-选路)分别记录了播放 API、歌曲清单和本地视频交付。游戏内 CDN 选择 Auto、CF 或 HKG。SHA 使用单独的 IP 入口，暂不支持。早期报告的超时记录对应当时的网络。
+- **游戏内 CDN 选 Auto、CF 或 HKG。** 三项都通过 `api.udon.dance` 访问[本地播放服务](engineering-tradeoffs.md#游戏播放与-https-选路)。WannaDance 已停止维护 [SHA 节点](resource-domains.md#房间-cdn-选项与播放入口)。这个旧入口直接连接 IP 地址，跳过域名解析，SWD 的 hosts 映射对它不生效。
 - 直连下载综合近期的下载、采样与测速结果选择 IP。遇到线路故障，下一次尝试可使用其他候选 IP。代理模式使用配置的代理出口。同一次运行内可复用仍保留的完整块，中断的半块重新下载。重启后按当前需求建立新任务。详见[分块选路与重试](download-upstream-routing.md)及[下载并发规则](download-concurrency.md)。
 - 本地命中不等待上游查询；缺少映射或可用文件时仍需回源，下载失败不会自动改播其他版本或在已输出的响应中切换内容。
 - 容量上限只约束保留的视频，活动视频和临时文件可能使实际占用暂时超限。后续按存储预算与使用保护决定保留哪些视频。

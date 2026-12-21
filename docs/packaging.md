@@ -112,6 +112,28 @@ Git 标签使用 `v` 前缀和完整的 [SemVer 2.0.0](https://semver.org/lang/z
 
 首次正式发布由 [#5](https://github.com/SW26010/still-wanna-dance/issues/5) 汇总可靠性与公开交付、[#26](https://github.com/SW26010/still-wanna-dance/issues/26) 汇总最终 Portable 与覆盖升级结果。#23/#24/#25/#27/#30 的基础实现和证据按适用范围复用，历史记录中的同源码候选包路径由上面的实际旧版本基线流程替代。开发和 Windows 剩余范围以[非 VRC 验证跟进](validation-followups.md)为准，游戏剩余场景以 [VRC 台账](live-acceptance-backlog.md)为准。历史证据见 [#26 验证记录](validation/issue-26-validation.md)，不以历史包的结果替代最终交付。
 
+## 仓库改名或转移
+
+[仓库信息](../internal/buildinfo/repository.json)中的 `id` 标识上游仓库，`names` 首项是离线构建使用的名称，后续各项保留历史名称。GitHub Actions 仅在仓库 ID 相符时使用当前的 `owner/repo` 生成发布说明、构建内置链接和下载地址。发布前还要核对清单中的仓库 ID、名称和本次工作流。
+
+本地脚本在线查询仓库信息时，仅在 ID 接口返回 404 或 410 时改用登记的首个名称，最终都要核对仓库 ID。每次查询最多跟随三次重定向，目标仅限 `https://api.github.com` 上按本项目 ID 或仓库名查询仓库信息的接口。此限制不适用于发布附件下载。限流时请稍后再试。
+
+### 迁移前验证历史构建来源
+
+改名或转移后，按 ID 查到的仓库名称可能与历史证明中的名称不同。[GitHub CLI](https://cli.github.com/manual/gh_attestation_verify) 验证本地证明包时按证书中记录的名称核对仓库身份，无法判断旧名称是否已被其他仓库复用。
+
+- [ ] 按 [GitHub 离线验证说明](https://docs.github.com/zh/actions/how-tos/secure-your-work/use-artifact-attestations/verify-attestations-offline)保存已签发的历史证明包和验证所需的可信根，按版本记录原仓库全名、工作流路径和源码提交。
+- [ ] 逐一验证 `v1.7.0-rc.3` 两版原始 ZIP 和各自的 `SWD.exe`。用 `--bundle` 指定证明包，按原发布记录指定 `--repo` 和 `--signer-workflow`，核对源码提交 `3177112052dcd539f60f7c05788423f1ebb7ee50`。
+- [ ] 四个文件均通过后，将证明包获取方式和实测命令补入[下载验证说明](verify-download.md#验证构建来源)。
+
+样本的两份 ZIP 和发行清单已与 GitHub 发布记录核对 SHA256，两个 EXE 的 SHA256 与发行清单相符。签名验证仍待完成。
+
+### 迁移后复核
+
+改名或转移后运行 `node scripts/repository.mjs --sync-links`，检查并提交仓库信息、中英文 README、安全报告入口、下载验证文档和 PR 模板的差异。命令按 ID 查询当前名称，保留旧名称和历史记录。只运行 `node scripts/repository.mjs` 可查看解析结果。离线构建不需要查询 GitHub。
+
+按更新后的下载验证说明复验同一批历史附件，确认旧版验证仍可用。
+
 ## 验证下载文件的构建来源
 
 参见[核对下载文件与构建来源](verify-download.md)。Actions 摘要用于快速核对，验证时应确认仓库、版本、源码提交和发布工作流。早期版本的发行清单仍可用于对照哈希。

@@ -73,6 +73,8 @@ pnpm --dir webui build
 
 ## 发布与验证
 
+v3 发行清单、源码清单和便携包 `licenses/SOURCE.json` 中的 `repositoryId` 必须与项目的[固定仓库 ID](../internal/buildinfo/repository.json)一致。`repository` 记录发布时的名称，用于核对当时的附件地址和包内 `licenses/SOURCE.json`。v1、v2 清单没有 ID，按登记的仓库名称核对。公开回下载和升级基线下载使用该 ID 对应的当前仓库，仍按原清单验证文件名、大小和 SHA256。详见[仓库改名或转移](packaging.md#仓库改名或转移)。
+
 日常发布使用[打包入口](packaging.md)。仅收集源码时可在干净且标签指向 HEAD 的检出中运行 `node scripts/release-source.mjs create --tag v1.2.3 --output artifacts`。脚本拒绝未审查的模块替换、符号链接和子模块。解包前检查路径、重复项和文件类型，Windows 使用 .NET 处理 Unicode 路径。
 
 1. 同一提交已通过本次产品检查时复用 WebUI 比对结果。快速预发布和单独打包缺少该结果时，在临时检出执行冻结安装、类型检查和实际构建比对。两条路径都核对导出文件的哈希。

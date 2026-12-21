@@ -6,6 +6,7 @@ export interface Bootstrap {
   theme?: ThemePreference;
   page: 'about' | 'help' | 'terms' | 'console';
   token: string;
+  repositoryURL: string;
   recovery?: { reason: string };
   termsGate?: { pageID: string } | null;
   paths?: Record<string, string>;

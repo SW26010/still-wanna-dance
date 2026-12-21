@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"still-wanna-dance/internal/branding"
+	"still-wanna-dance/internal/buildinfo"
 	"still-wanna-dance/internal/legal"
 )
 
@@ -33,6 +34,7 @@ func TestWebUIDocumentNavigationBootstrap(t *testing.T) {
 				}
 				var data struct {
 					Page, Token, Theme string
+					RepositoryURL      string
 					Paths              map[string]string
 					Build              json.RawMessage
 					SettingsDefaults   map[string]int
@@ -48,6 +50,9 @@ func TestWebUIDocumentNavigationBootstrap(t *testing.T) {
 				}
 				if data.Page != wantPage || data.Token != c.token {
 					t.Fatalf("%s: wrong page or token", path)
+				}
+				if buildinfo.Repository == "" || data.RepositoryURL != "https://github.com/"+buildinfo.Repository {
+					t.Fatalf("%s: wrong initial project link %q", path, data.RepositoryURL)
 				}
 				if data.Theme != "dark" {
 					t.Fatalf("%s: saved theme missing at page startup", path)

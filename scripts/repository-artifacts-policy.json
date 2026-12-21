@@ -7,6 +7,13 @@
     {
       "path": "internal/console/assets/webui/app.js",
       "kind": "large-text",
+      "bytes": 1326074,
+      "sha256": "57517dc58170f10f70332416bc23042045bbc55e92eb11a8cc6bdad1a5392530",
+      "reason": "离线 WebUI 的关于页使用更新检查确认的项目地址，检查前保留构建时的链接，遇到限流时提供发布页入口。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
       "bytes": 1325808,
       "sha256": "85fed47636dc561457471eeeaeaf519ab7f1d21590fd34b3c95ce93661d04e70",
       "reason": "离线 WebUI 的关于页说明直连时的 IP 动态优选，并按版本介绍可用的代理上游。"

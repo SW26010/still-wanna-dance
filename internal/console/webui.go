@@ -68,6 +68,7 @@ func numericSettingsDefaults() map[string]int {
 // same embedded page and assets. The latter never manufactures valid settings.
 func serveWebUIPage(w http.ResponseWriter, title, token string, data map[string]any) {
 	data["build"] = buildinfo.Current()
+	data["repositoryURL"] = "https://github.com/" + buildinfo.Repository
 	// Marshal escapes HTML metacharacters including </script> in paths/text.
 	encoded, err := json.Marshal(data)
 	if err != nil {

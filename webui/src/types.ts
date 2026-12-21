@@ -39,8 +39,8 @@ export interface Health {
   policy?: { throughputInterval?: number };
 }
 export interface UpdateStatus {
-  checking: boolean; result: 'unknown' | 'current' | 'available'; reason?: 'failed' | 'not_found' | 'version';
-  checkedAt?: string; latestVersion?: string; releaseURL?: string; startupNotice?: boolean;
+  checking: boolean; result: 'unknown' | 'current' | 'available'; reason?: 'failed' | 'not_found' | 'version' | 'rate_limited';
+  checkedAt?: string; latestVersion?: string; releaseURL?: string; repositoryURL?: string; startupNotice?: boolean;
 }
 export interface Status {
   downloadRoutes?: DownloadRoute[];

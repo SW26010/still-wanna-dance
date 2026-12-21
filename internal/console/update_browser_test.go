@@ -41,6 +41,8 @@ func TestUpdateBrowser(t *testing.T) {
 			if r.URL.String() != releasesAPI+"&page=1" {
 				t.Errorf("manual check retained a redirected route: %s", r.URL)
 			}
+		case 5:
+			return releaseResponse(http.StatusTooManyRequests, ""), nil
 		}
 		return releaseResponse(http.StatusOK, releaseList("v1.0.0")), nil
 	})}
@@ -63,7 +65,7 @@ func TestUpdateBrowser(t *testing.T) {
 	} else {
 		t.Log(string(output))
 	}
-	if calls.Load() != 4 {
-		t.Fatalf("expected three startup requests including the redirect and one manual check, got %d", calls.Load())
+	if calls.Load() != 5 {
+		t.Fatalf("expected three startup requests and two manual requests before the rate limit, got %d", calls.Load())
 	}
 }

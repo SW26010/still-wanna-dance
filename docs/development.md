@@ -12,10 +12,10 @@ Still Wanna Dance 使用 Go，管理 UI 采用 React + TypeScript + Fluent UI Re
 
 开发者（含 agent）先完成能由自动测试、隔离服务和浏览器判断的验证；只有必须依赖 VRC 播放器、真实游戏事件或游戏内体验的剩余风险才进入[待实机验收台账](live-acceptance-backlog.md)，说明不可替代的原因，并优先合并到已有操作。无需为每项行为改动登记，也不把已通过的代码断言重复交给游戏用户。托盘、跨用户等 Windows 条件单独记录环境缺口，见[非 VRC 分流](validation-followups.md)。按[实机验收机制](live-acceptance-process.md)积攒必要游戏场景；等待期间 agent 继续验证和准备，实际开测后承担采集、脱敏、报告及清理。
 
-前端源码在 `webui/src`；Go 的 `internal/console/webui.html` 只负责外壳和经过 JSON 转义的 bootstrap。`webui/build.mjs` 用 esbuild 生成并提交 `internal/console/assets/webui`、第三方声明和构建清单。普通 Go 构建直接嵌入这些产物；桌面构建脚本用 Node 校验源码和产物哈希，界面改动后必须先重建。前端开发：
+前端源码在 `webui/src`；Go 的 `internal/console/webui.html` 只负责外壳和经过 JSON 转义的 bootstrap。`webui/build.mjs` 用 esbuild 生成并提交 `internal/console/assets/webui`、第三方声明、[依赖清单](licenses/webui-packages.json)和构建清单。普通 Go 构建直接嵌入这些产物；桌面构建脚本用 Node 校验源码和产物哈希，界面改动后必须先重建。前端开发：
 
 ```powershell
-pnpm --dir webui install --frozen-lockfile
+pnpm --dir webui install --frozen-lockfile --ignore-scripts --trust-policy no-downgrade
 pnpm --dir webui build
 pnpm --dir webui check
 ./scripts/with-test-temp.ps1 pnpm --dir webui test
@@ -91,7 +91,7 @@ Python 通过现有 uv 管理。本机和 Actions 均使用 `uv run --no-project
 
 正式发行前，由开发者先在本机对待发行源码完成以下完整预检，再启动发行 Action。统一入口为 `scripts/release-preflight.ps1`，Actions 的工具、产品和 race 作业也使用它。日常开发仍按变更影响选择检查，PR/main 的代表性浏览器和 race 检查不代替完整预检，也不要求每次编辑或推送都重跑整套发布流程。
 
-预检使用干净的独立检出，避免 `artifacts/` 中的历史探针被 `./...` 收集。Windows 交付预演应选择较短的检出位置（如仓库下的 `artifacts/r`），为临时目录和 pnpm 路径预留空间。离线前端重建的 esbuild 可执行路径达到 260 字符时，Node 启动会报 `ENOENT`，即使文件存在；本机同一二进制的 259／260 字符对照已复现该边界。缩短检出位置后重跑交付阶段，不通过放宽校验或跳过离线重建处理。
+预检使用干净的独立检出，避免 `artifacts/` 中的历史探针被 `./...` 收集。Windows 交付预演应选择较短的检出位置（如仓库下的 `artifacts/r`），为临时目录和 pnpm 路径预留空间。临时检出中 esbuild 的可执行路径达到 260 字符时，Node 启动会报 `ENOENT`，即使文件存在；本机同一二进制的 259／260 字符对照已复现该边界。遇到该错误可缩短检出位置后重跑交付阶段。
 
 Go、Node、pnpm、Edge 和 race GCC 与 [`check` 工作流](../.github/workflows/check.yml)及锁文件对齐；工具检查还需要 Python 3。先在当前终端选择 `.node-version` 指定的 Node，再设置 `CC` 指向工作流固定版本的 GCC，在独立检出中准备仅本地的测试 tag（不推送），然后运行：
 
@@ -108,7 +108,7 @@ Go、Node、pnpm、Edge 和 race GCC 与 [`check` 工作流](../.github/workflow
 | 产品与工具检查 | 冻结锁文件安装前端依赖，运行前端一致性检查和完整浏览器套件、全部 `scripts/*.test.mjs`、Go `./...` 的 test/vet/build、gofmt、仓库产物策略及 Python 证据工具测试；Go 检查统一使用 `scripts/go-patches.mjs`，默认版使用 `no_easytier`。桌面入口、构建信息和 Console 包再加 `with_mihomo` 运行 test/vet/build。产品构建使用 `CGO_ENABLED=0` |
 | 前后端联调 | 运行本页的真实 Console 双浏览器设置检查；保存、持久化、重启等其他受影响流程复用对应隔离联调，不能用内存浏览器夹具代替 |
 | 完整 Windows race | 设置匹配 CI 的 `CC`，使用预检的 `-Scope race` 完成全部六组和其余 Go 包；分组入口与分配规则见下文 `test-race-shard.ps1`，保留完整执行结果和跳过项 |
-| 正式包预演 | 按[打包入口](packaging.md)完成必要对应源码收集、全新缓存离线重建和实际 ZIP 启动；打包不再嵌套工具或业务全量测试 |
+| 正式包预演 | 按[打包入口](packaging.md)完成[对应源码收集](corresponding-source.md)、WebUI 构建比对、两版 Go 离线重建和实际 ZIP 启动；打包不再嵌套工具或业务全量测试 |
 | 历史版本升级 | 使用实际前一发行包和隔离持久数据分别验证升级至两版，并用两个新包的程序验证同一份配置往返；涉及数据库、配置或持久化格式变化时，另完成对应历史格式迁移验证。 |
 
 Windows CI 上的 cacheproxy 普通测试整包耗时曾达到 Go 默认的 10 分钟上限。产品预检为普通 Go 测试设置每包 15 分钟的期限，保留各用例自身的等待期限和完整检查范围。

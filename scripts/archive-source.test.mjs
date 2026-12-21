@@ -3,18 +3,30 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {extractDashboardArchive} from './dashboard-source.mjs';
+import {dashboardRelease,extractDashboardArchive,prepareDashboardSource} from './dashboard-source.mjs';
 import {withTemp,run,createArchive,extractArchive,filesUnder,sha256} from './release-source.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 
-test('dashboard ZIP preserves Unicode filenames through source delivery', {skip:process.platform!=='win32'},()=>withTemp(temp=>{
+test('dashboard review refuses unverified directories, modified archives and misleading revisions before running upstream code',()=>withTemp(work=>{
+  const release=dashboardRelease(path.resolve(here,'..'));
+  const archive=path.join(work,'different.zip');
+  fs.writeFileSync(path.join(work,'package.json'),JSON.stringify({version:release.version.slice(1)}));
+  fs.writeFileSync(archive,'same version, different source');
+  assert.throws(()=>prepareDashboardSource(release,work,work),/archive/i);
+  assert.throws(()=>prepareDashboardSource(release,work,archive),/checksum/i);
+  assert.throws(()=>prepareDashboardSource({...release,revision:'a'.repeat(40)},work,archive),/revision/i);
+  assert.equal(fs.existsSync(path.join(work,'dashboard-unpack')),false);
+}));
+
+test('dashboard ZIP preserves Unicode filenames on every audit host',()=>withTemp(temp=>{
   const source=path.join(temp,'source'),archive=path.join(temp,"upstream's source.zip"),unpack=path.join(temp,'dashboard unpack');
   const entries={'ascii.txt':'plain content','.github/ISSUE_TEMPLATE/缺陷-😀.yml':'UTF-8 source content'};
   for(const [name,content] of Object.entries(entries)){
     const file=path.join(source,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,content);
   }
-  run('pwsh',['-NoProfile','-File',path.join(here,'archive-portable.ps1'),'-Folder',source,'-Zip',archive]);
+  if(process.platform==='win32')run('pwsh',['-NoProfile','-File',path.join(here,'archive-portable.ps1'),'-Folder',source,'-Zip',archive]);
+  else run('python3',['-I','-m','zipfile','-c',archive,source]);
   const originalHash=sha256(archive);
   fs.mkdirSync(unpack);extractDashboardArchive(archive,unpack);
   const check=dir=>{
@@ -22,6 +34,8 @@ test('dashboard ZIP preserves Unicode filenames through source delivery', {skip:
     for(const [name,content] of Object.entries(entries))assert.equal(fs.readFileSync(path.join(dir,'source',name),'utf8'),content);
   };
   check(unpack);assert.equal(sha256(archive),originalHash);
+  // The Windows delivery pipeline also uses .NET for the Portable ZIP and source tar.
+  if(process.platform!=='win32')return;
   const portable=path.join(temp,'portable unpack');
   extractArchive(archive,portable,'source');check(portable);
   const delivered=path.join(temp,'source.tar.gz'),roundtrip=path.join(temp,'roundtrip');

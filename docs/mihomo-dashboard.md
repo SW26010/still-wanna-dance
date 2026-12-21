@@ -58,7 +58,7 @@ zashboard 的原版固定静态包内嵌在 EXE，通过 `/proxy/ui/` 提供，�
 
 发行使用未修改的 zashboard v3.30.0 `dist-no-fonts.zip`；版本、提交及 SHA256 由 [release.json](../internal/dashboard/release.json) 固定。面板和核心随 SWD 更新。静态资源不依赖 CDN；上游面板仍会检查 GitHub 新版本，部分可选 IP/地理功能会联网。断网不影响本地选择、状态与连接控制；上游的更新检查可能留下 fetch 失败记录。不能将面板概览中的浏览器外网测试当成 SWD 出口测试。
 
-zashboard 本体为 MIT；地球纹理、旗帜字体和依赖有各自许可。SWD 自有新贡献使用 GPL-3.0-only，历史 MIT 授权保留。no-fonts 仍含 Noto/Twemoji 旗帜字体。完整声明见 [ZASHBOARD-NOTICES.txt](licenses/ZASHBOARD-NOTICES.txt) 和[补充来源](licenses/zashboard/README.md)，应用「关于」及发行包都提供原文。正式对应源码附固定上游源码、锁定 npm 包与离线构建脚本。面板应用可从源码重建；静态资源以分发包内的校验值为准，字体作为上游成品随包交付。
+zashboard 本体为 MIT，地球纹理、旗帜字体和依赖有各自许可。SWD 自有新贡献使用 GPL-3.0-only，历史 MIT 授权保留。no-fonts 仍含 Noto/Twemoji 旗帜字体。完整声明见 [ZASHBOARD-NOTICES.txt](licenses/ZASHBOARD-NOTICES.txt) 和[补充来源](licenses/zashboard/README.md)，应用「关于」及发行包都提供原文。[对应源码](corresponding-source.md)附固定上游源码、锁文件、构建脚本、嵌入依赖原包和补充原稿。修改面板时需联网安装开发工具。静态资源以分发包内的校验值为准，字体作为上游成品随包交付。
 
 原固定节点 B2 评估/五节点集成报告只说明历史实现；本设计取代其中的活跃子集、固定出口、每节点测速与身份恢复规则。测试和本次边界见[实施验证](validation/mihomo-dashboard-20261030.md)。
 

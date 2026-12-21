@@ -37,13 +37,12 @@ trustPolicyExclude:
   - '@trickfilm400/rollup-plugin-off-main-thread@3.0.0-pre1'
 ```
 
-源码收集采用 CLI 也可以，无须为了此例外修改上游 `pnpm-workspace.yaml`：
+更新面板时，`scripts/dashboard-notices.mjs` 从 `internal/dashboard/release.json` 读取例外，按以下方式安装依赖。上游工作区文件保持原样。
 
 ```text
-pnpm fetch --frozen-lockfile --ignore-scripts --trust-policy=no-downgrade --trust-policy-exclude=semver@6.3.1 --trust-policy-exclude=@trickfilm400/rollup-plugin-off-main-thread@3.0.0-pre1
+pnpm install --frozen-lockfile --ignore-scripts --trust-policy=no-downgrade --trust-policy-exclude=semver@6.3.1 --trust-policy-exclude=@trickfilm400/rollup-plugin-off-main-thread@3.0.0-pre1
 ```
 
 固定版本的 [install.ts](https://github.com/pnpm/pnpm/blob/6d90c71efdffbc909b499490b64c66badc720327/pnpm11/installing/commands/src/install.ts) 注册该 CLI 参数，[fetch.ts](https://github.com/pnpm/pnpm/blob/6d90c71efdffbc909b499490b64c66badc720327/pnpm11/installing/commands/src/fetch.ts) 复用它，[types.ts](https://github.com/pnpm/pnpm/blob/6d90c71efdffbc909b499490b64c66badc720327/pnpm11/config/reader/src/types.ts) 将它声明为 `[String, Array]`。本机 pnpm 11.25.0 带两个重复参数执行 `fetch --help` 成功解析；另用只读 `config get trustPolicyExclude --json` 配合两个 `--config.trust-policy-exclude=...` 返回双元素数组。注意 `config` 子命令直接传普通 `--trust-policy-exclude` 报 Unknown option，其查询需使用 `--config.` 前缀；`fetch/install` 没有这个限制。
 
-后续收集保留 `no-downgrade`、冻结锁与禁用安装脚本；只对此记录的两个完整 selector 作例外。该研究未运行安装或构建，也未宣称例外后的源码收集已经通过。
-
+上面的研究只覆盖当时的策略与来源核对。自源码清单 v3 起，安装与构建检查在更新面板时执行。普通发布核对固定上游源码、锁文件、登记清单及原包摘要，流程见[对应源码](../../corresponding-source.md#zashboard-静态面板)。

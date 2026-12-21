@@ -1,6 +1,7 @@
 {
   "revision": "bf4f00bb8d905f8a78f627af7cf84457c4db53c4",
-  "noticesSHA256": "1a967de00c3577deb8fea7895d769b5275f38e89bd827401886f312d490b81d5",
+  "noticesSHA256": "f525bec83599d6c0167dc3cd973155c0a51b44aec45081356a30b30ef77bb1ac",
+  "lockfileSHA256": "12d90fcbd6462a824548321fa3ddce06e83c66ad19b416e90b20f7a932f7694a",
   "packages": [
     {
       "name": "@heroicons/vue",
@@ -11,7 +12,8 @@
           "path": "LICENSE",
           "sha256": "60e0b68c0f35c078eef3a5d29419d0b03ff84ec1df9c3f9d6e39a519a5ae7985"
         }
-      ]
+      ],
+      "integrity": "sha512-G3dbSxoeEKqbi/DFalhRxJU4mTXJn7GwZ7ae8NuEQzd1bqdd0jAbdaBZlHPcvPD2xI1iGzNVB4k20Un2AguYPw=="
     },
     {
       "name": "@intlify/core-base",
@@ -22,7 +24,8 @@
           "path": "LICENSE",
           "sha256": "403a4d6f9815ae33bd7a613202529f0805045c642f92a169fa673d7fa07dd568"
         }
-      ]
+      ],
+      "integrity": "sha512-A+Q7SKm5oEcy1E/cghqd7n/St4XjTqLhiiyDuieNcMrJcrHlkY5n0jp7Q9dD3txvVHzvsmBVV5M9wD5/s1zfzw=="
     },
     {
       "name": "@intlify/message-compiler",
@@ -33,7 +36,8 @@
           "path": "LICENSE",
           "sha256": "403a4d6f9815ae33bd7a613202529f0805045c642f92a169fa673d7fa07dd568"
         }
-      ]
+      ],
+      "integrity": "sha512-vbzk17dYwduYiv52EK61+FDCyhfVg1uPUtPmiD/d45W99uJIcXywrweOBcHv7n9/iEqmXiMGT52bgJbZDQqK3w=="
     },
     {
       "name": "@intlify/shared",
@@ -44,7 +48,8 @@
           "path": "LICENSE",
           "sha256": "403a4d6f9815ae33bd7a613202529f0805045c642f92a169fa673d7fa07dd568"
         }
-      ]
+      ],
+      "integrity": "sha512-XbRgrv+XEuvDr7UCY55oibVrh+o4u+A0VB6nSL0F5Z8LcZxE/8j573LYG6bCrOigIcHdGpSNI7Rh5UpC5/B/eg=="
     },
     {
       "name": "@popperjs/core",
@@ -55,7 +60,8 @@
           "path": "LICENSE.md",
           "sha256": "bf67e2c9b7974543bb18ced3a0b37f53729aaff953b442dd89a3adaf90fd93e8"
         }
-      ]
+      ],
+      "integrity": "sha512-P1st0aksCrn9sGZhp8GMYwBnQsbvAWsZAX44oXNNvLHGqAOcoVxmjZiohstwQ7SqKnbR47akdNi+uleWD8+g6A=="
     },
     {
       "name": "@tanstack/table-core",
@@ -66,7 +72,8 @@
           "path": "LICENSE",
           "sha256": "9db3f8ddd7031ab264b99bec49c221155d0c8649b53dd4aa007f2041d36cdf5f"
         }
-      ]
+      ],
+      "integrity": "sha512-ldZXEhOBb8Is7xLs01fR3YEc3DERiz5silj8tnGkFZytt1abEvl/GhUmCE0PMLaMPTa3Jk4HbKmRlHmu+gCftg=="
     },
     {
       "name": "@tanstack/virtual-core",
@@ -77,7 +84,8 @@
           "path": "LICENSE",
           "sha256": "a405ee70c632bb938acb7ac5f210e814409b3760ea9d2329d8ed8ffcfd11a0e7"
         }
-      ]
+      ],
+      "integrity": "sha512-bp+v10y65sp2H7WpWfIMyxTNfl8ZVfxFTLRjPIFRryi6FV/J33z4IS53WO4pTk36KlvJ4iLiQz+oaydDC1xbcA=="
     },
     {
       "name": "@tanstack/vue-table",
@@ -88,7 +96,8 @@
           "path": "LICENSE",
           "sha256": "9db3f8ddd7031ab264b99bec49c221155d0c8649b53dd4aa007f2041d36cdf5f"
         }
-      ]
+      ],
+      "integrity": "sha512-rusRyd77c5tDPloPskctMyPLFEQUeBzxdQ+2Eow4F7gDPlPOB1UnnhzfpdvqZ8ZyX2rRNGmqNnQWm87OI2OQPw=="
     },
     {
       "name": "@tanstack/vue-virtual",
@@ -99,7 +108,8 @@
           "path": "LICENSE",
           "sha256": "a405ee70c632bb938acb7ac5f210e814409b3760ea9d2329d8ed8ffcfd11a0e7"
         }
-      ]
+      ],
+      "integrity": "sha512-lOfSPvgPdlaH6Qy+CyIc3XpycitaSQ9GECndGpTuDiu+uDA1am+90yWXwzDSd/20ZM196ggWJLS+Qb6WjVd/OA=="
     },
     {
       "name": "@vue/compiler-core",
@@ -110,7 +120,8 @@
           "path": "LICENSE",
           "sha256": "1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175"
         }
-      ]
+      ],
+      "integrity": "sha512-zdiLhnbe1QQqgDT8xZMpNmyqZ3qlI+/Q/FHQco57Kwl/b05HhCzN6eVGN9QU9rbga4CrS0H5SYY8VGHZCt/1Hg=="
     },
     {
       "name": "@vue/compiler-dom",
@@ -121,7 +132,8 @@
           "path": "LICENSE",
           "sha256": "1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175"
         }
-      ]
+      ],
+      "integrity": "sha512-PEZoAk3NQmsn/ejMzSOCyTYqwGqczrWm70PuhBKjjv1+TCoQAaO/zOqNwjV+honlNstT5ILxtc+8r8UUfj+iEQ=="
     },
     {
       "name": "@vue/reactivity",
@@ -132,7 +144,8 @@
           "path": "LICENSE",
           "sha256": "1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175"
         }
-      ]
+      ],
+      "integrity": "sha512-G/c9GyOZNI2jVaaS6OX1EF1SSFSv7H0ERqNTl4+DTFMlZmB5eVAB53aLQNam/7NL2NPtaDD7RdVrzf8uJzMuOA=="
     },
     {
       "name": "@vue/runtime-core",
@@ -143,7 +156,8 @@
           "path": "LICENSE",
           "sha256": "1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175"
         }
-      ]
+      ],
+      "integrity": "sha512-hU6U6VnVhBGQDpvlnnDlIB8ZGJBiOcgk2lh/0InltHiz3D8oSkluvuvY+do1G2H3+udeKFsmaBlgVYP7gXQzEw=="
     },
     {
       "name": "@vue/runtime-dom",
@@ -154,7 +168,8 @@
           "path": "LICENSE",
           "sha256": "1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175"
         }
-      ]
+      ],
+      "integrity": "sha512-Bb2Jc0YjjJdMt1SJmb9b2L/IWd3I8lIT9x9eS/xvvP9CiVgna0ffua74xKRmt4/uSJ+0r4iN8ex1jrqkhQGWQw=="
     },
     {
       "name": "@vue/shared",
@@ -165,7 +180,8 @@
           "path": "LICENSE",
           "sha256": "1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175"
         }
-      ]
+      ],
+      "integrity": "sha512-uksS7YGMR5NZyr4JNq0Rp+QyLns0ueaz20KwzIPW9R0LH1Vnt4E+XUM29PNseEbf1www2gOuhuDi5AKOIXag9Q=="
     },
     {
       "name": "@vueuse/core",
@@ -176,7 +192,8 @@
           "path": "LICENSE",
           "sha256": "0f844b1160603552a01662ac2999c14e5fb4df487e65619b9ed4406e43eb3c0b"
         }
-      ]
+      ],
+      "integrity": "sha512-X4WHz1HlCzCBoYXesUkifzzWBAcZgXG8Fi5iNPQg/epdzOB3gu8Fawj3hvuwYR1nGcXGnvxwYYcUC/71++svtQ=="
     },
     {
       "name": "@vueuse/shared",
@@ -187,7 +204,8 @@
           "path": "LICENSE",
           "sha256": "0f844b1160603552a01662ac2999c14e5fb4df487e65619b9ed4406e43eb3c0b"
         }
-      ]
+      ],
+      "integrity": "sha512-JRgY90Sz8DDtPMsaDflvPMp9xYk69JZAmbuDvAquUVXKr2gEjqtzGNTTthLfckH0BzBqvnu31gb4a8TGLRe79g=="
     },
     {
       "name": "axios",
@@ -198,7 +216,8 @@
           "path": "LICENSE",
           "sha256": "82761059eaedacb3356803aea8a170d8298609f91b14fc32ee1bfb40d690183c"
         }
-      ]
+      ],
+      "integrity": "sha512-r8aOh8j9cGKpgQAqpzrUHnSIc6a59Y3Xf/cv8sy1DrHCkZHzQGEuoq1tARk6qSyDdtQGSDgpb9kFlruzPvrgwg=="
     },
     {
       "name": "countup.js",
@@ -209,7 +228,8 @@
           "path": "LICENSE.md",
           "sha256": "86c5794e2eb553f1abcbc5eaf3cc7c28318d58e3d7cbbfd0da8c5dc3c20ece6c"
         }
-      ]
+      ],
+      "integrity": "sha512-UHW/BsPDgVZfN919D4iu2HPv+jJxZUuaR3EhT0ScFZaD446GiQtkMTgOnOyJXdA2AewdlyUk9UvERlTHTbVpcw=="
     },
     {
       "name": "daisyui",
@@ -220,7 +240,8 @@
           "path": "LICENSE",
           "sha256": "8709e3ac65c84637c422dc8082b893d9997fce093751c77b2f1983bf29dbf9ea"
         }
-      ]
+      ],
+      "integrity": "sha512-/r3QoXteCOSlbvUM7bfOTIkc3rq6WskDRKgdTIF7M3ufdnY8gXsAo/CfRUNM2La21Kpnr34PGyU3uDFJ6sGJog=="
     },
     {
       "name": "dayjs",
@@ -231,7 +252,8 @@
           "path": "LICENSE",
           "sha256": "5faab7526d055651be3aab769d58897be6bd91f3d39d137f25f12dba1b31d5dc"
         }
-      ]
+      ],
+      "integrity": "sha512-98IT+HOahAisibz/yjKbzuOBwYcjJ7BCLPzARyHiyEBmRz4fatF+KPJszEHXsGYjUG234aH/cOjW1wwTbKUZlA=="
     },
     {
       "name": "dompurify",
@@ -250,7 +272,8 @@
           "path": "src/license_header",
           "sha256": "5803fa925ae1703b9c752921c95a321570e6cabf06fcf2de895ddaf1687cebef"
         }
-      ]
+      ],
+      "integrity": "sha512-sqo+pNp3qRhCIpbgRi1y8Tgk27Bo2Ry7w0dC1NBeNTdZChWjz9Xb/KOoZbRP/R6pQZ80Qw8YhXw13hWWBbMRnQ=="
     },
     {
       "name": "echarts",
@@ -269,7 +292,8 @@
           "path": "licenses/LICENSE-d3",
           "sha256": "e1211892da0b0e0585b7aebe8f98c1274fba15bafe47fa1f4ee8a7a502c06304"
         }
-      ]
+      ],
+      "integrity": "sha512-q0yaFPggC9FUdsWH4blavRWFmxdrIodbkoKNAjJudAI6CA9gNPxHtV2RcZNEepZVlk4yvBYkOkbk6HIVpIyHZA=="
     },
     {
       "name": "eventsource-parser",
@@ -280,7 +304,8 @@
           "path": "LICENSE",
           "sha256": "835eb611a23301b27115ca1be9f754c876e643ceb7fe63049c6b50609a1cafeb"
         }
-      ]
+      ],
+      "integrity": "sha512-+DHvQ1wLO//MK+1OZgcuXCbZFKgu3YjKPJt7n98rxX8vezL0ni+7s3ZQiM8bJkUEOk7MsuCycrPLj0FzUNf7Og=="
     },
     {
       "name": "ipaddr.js",
@@ -291,7 +316,8 @@
           "path": "LICENSE",
           "sha256": "62568a2d1337b77171ecca9db10579163446de1ba6151678e81f06cdc199971b"
         }
-      ]
+      ],
+      "integrity": "sha512-9VGk3HGanVE6JoZXHiCpnGy5X0jYDnN4EA4lntFPj+1vIWlFhIylq2CrrCOJH9EAhc5CYhq18F2Av2tgoAPsYQ=="
     },
     {
       "name": "lodash",
@@ -302,7 +328,8 @@
           "path": "LICENSE",
           "sha256": "f71e8ed126b46346494aad5486874cd8f0aafe95092ed67d2e3cb6110f939abc"
         }
-      ]
+      ],
+      "integrity": "sha512-dMInicTPVE8d1e5otfwmmjlxkZoUpiVLwyeTdUsi/Caj/gfzzblBcCE5sRHV/AsjuCmxWrte2TNGSYuCeCq+0Q=="
     },
     {
       "name": "mmdb-lib",
@@ -313,7 +340,8 @@
           "path": "LICENSE",
           "sha256": "331f5f31c12db033665c0ffa64800d4d27a3a4d45438fe84e9cfb8cf0c3c7eb1"
         }
-      ]
+      ],
+      "integrity": "sha512-xQPoBXcNjjHiOvOraFBKtA++uNWF6aCVHL9dRKFXEov8eI3QJwtgiw3qApsonFT5SpoqsEVISUTg3HIDs2DiXw=="
     },
     {
       "name": "p-limit",
@@ -324,7 +352,8 @@
           "path": "license",
           "sha256": "5c932d88256b4ab958f64a856fa48e8bd1f55bc1d96b8149c65689e0c61789d3"
         }
-      ]
+      ],
+      "integrity": "sha512-0trZaiG7Y7kN/Egy9a8j47t9osC0Tch4PaIWd9yGF6bvmlk7muExRvGNYb8sXBwEKMoNKsbNN9P8EefuQekE4Q=="
     },
     {
       "name": "pretty-bytes",
@@ -335,7 +364,8 @@
           "path": "license",
           "sha256": "5c932d88256b4ab958f64a856fa48e8bd1f55bc1d96b8149c65689e0c61789d3"
         }
-      ]
+      ],
+      "integrity": "sha512-X+vn9z8nOFZQlxOLmfJ0iKDdMD7jYTsTW12OAlCpdoE3Igik6L37pugIZi+N3usuyp5McfgKPWi12q3zvHLeGQ=="
     },
     {
       "name": "reconnectingwebsocket",
@@ -346,7 +376,8 @@
           "path": "LICENSE.txt",
           "sha256": "9522468919527ebf6d5c056c116b315b6f3a15a098b1b2d202d784a88dc341ca"
         }
-      ]
+      ],
+      "integrity": "sha512-r7H/dwkkfBu9x5eMGIt8td5WLqNbqy675x8Xg0+SoXaUS3xzniVlmfO7t7HSYmN/ZGzYjOKa9G2W4xCgCo7Zlg=="
     },
     {
       "name": "sortablejs",
@@ -357,7 +388,8 @@
           "path": "LICENSE",
           "sha256": "e94dfc31e800d169257569db270457c9f028440c9ccae41e7eb78b2db18f1298"
         }
-      ]
+      ],
+      "integrity": "sha512-pBXvQCs5/33fdN1/39pPL0NZF20LeRbLQ5jtnheIPN9JQAaufGjKdWduZn4U7wCtVuzKhmRkI0DFYHYRbB2H1w=="
     },
     {
       "name": "tailwind-merge",
@@ -368,7 +400,8 @@
           "path": "LICENSE.md",
           "sha256": "d4c70c7ce38cea8778f0aed3fc0bef0a9dbd27f13bd8b6773cbd6d37941971e5"
         }
-      ]
+      ],
+      "integrity": "sha512-uxL7qAVQriqRQPAyK3pj66VqskWqoZ37PW94jwOTwNfq/z9oyu1V+eqrZqtR2+fCiXdYOZe/Modt8GtvqNzu+w=="
     },
     {
       "name": "tailwindcss",
@@ -379,7 +412,8 @@
           "path": "LICENSE",
           "sha256": "60e0b68c0f35c078eef3a5d29419d0b03ff84ec1df9c3f9d6e39a519a5ae7985"
         }
-      ]
+      ],
+      "integrity": "sha512-gOhV3P7ufE62QDGg1zVaTgCR+EtPv92k2nIhVcVKcLmxT1sUBsQGhnZj175j+MqRt4zLF7ic+sCYjfhxMxj7YQ=="
     },
     {
       "name": "three",
@@ -390,7 +424,8 @@
           "path": "LICENSE",
           "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc"
         }
-      ]
+      ],
+      "integrity": "sha512-5aojFCXKwnjBRZvUnt3WFfEcvUJgkN5LlijRFN95hMy8WVkG4I0QNcJE+OuWvuJ0bOdStrbfXn0pkd6/QyiAlg=="
     },
     {
       "name": "tippy.js",
@@ -401,7 +436,8 @@
           "path": "LICENSE",
           "sha256": "7f4929c55f525ae510a77c361496c5a86a092434a3681c95a4dc89e951c67e98"
         }
-      ]
+      ],
+      "integrity": "sha512-E1d3oP2emgJ9dRQZdf3Kkn0qJgI6ZLpyS5z6ZkY1DF3kaQaBsGZsndEpHwx+eC+tYM41HaSNvNtLx8tU57FzTQ=="
     },
     {
       "name": "tldts-core",
@@ -412,7 +448,8 @@
           "path": "LICENSE",
           "sha256": "c64182d48160db948b6aa97a984f1a32974ce4d2053900361264cd33853796cb"
         }
-      ]
+      ],
+      "integrity": "sha512-mbYsrih5FRtGxs3Usvl/PqwJsNpp+jsmrdFviiK02teHDG0/HebBG/pqCylje3kzgXYzuLoHJF/0mz9W53t8Xg=="
     },
     {
       "name": "tldts",
@@ -423,7 +460,8 @@
           "path": "LICENSE",
           "sha256": "c64182d48160db948b6aa97a984f1a32974ce4d2053900361264cd33853796cb"
         }
-      ]
+      ],
+      "integrity": "sha512-iHtaIWWIbMDkCeJdTBzZFGgbluE5J+oHlb2g7+oAz1S1gpuVpabRZdQyd471Vl8UUkcz2vXSL8xZH2kyCe8tfA=="
     },
     {
       "name": "tslib",
@@ -434,7 +472,8 @@
           "path": "LICENSE.txt",
           "sha256": "210b19e543130388c68654b7497e967119ce17145f66ab7d85688fbd70f08751"
         }
-      ]
+      ],
+      "integrity": "sha512-N82ooyxVNm6h1riLCoyS9e3fuJ3AMG2zIZs2Gd1ATcSFjSA23Q0fzjjZeh0jbJvWVDZ0cJT8yaNNaaXHzueNjg=="
     },
     {
       "name": "uuid",
@@ -445,7 +484,8 @@
           "path": "LICENSE.md",
           "sha256": "beaa6b04fb82e41dd2ad679e19e27953afb5999b1abbb455b6564e78ebfeb332"
         }
-      ]
+      ],
+      "integrity": "sha512-6ZxzVpzDXDa3bJWaHilVayA+BH/1zmxCJoVgvmqJnid/gPoKHxUrS/aC/T6LGQtNHT+XHG9fXPJB4d+IrU30Ew=="
     },
     {
       "name": "vite",
@@ -456,7 +496,8 @@
           "path": "LICENSE.md",
           "sha256": "b1d741c26b53de1bbc0d4d7d3365b79888f9fe511527544a8a7b8e24dec43147"
         }
-      ]
+      ],
+      "integrity": "sha512-7ULLwsCdYx/nRyrpiEwvqb5TFHrMVZyBt+rg/OAXT7rgj/z+DtTDyKFeLAdDkubDVDKD8jOsndmy7m55XcfUsw=="
     },
     {
       "name": "vue-i18n",
@@ -467,7 +508,8 @@
           "path": "LICENSE",
           "sha256": "403a4d6f9815ae33bd7a613202529f0805045c642f92a169fa673d7fa07dd568"
         }
-      ]
+      ],
+      "integrity": "sha512-0ULeHP6Z9CGvAm67S77ZEp41cfGXIREGL8qfhos2BMgcQQewtQcDKuojt6jjasAD/S8GwfTp2ySPmDSpwvrCMQ=="
     },
     {
       "name": "vue-json-pretty",
@@ -478,7 +520,8 @@
           "path": "LICENSE",
           "sha256": "afb11426e09da40a1ae4f8fa17ddcc6b6a52d14df04c29bc5bcd06eb8730624d"
         }
-      ]
+      ],
+      "integrity": "sha512-glz1aBVS35EO8+S9agIl3WOQaW2cJZW192UVKTuGmryx01ZvOVWc4pR3t+5UcyY4jdOfBUgVHjcpRpcnjRhCAg=="
     },
     {
       "name": "vue-router",
@@ -489,7 +532,8 @@
           "path": "LICENSE",
           "sha256": "91a2845c4db44e7497b514b98634a674c737986ad0db81599307cf733bf850b2"
         }
-      ]
+      ],
+      "integrity": "sha512-QAC5i0LEb1GLG0LXDQmHu8L7FX12j0KwU/JTKmLQUJMrn04gQdKP6Du+p0QwpHb3iy71vBlqnHQ8WAfOSAWhqw=="
     },
     {
       "name": "vue",
@@ -500,7 +544,8 @@
           "path": "LICENSE",
           "sha256": "1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175"
         }
-      ]
+      ],
+      "integrity": "sha512-o5qZoksdnjIKvW1srZ3ab7pcDNYAerBjRe54D0LBLfRdCYFrSgBHVXokMas35czQc0//lmx4/tuY4ZNQ+Rf2Ng=="
     },
     {
       "name": "vuedraggable",
@@ -511,7 +556,8 @@
           "path": "LICENSE",
           "sha256": "8345d896e4db9d274ac4139a2aed71e6fcdae89e115bc22538e0050279ccb8aa"
         }
-      ]
+      ],
+      "integrity": "sha512-FU5HCWBmsf20GpP3eudURW3WdWTKIbEIQxh9/8GE806hydR9qZqRRxRE3RjqX7PkuLuMQG/A7n3cfj9rCEchww=="
     },
     {
       "name": "workbox-background-sync",
@@ -522,7 +568,8 @@
           "path": "LICENSE",
           "sha256": "aee9670e09b75ca8a2a1fe62d545ae38a6797970caf0335628e3a4dd15bc9b6c"
         }
-      ]
+      ],
+      "integrity": "sha512-HhT7KE8tOWDm02wRNshXUnUPofMlhenF2DBdUnDPOubhizzPeItkYTmAB6td1Z2cjYPa98vzEiPLEuzn5hN66g=="
     },
     {
       "name": "workbox-broadcast-update",
@@ -533,7 +580,8 @@
           "path": "LICENSE",
           "sha256": "aee9670e09b75ca8a2a1fe62d545ae38a6797970caf0335628e3a4dd15bc9b6c"
         }
-      ]
+      ],
+      "integrity": "sha512-uAlgslKLvbQY+suirIdnBCSYrcgBhjp81Nj4l1lj/Jmj0MJO2CJERnCJjT0GFVwmReV0N+zs78K6gqd5gr9/+A=="
     },
     {
       "name": "workbox-build",
@@ -544,7 +592,8 @@
           "path": "LICENSE",
           "sha256": "aee9670e09b75ca8a2a1fe62d545ae38a6797970caf0335628e3a4dd15bc9b6c"
         }
-      ]
+      ],
+      "integrity": "sha512-SDhxIvEAde9Gy/5w4Yo1Jh/M49Z0qE3q0oteyE8zGq0DScxFqVBcCtIXFuLtmtxRQZCMbf0prco4VyEu3KBQuw=="
     },
     {
       "name": "workbox-cacheable-response",
@@ -555,7 +604,8 @@
           "path": "LICENSE",
           "sha256": "aee9670e09b75ca8a2a1fe62d545ae38a6797970caf0335628e3a4dd15bc9b6c"
         }
-      ]
+      ],
+      "integrity": "sha512-8xaFoJdDc2OjrlbbL3gEeBO1WKcMwRqwLRupgqahYXu75yXajPLuwrbXMrIGZuWYXrQwk0xDjOxZ/ujCy/oJYw=="
     },
     {
       "name": "workbox-core",
@@ -566,7 +616,8 @@
           "path": "LICENSE",
           "sha256": "aee9670e09b75ca8a2a1fe62d545ae38a6797970caf0335628e3a4dd15bc9b6c"
         }
-      ]
+      ],
+      "integrity": "sha512-DT+vu46eh/2vRsSHTY4Xmc32Z1rr9PRlQUXr1Dx30ZuXRWwOsvZgGgcwxcasubQLQmbTNYZjv44LkBAQ4tT5tQ=="
     },
     {
       "name": "workbox-expiration",
@@ -577,7 +628,8 @@
           "path": "LICENSE",
           "sha256": "aee9670e09b75ca8a2a1fe62d545ae38a6797970caf0335628e3a4dd15bc9b6c"
         }
-      ]
+      ],
+      "integrity": "sha512-lRKUF7b+OGbeXkQk1s6MHXOa3d7Xxf7Of31W6c6hCfipfIyrtdWZ89stq21AHZMaoG7VNFoHply4Ox+rU31TWg=="
     },
     {
       "name": "workbox-google-analytics",
@@ -588,7 +640,8 @@
           "path": "LICENSE",
           "sha256": "aee9670e09b75ca8a2a1fe62d545ae38a6797970caf0335628e3a4dd15bc9b6c"
         }
-      ]
+      ],
+      "integrity": "sha512-Mks1JwLEt++ZAkF6sS1OpSh9RtAMIsiDgRpK+codiHGIPXeaUOgi4cPc3GFadUl8V5QPeypEk8Oxgl3HlwVzHw=="
     },
     {
       "name": "workbox-navigation-preload",
@@ -599,7 +652,8 @@
           "path": "LICENSE",
           "sha256": "aee9670e09b75ca8a2a1fe62d545ae38a6797970caf0335628e3a4dd15bc9b6c"
         }
-      ]
+      ],
+      "integrity": "sha512-C4KVsjPcYKJOhr631AxR9XoG2rLF3QiTk5aMv36MXOjtWvm8axwNFAtKUPGsWUwLXXAMgYM1En7fsvndaXeXRQ=="
     },
     {
       "name": "workbox-precaching",
@@ -610,7 +664,8 @@
           "path": "LICENSE",
           "sha256": "aee9670e09b75ca8a2a1fe62d545ae38a6797970caf0335628e3a4dd15bc9b6c"
         }
-      ]
+      ],
+      "integrity": "sha512-cdr/9qByww7yzEp7zg/qI4ukUrrNjQLgN+ONQRpjy/VqGQXwkgHwr00KksGJK8v0VifwDXBb8a4cWNZH71jn3Q=="
     },
     {
       "name": "workbox-range-requests",
@@ -621,7 +676,8 @@
           "path": "LICENSE",
           "sha256": "aee9670e09b75ca8a2a1fe62d545ae38a6797970caf0335628e3a4dd15bc9b6c"
         }
-      ]
+      ],
+      "integrity": "sha512-7i2oxAUE82gHdAJBCAQ04JzNOdRPqzuOzGfoUyJpFSmeqBNYGPrAH8GPoPjUQTfp+NycwrD2H68VtuF8qxv0vQ=="
     },
     {
       "name": "workbox-recipes",
@@ -632,7 +688,8 @@
           "path": "LICENSE",
           "sha256": "aee9670e09b75ca8a2a1fe62d545ae38a6797970caf0335628e3a4dd15bc9b6c"
         }
-      ]
+      ],
+      "integrity": "sha512-gnbVfmV4/TtmQaM4x9AtuXhcdstJsep3XMVeztOrQVPT+R6+6DeBjGTCQ7fFCXm+4GEHUA5VEBTyi5+4gWGeog=="
     },
     {
       "name": "workbox-routing",
@@ -643,7 +700,8 @@
           "path": "LICENSE",
           "sha256": "aee9670e09b75ca8a2a1fe62d545ae38a6797970caf0335628e3a4dd15bc9b6c"
         }
-      ]
+      ],
+      "integrity": "sha512-yubJGErZOusuidAenaL5ypfhQOa7urxP/f8E0ws7FPb4039RiWXUWBAyUkmUoOL/BcQGen3h0J8872d51IYxtA=="
     },
     {
       "name": "workbox-strategies",
@@ -654,7 +712,8 @@
           "path": "LICENSE",
           "sha256": "aee9670e09b75ca8a2a1fe62d545ae38a6797970caf0335628e3a4dd15bc9b6c"
         }
-      ]
+      ],
+      "integrity": "sha512-GZxpaw9NbmOelj7667uZ2kpk5BFpOGbO4X0qjwh5ls8XQ8C+Lha5LQchTiUzsTFSS+NlUpftYAyOVXvQUrcqOQ=="
     },
     {
       "name": "workbox-streams",
@@ -665,7 +724,8 @@
           "path": "LICENSE",
           "sha256": "aee9670e09b75ca8a2a1fe62d545ae38a6797970caf0335628e3a4dd15bc9b6c"
         }
-      ]
+      ],
+      "integrity": "sha512-HWWtraKUbJknd9kgqGcpQ3G114HOPYvqs8HaJMDs2ebLNAimDkVDaWfAXE6Ybl+m8U6KsCE6pWyLYuigWmnAXw=="
     },
     {
       "name": "workbox-sw",
@@ -676,7 +736,8 @@
           "path": "LICENSE",
           "sha256": "aee9670e09b75ca8a2a1fe62d545ae38a6797970caf0335628e3a4dd15bc9b6c"
         }
-      ]
+      ],
+      "integrity": "sha512-fez5f2DUlDJWTFYkCWQpY10N8gtztd849NswCbVFk0QlcSM4HT5A8x4g4ii650yem4I8tHY0R7JZahwp3ltIPw=="
     },
     {
       "name": "workbox-window",
@@ -687,7 +748,8 @@
           "path": "LICENSE",
           "sha256": "aee9670e09b75ca8a2a1fe62d545ae38a6797970caf0335628e3a4dd15bc9b6c"
         }
-      ]
+      ],
+      "integrity": "sha512-notZDH2u8VXaqyuD7xaqIfEFi6SRM4SUSd7ewe9PDsVqADuepxX2ZMY3uvuZGxzY5ZOsGC/vD3A/3smFtJt4/A=="
     },
     {
       "name": "yocto-queue",
@@ -698,7 +760,8 @@
           "path": "license",
           "sha256": "5c932d88256b4ab958f64a856fa48e8bd1f55bc1d96b8149c65689e0c61789d3"
         }
-      ]
+      ],
+      "integrity": "sha512-4LCcse/U2MHZ63HAJVE+v71o7yOdIe4cZ70Wpf8D/IyjDKYQLV5GD46B+hSTjJsvV5PztjvHoU580EftxjDZFQ=="
     },
     {
       "name": "zrender",
@@ -709,7 +772,8 @@
           "path": "LICENSE",
           "sha256": "a681e9d183c72b4af4856935893805eb48c08f0f5a3f260203db7444c20fb98a"
         }
-      ]
+      ],
+      "integrity": "sha512-oEGMDB6pOP2S6OwRR4PdVv610zrjnA3Bh+JnSG12fYJlBKjtNAoEb5fSUoCOOINlH96I2fU38/A2UpRKs67xYQ=="
     }
   ]
 }

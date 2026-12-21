@@ -1,0 +1,420 @@
+{
+  "lockfileSHA256": "52b270907504afd064ff2c4f87d56829584534478dda4df3a0817fc3eacb0c04",
+  "packages": [
+    {
+      "name": "@emotion/hash",
+      "version": "0.9.2",
+      "integrity": "sha512-MyqliTZGuOm3+5ZRSaaBGP3USLw6+EGykkwZns2EPC5g8jJ4z9OrdZY9apkl3+UP9+sdz76YYkwCKP5gh8iY3g=="
+    },
+    {
+      "name": "@floating-ui/core",
+      "version": "1.8.0",
+      "integrity": "sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ=="
+    },
+    {
+      "name": "@floating-ui/devtools",
+      "version": "0.2.3",
+      "integrity": "sha512-ZTcxTvgo9CRlP7vJV62yCxdqmahHTGpSTi5QaTDgGoyQq0OyjaVZhUhXv/qdkQFOI3Sxlfmz0XGG4HaZMsDf8Q=="
+    },
+    {
+      "name": "@floating-ui/dom",
+      "version": "1.8.0",
+      "integrity": "sha512-yXSrzeHZBTZadLOlfyhCkJHNeLJnHRnRInwdZ40L7ZiaAtrBwoYlsDrX3v5zB1Utk7CLfzcOVnVVWoXEky7Ceg=="
+    },
+    {
+      "name": "@floating-ui/utils",
+      "version": "0.2.12",
+      "integrity": "sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww=="
+    },
+    {
+      "name": "@fluentui/chart-utilities",
+      "version": "1.1.40",
+      "integrity": "sha512-1QzYmDOOdR17rg2pFMAHa6xFMY3weAIq+L7TLUIt0GojN1ST66Km05pGM1y9lPvMlEw9VmVMWceGmMAIGv1eTA=="
+    },
+    {
+      "name": "@fluentui/keyboard-keys",
+      "version": "9.0.9",
+      "integrity": "sha512-DjX4z+dDCB49rsmyDuOwtD28Zbe9CUf86JKi8aUEvO5/TetsiuGPokgJiFIR0S9SGeFbquj5CUmAslk1RpgMzw=="
+    },
+    {
+      "name": "@fluentui/priority-overflow",
+      "version": "9.4.3",
+      "integrity": "sha512-2BntHbObEJ8zuHni2/Finy20o0YEX4x1LAhL/lbft38YI1BN06QMdyxH6wD15iBxD9XX5mypdDWg7DusNJsMDw=="
+    },
+    {
+      "name": "@fluentui/react-aria",
+      "version": "9.17.15",
+      "integrity": "sha512-aRC00FwYzkb1hgUbFcYAS2rI/Vu5kIvOM66Ko2MD5kGQ+7IHMGdNQglYw1lH4UpyKkdtVR5KvkLrn3ukYMBUOA=="
+    },
+    {
+      "name": "@fluentui/react-avatar",
+      "version": "9.11.8",
+      "integrity": "sha512-9Y6hCeCnloKuOQnAfVg5p3wrh84AIZuAG+2S4z3bKtXUyqKcFqg0DC5YPn21HvtfvqlL8yVczmzepMCK6vuklQ=="
+    },
+    {
+      "name": "@fluentui/react-badge",
+      "version": "9.5.6",
+      "integrity": "sha512-pseIYT51WMu6/m3+k77wrHjuPk2Nt1OJMEDcjnJqq3grEcO9qpOOe/Ztamg6tuhekzlNgklga/QqASdG1xxZpw=="
+    },
+    {
+      "name": "@fluentui/react-button",
+      "version": "9.11.1",
+      "integrity": "sha512-Y8Dfcsrl+cKXDI80DXF0n2je+NyQ6TIB5BQBjmDGTHFiR3RaEEatyI9/Iy1VlxLH9m4q3x+NuwgJ/0H/S+XQMg=="
+    },
+    {
+      "name": "@fluentui/react-card",
+      "version": "9.7.3",
+      "integrity": "sha512-rvFSwmchrpw/+Sg2B7qEj3D+d6FHtd0rNqh8rvORFUDOatsZ5PJvExJKRfCEE4GsJCJDCZsSDSKbn57eqw69nQ=="
+    },
+    {
+      "name": "@fluentui/react-charts",
+      "version": "9.3.27",
+      "integrity": "sha512-vpwyij1q+2UaPOptHTARt83JDj2/v+gH3vYED5MbzUIs1GgKNxraISdgkj+8FQsq4CN39PfyCOEgDaX4NdvQrw=="
+    },
+    {
+      "name": "@fluentui/react-checkbox",
+      "version": "9.6.5",
+      "integrity": "sha512-8pQOhU94sYzL3auB+8A1yDLklEEc8LMlIBQ52gyCLtrQbejzvhFFTBK8Ig5K7UO3/VckXbTHPA3+pJrjJ3VZXg=="
+    },
+    {
+      "name": "@fluentui/react-components",
+      "version": "9.74.9",
+      "integrity": "sha512-cXXEW3vlOJLGx9f6ejajjrb2t+k7Ed0CDiFG1qtIPLsUxsAChx/beZ72VnjXJX1WhE2EjZMpe4B/gcqAZ/9fVg=="
+    },
+    {
+      "name": "@fluentui/react-context-selector",
+      "version": "9.2.20",
+      "integrity": "sha512-7AcVVBYIedph3S5yNLhwBQUO5yYE8shfroAt8b7Z0pkLqrWaFulUC7Ysi6mkzPhKgnKRrrNZkZfrZ9kWkLWzQg=="
+    },
+    {
+      "name": "@fluentui/react-dialog",
+      "version": "9.18.5",
+      "integrity": "sha512-apZPCPrHExR7PYhFaoUeI7A/zD+GP0Dx59DmNV0BfBqc6UitpM7mdH7mzZ7/mvOjWgczVt7qpsypPHkHJtAEng=="
+    },
+    {
+      "name": "@fluentui/react-divider",
+      "version": "9.7.5",
+      "integrity": "sha512-SXOqeoBbrqFRvABZO/iFk6LprXGnQr5esKwuiODLUmB7zTrhxwvKuiL4JEg+m1NegfwrcFRo74WIZOxrMGiIgw=="
+    },
+    {
+      "name": "@fluentui/react-drawer",
+      "version": "9.13.4",
+      "integrity": "sha512-SsO7JCBY2zMjr40TDL9fF6rH5OfDd0rPkJva5wIdM0wjbpxVJR3g/xJ2xk1VlPsDgUlZdVFQbPBqZBim6msBrg=="
+    },
+    {
+      "name": "@fluentui/react-field",
+      "version": "9.5.5",
+      "integrity": "sha512-v9GGLUoR6L/hVo6xITJ2CMYK6iQ4p4thZt5BkLdbrTMZC7u6EAebgU7WtHE+mHTwF6GIRqL2nGqh0EOLxELktA=="
+    },
+    {
+      "name": "@fluentui/react-icons",
+      "version": "2.0.344",
+      "integrity": "sha512-pvEVFOUrrtmIglqdfhDVX6XT80a5z9kX+Tso6NAzgmkko8nlURhOzNwvZZlsCK4yQseH/4NQdYoN8ijO7IHdNw=="
+    },
+    {
+      "name": "@fluentui/react-image",
+      "version": "9.4.5",
+      "integrity": "sha512-7vsYRen2GoYVvS6dWRKbeqjIlJq+1CoyuHHyOwFVSmcLr/pAyF3mWCbJ9r+3uY1BrI0UYJvulpyg4FYgNsISnw=="
+    },
+    {
+      "name": "@fluentui/react-input",
+      "version": "9.8.7",
+      "integrity": "sha512-2L+i8LHPFhuKVw67UJsF2VNBhFvcitW9ehtcFWK9g1jJd3EPxX66dGux+gZfpL3pEZI5aMPUr8DZ3LVN2dZWwg=="
+    },
+    {
+      "name": "@fluentui/react-jsx-runtime",
+      "version": "9.4.6",
+      "integrity": "sha512-mSFNet1WSIQjVXguJNzOhgKQKFm4uHZqIWkHaQwvCNtR0vCxC6TJXeg21nYuz0qoASWOff9MhM5n6cQKo+139Q=="
+    },
+    {
+      "name": "@fluentui/react-label",
+      "version": "9.4.5",
+      "integrity": "sha512-U1jQURweSmueVr2RaN/rMcH4a+SctnCNCjNqXgJwQzF0hvy/1y+eoxc6XvgEGS+X/MUBzX/+70yr3QLuk5AaGQ=="
+    },
+    {
+      "name": "@fluentui/react-link",
+      "version": "9.8.5",
+      "integrity": "sha512-Tfgy7KJE1X+U1YFN+fcFZjg/DglNqvxWbvcdiEhJfq7r7ZP1mI85R/nzs0SNiPORB1zwFu7NnclAa058N/aeNA=="
+    },
+    {
+      "name": "@fluentui/react-menu",
+      "version": "9.25.6",
+      "integrity": "sha512-INmYYFW7pfnIaG8tqq2gH9i45mRsOhzC0xEtdcdvCYJneeE4LU6TYV7HiZQmRPQEsi2u1YpW1dg6LT0d2URTgQ=="
+    },
+    {
+      "name": "@fluentui/react-message-bar",
+      "version": "9.7.7",
+      "integrity": "sha512-Tjsm5b4dIednWTgMnyoivELaaxmEPUz6Jbil+HcrJ7oelJyNdJU20L1WaX/bNxjMwJF1f3ZpyBSl4O/xDyLSCQ=="
+    },
+    {
+      "name": "@fluentui/react-motion",
+      "version": "9.16.4",
+      "integrity": "sha512-CIX3SCA74mk6udpzsgifrjet4LmRO1AQrxo4mmNhLtQVpJIgVj6JJl6MTl/0Lf+Bgy6RDhPwAOV450RbR0aRMg=="
+    },
+    {
+      "name": "@fluentui/react-motion-components-preview",
+      "version": "0.15.9",
+      "integrity": "sha512-1RuPY5dDaegtWhEdoXmiY5ErroSuzg3y/k1puFY6SP8K5a18loGZgqSm6pVpH5bemFIfKsslM87t/Vx2EO/QLA=="
+    },
+    {
+      "name": "@fluentui/react-nav",
+      "version": "9.4.7",
+      "integrity": "sha512-7p9NKndRDFX+f89s6xV7uimq/P9jvrXdQNqgWhhg+V+zE8pPZFHVwqOxCTrKIcJZDKsKNz0N2P9QnwZ4mHK6UQ=="
+    },
+    {
+      "name": "@fluentui/react-overflow",
+      "version": "9.9.4",
+      "integrity": "sha512-05pLAR97ZQO0IlbFYXyKtv7dqE6bUW3kuGaK+3Opn8pAe6ZPw1kSbO++6yvex3ykoTCwLxbJBt+vvmnP4u0lTQ=="
+    },
+    {
+      "name": "@fluentui/react-popover",
+      "version": "9.14.9",
+      "integrity": "sha512-2UP8yMVJgTuwbtRDYHC+YEKzc7UBGJPtyqhaVFtQ9tk1vPqUi9tzzjGILicwZyXZWn4edxs936KPtPLb1e3rqw=="
+    },
+    {
+      "name": "@fluentui/react-portal",
+      "version": "9.8.16",
+      "integrity": "sha512-sYHI9izmsWh9wuEmfiDccOWxM9D88s5uKwO0wuho+eAuYJPwoNX7Ruzhnvb8MIwvNplFTvHk+2IM/mFZum7LKg=="
+    },
+    {
+      "name": "@fluentui/react-positioning",
+      "version": "9.23.3",
+      "integrity": "sha512-EsUHurRI1arKoMevqvPwt/QeyI7UlbOywferqlGhbF2G8D5dTgNS8j1QortrSfDftOyhyKr3rxN45EgGGvdEjw=="
+    },
+    {
+      "name": "@fluentui/react-progress",
+      "version": "9.5.6",
+      "integrity": "sha512-RAvSQF84GiKGFhx74G98hpftTMnuoXzchYtkB5ekXArr2IjJDIIe3/prdNfyLkbgcrHv1WE8aixmEswC4fq+OA=="
+    },
+    {
+      "name": "@fluentui/react-provider",
+      "version": "9.22.21",
+      "integrity": "sha512-drW2UMIhIZVMl2pcGIgTiFrOIf56l86DPHKODTfsoyRxaCk+6cKXRsIla+9gERdox+ecIUHzXhtkjV+fjkqHig=="
+    },
+    {
+      "name": "@fluentui/react-radio",
+      "version": "9.6.6",
+      "integrity": "sha512-zZG507F+m5/aBG5oISzAZ1nlHkUFkOPCGRZUA/5xFGfADVgeCkiKOTCdPewZJgsDmNAmMY4hy5aLv9te6VRTyg=="
+    },
+    {
+      "name": "@fluentui/react-search",
+      "version": "9.4.7",
+      "integrity": "sha512-M+GQrjSy5ewqM++Hf41JnxnuAH8AUyRvBHcgzb23DLRiQWJZxrQA1uKtQ+U/VbFKyATxQTzUVBnYXBUcm1sXdA=="
+    },
+    {
+      "name": "@fluentui/react-select",
+      "version": "9.5.6",
+      "integrity": "sha512-s5I2W57ec/CcFBAlLiU6lg3E1q3sT4xLw6/pyrhe8XWILNUdBR46CTSIK/FjSLNErg0bvgdQBttqe8CxCslqZw=="
+    },
+    {
+      "name": "@fluentui/react-shared-contexts",
+      "version": "9.26.4",
+      "integrity": "sha512-E+wR4q33GdhIHXp5C0gxhWbwr7g5AosK+wYtKcQPZDNkQogWQsOlSuTP++lITYmBVmkxODfTpu64KpSVlRA/TA=="
+    },
+    {
+      "name": "@fluentui/react-spinbutton",
+      "version": "9.6.7",
+      "integrity": "sha512-auz5rXLGpzbikmAR/TNk5hVuD5p/YjMlbV6WoI26gl8U6NTMJu106MMtpvBNw0/nrXx9eZRFG1qOu7OJDhOgXg=="
+    },
+    {
+      "name": "@fluentui/react-spinner",
+      "version": "9.8.6",
+      "integrity": "sha512-H106eFLacZGwFe6Fdx4UVRA01J3pfCJkXvKWA3Hyz2LuLpPerZDrKnd/ILJ3BSC0Cv9nj6iLI+q8XTErmLb5EQ=="
+    },
+    {
+      "name": "@fluentui/react-table",
+      "version": "9.19.22",
+      "integrity": "sha512-razzijV+T1XJmcuyU6/wmo9QG8CGsvHOAHKIZOQiWy/A0jNPan7N4fnB80xDL5KSH+rEsbfTTpsO0F6w1oq2Hw=="
+    },
+    {
+      "name": "@fluentui/react-tabs",
+      "version": "9.12.5",
+      "integrity": "sha512-dALBuwRw8zuK/eAuAqjKduBfzok7ZOfJsKYhUqPcdjSXRAwrQcshYUFarNGjPmM714wZq3HUgBS4wktDnUbruA=="
+    },
+    {
+      "name": "@fluentui/react-tabster",
+      "version": "9.26.18",
+      "integrity": "sha512-TpkrEEKeB5hkT4/aHEg9e1zBx17jy9GkjD+slHUf+Ws/MhEyWypnlUQo/1ggNtxpt8dpZ8VuudOj3HBcEhGkjw=="
+    },
+    {
+      "name": "@fluentui/react-text",
+      "version": "9.6.20",
+      "integrity": "sha512-q0+djeyNnm//dtOQHtFBJRgIInZKPlqAbfPM3n3KtjfQfAh7wKOi5APYqGTsMU7UDahrCCUNru8SLZy9DgCo3A=="
+    },
+    {
+      "name": "@fluentui/react-textarea",
+      "version": "9.7.7",
+      "integrity": "sha512-GcyNlgYFfjwMaOh1AMb5A30fXSrE9a0kMbua7mrvvOLyMFqQz2kXAZ2IcrtsSyYJVY++PnEMMhDOxg+iILLPyw=="
+    },
+    {
+      "name": "@fluentui/react-theme",
+      "version": "9.2.2",
+      "integrity": "sha512-yUQMQkMLGvo6+Q/RITxpLh00STvI299gnk1IV/QHc2DW5EKiCcmIp9xma7+lJzfLACfDkwJDy5hZSl+7MIYf9w=="
+    },
+    {
+      "name": "@fluentui/react-toast",
+      "version": "9.8.4",
+      "integrity": "sha512-QNCSk6CoOh+re24PU5LdRY0c0QVdUXnBqxm8/j1+5gp5JFALUO3p8wTS5ZWVjCS/2lOUp4QMM8jGmuXnKtMiCQ=="
+    },
+    {
+      "name": "@fluentui/react-tooltip",
+      "version": "9.10.7",
+      "integrity": "sha512-ERV2ZdNI5qE4iUbno/JTHSSC11uqOsGhUTldNgSY4knJ5GUObVBp6Uxu8HPlKC6NJiA4KnqvYBqWJm2SNd+rOQ=="
+    },
+    {
+      "name": "@fluentui/react-utilities",
+      "version": "9.26.7",
+      "integrity": "sha512-OXbeacOthwAg3FkNojWE4L8uhiWOcKuI7V2NHbndgDHZRftu/ZDUTW6ykma3bh5t/SlJ5JuHlzC+rWd8UfEMcA=="
+    },
+    {
+      "name": "@fluentui/tokens",
+      "version": "1.0.0-alpha.24",
+      "integrity": "sha512-YrjGQfnxBR+9o8wXyTflON3Ohsv7OrZWYLVRU+7RaiFO1gcu36iDm3WjudlVmYuWRLDO0Gmxotm6RQNhbZuEQQ=="
+    },
+    {
+      "name": "@griffel/core",
+      "version": "1.21.4",
+      "integrity": "sha512-Pt6tjaBCOYYC76L7U5yl3r+UqOGXEbeskvYuqUsUzaVQR2ueoMErA2+bRjvVPFr8NvvhPVU+QNBqd9Deg5st2A=="
+    },
+    {
+      "name": "@griffel/react",
+      "version": "1.7.8",
+      "integrity": "sha512-kTegyzZoRqpRNUQ8Fd6QWLC8MUqSyO+/GDC/ffbEG8Y6JDole98rBrOVA/NN9PDD61/ktsd2UqtsTNwtAG6q3w=="
+    },
+    {
+      "name": "@swc/helpers",
+      "version": "0.5.23",
+      "integrity": "sha512-5lSsMOTXURePglDfvuAQUqkGek9Hg2kksOYay2m0+XR++b2NWYL/4sWyuvVBIs8oKnJaxkdi9whaL/sqN13afw=="
+    },
+    {
+      "name": "d3-array",
+      "version": "3.2.4",
+      "integrity": "sha512-tdQAmyA18i4J7wprpYq8ClcxZy3SC31QMeByyCFyRt7BVHdREQZ5lpzoe5mFEYZUWe+oq8HBvk9JjpibyEV4Jg=="
+    },
+    {
+      "name": "d3-color",
+      "version": "3.1.0",
+      "integrity": "sha512-zg/chbXyeBtMQ1LbD/WSoW2DpC3I0mpmPdW+ynRTj/x2DAWYrIY7qeZIHidozwV24m4iavr15lNwIwLxRmOxhA=="
+    },
+    {
+      "name": "d3-dispatch",
+      "version": "3.0.1",
+      "integrity": "sha512-rzUyPU/S7rwUflMyLc1ETDeBj0NRuHKKAcvukozwhshr6g6c5d8zh4c2gQjY2bZ0dXeGLWc1PF174P2tVvKhfg=="
+    },
+    {
+      "name": "d3-drag",
+      "version": "3.0.0",
+      "integrity": "sha512-pWbUJLdETVA8lQNJecMxoXfH6x+mO2UQo8rSmZ+QqxcbyA3hfeprFgIT//HW2nlHChWeIIMwS2Fq+gEARkhTkg=="
+    },
+    {
+      "name": "d3-ease",
+      "version": "3.0.1",
+      "integrity": "sha512-wR/XK3D3XcLIZwpbvQwQ5fK+8Ykds1ip7A2Txe0yxncXSdq1L9skcG7blcedkOX+ZcgxGAmLX1FrRGbADwzi0w=="
+    },
+    {
+      "name": "d3-format",
+      "version": "3.1.2",
+      "integrity": "sha512-AJDdYOdnyRDV5b6ArilzCPPwc1ejkHcoyFarqlPqT7zRYjhavcT3uSrqcMvsgh2CgoPbK3RCwyHaVyxYcP2Arg=="
+    },
+    {
+      "name": "d3-interpolate",
+      "version": "3.0.1",
+      "integrity": "sha512-3bYs1rOD33uo8aqJfKP3JWPAibgw8Zm2+L9vBKEHJ2Rg+viTR7o5Mmv5mZcieN+FRYaAOWX5SJATX6k1PWz72g=="
+    },
+    {
+      "name": "d3-path",
+      "version": "3.1.0",
+      "integrity": "sha512-p3KP5HCf/bvjBSSKuXid6Zqijx7wIfNW+J/maPs+iwR35at5JCbLUT0LzF1cnjbCHWhqzQTIN2Jpe8pRebIEFQ=="
+    },
+    {
+      "name": "d3-scale",
+      "version": "4.0.2",
+      "integrity": "sha512-GZW464g1SH7ag3Y7hXjf8RoUuAFIqklOAq3MRl4OaWabTFJY9PN/E1YklhXLh+OQ3fM9yS2nOkCoS+WLZ6kvxQ=="
+    },
+    {
+      "name": "d3-selection",
+      "version": "3.0.0",
+      "integrity": "sha512-fmTRWbNMmsmWq6xJV8D19U/gw/bwrHfNXxrIN+HfZgnzqTHp9jOmKMhsTUjXOJnZOdZY9Q28y4yebKzqDKlxlQ=="
+    },
+    {
+      "name": "d3-shape",
+      "version": "3.2.0",
+      "integrity": "sha512-SaLBuwGm3MOViRq2ABk3eLoxwZELpH6zhl3FbAoJ7Vm1gofKx6El1Ib5z23NUEhF9AsGl7y+dzLe5Cw2AArGTA=="
+    },
+    {
+      "name": "d3-time",
+      "version": "2.1.1",
+      "integrity": "sha512-/eIQe/eR4kCQwq7yxi7z4c6qEXf2IYGcjoWB5OOQy4Tq9Uv39/947qlDcN2TLkiTzQWzvnsuYPB9TrWaNfipKQ=="
+    },
+    {
+      "name": "d3-time",
+      "version": "3.1.0",
+      "integrity": "sha512-VqKjzBLejbSMT4IgbmVgDjpkYrNWUYJnbCGo874u7MMKIWsILRX+OpX/gTk8MqjpT1A/c6HY2dCA77ZN0lkQ2Q=="
+    },
+    {
+      "name": "d3-time-format",
+      "version": "3.0.0",
+      "integrity": "sha512-UXJh6EKsHBTjopVqZBhFysQcoXSv/5yLONZvkQ5Kk3qbwiUYkdX17Xa1PT6U1ZWXGGfB1ey5L8dKMlFq2DO0Ag=="
+    },
+    {
+      "name": "d3-timer",
+      "version": "3.0.1",
+      "integrity": "sha512-ndfJ/JxxMd3nw31uyKoY2naivF+r29V+Lc0svZxe1JvvIRmi8hUsrMvdOwgS1o6uBHmiz91geQ0ylPP0aj1VUA=="
+    },
+    {
+      "name": "d3-transition",
+      "version": "3.0.1",
+      "integrity": "sha512-ApKvfjsSR6tg06xrL434C0WydLr7JewBB3V+/39RMHsaXTOG0zmt/OAXeng5M5LBm0ojmxJrpomQVZ1aPvBL4w=="
+    },
+    {
+      "name": "d3-zoom",
+      "version": "3.0.0",
+      "integrity": "sha512-b8AmV3kfQaqWAuacbPuNbL6vahnOJflOhexLzMMNLga62+/nh0JzvJ0aO/5a5MVgUFGS7Hu1P9P03o3fJkDCyw=="
+    },
+    {
+      "name": "keyborg",
+      "version": "2.14.1",
+      "integrity": "sha512-/WmmVBa6Me3hIKAOIyIq1sql+6oydQZzGMBDLNfOcJ8710byMsq3KSLS8GQhBJHOMtvnXnUBrDAIbABcZVipcg=="
+    },
+    {
+      "name": "keyborg",
+      "version": "3.498.0",
+      "integrity": "sha512-EM963ckIg3nCaqF631tWKfy5+t3Lc5/zQ6bj0zucaZnChzeJbXa69W0cE7j09erYZO7s5/dupxyVqPSL8mdxEQ=="
+    },
+    {
+      "name": "react",
+      "version": "19.3.1",
+      "integrity": "sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw=="
+    },
+    {
+      "name": "react-dom",
+      "version": "19.3.1",
+      "integrity": "sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ=="
+    },
+    {
+      "name": "rtl-css-js",
+      "version": "1.16.1",
+      "integrity": "sha512-lRQgou1mu19e+Ya0LsTvKrVJ5TYUbqCVPAiImX3UfLTenarvPUl1QFdvu5Z3PYmHT9RCcwIfbjRQBntExyj3Zg=="
+    },
+    {
+      "name": "scheduler",
+      "version": "0.28.0",
+      "integrity": "sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw=="
+    },
+    {
+      "name": "stylis",
+      "version": "4.4.0",
+      "integrity": "sha512-5Z9ZpRzfuH6l/UAvCPAPUo3665Nk2wLaZU3x+TLHKVzIz33+sbJqbtrYoC3KD4/uVOr2Zp+L0LySezP9OHV9yA=="
+    },
+    {
+      "name": "tabster",
+      "version": "8.8.1",
+      "integrity": "sha512-MVwqtSeuwcwGFM4V/TXRN93IGoxhaAQek+highHWZRcDecPy2WlsohvAnngu06EI2qtu3OQZC08Cg+vx78we9Q=="
+    },
+    {
+      "name": "use-sync-external-store",
+      "version": "1.7.0",
+      "integrity": "sha512-6L+EeigHMQhdaIPNIFUKwfWJSwWFQ8gJbJ2DLOs5sDIegTwR9fRxvnM3uciHKjIZhFz+KAv2emhWMRvDmMcY8A=="
+    }
+  ]
+}

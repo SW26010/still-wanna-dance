@@ -35,7 +35,7 @@ export function previousStable(releases, tag) {
 const deliveryFiles = new Set([
   'README.md', 'LICENSE', 'LICENSE-MIT', 'LICENSING.md', 'THIRD-PARTY-NOTICES.txt',
   ...['release-notices.mjs', 'release-notices.test.mjs', 'webui-source.mjs',
-    'webui-source.test.mjs', 'dashboard-source.mjs', 'archive-source.ps1',
+    'webui-source.test.mjs', 'dashboard-source.mjs', 'npm-source.mjs', 'fetch-source-input.mjs', 'archive-source.ps1',
     'archive-source.test.mjs', 'archive-portable.ps1', 'package-portable.ps1',
     'package-notices.ps1', 'portable-files.json', 'portable-layout.test.mjs',
     'test-portable.ps1', 'test-portable-upgrade.ps1'].map(name => `scripts/${name}`),

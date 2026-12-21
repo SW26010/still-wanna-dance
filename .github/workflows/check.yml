@@ -350,7 +350,7 @@ jobs:
             const tag = process.env.RELEASE_TAG;
             const names = releaseNames(tag);
             const manifest = checkReleaseManifest(JSON.parse(fs.readFileSync(path.join('artifacts', names.manifest), 'utf8')));
-            if (manifest.schemaVersion !== 2 || manifest.kind !== process.env.SWD_RELEASE_KIND || manifest.tag !== tag || manifest.revision !== context.sha || manifest.repository !== `${context.repo.owner}/${context.repo.repo}`) throw Error('Release does not match this workflow commit');
+            if (manifest.schemaVersion !== 3 || manifest.kind !== process.env.SWD_RELEASE_KIND || manifest.tag !== tag || manifest.revision !== context.sha || manifest.repository !== `${context.repo.owner}/${context.repo.repo}`) throw Error('Release does not match this workflow commit');
             core.setOutput('files', releaseFiles(tag).map(file => 'artifacts/' + file).join('\n'));
             for (const asset of manifest.assets) {
               const file = path.join('artifacts', asset.name);

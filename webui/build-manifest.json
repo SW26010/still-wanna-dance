@@ -3,8 +3,9 @@
   "inputs": {
     "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
     "THIRD-PARTY-NOTICES.txt": "ba1050147aef83abae480818ffb965919a9d2ec56a7c3a6be15f1a83dcb56bf8",
-    "docs/licenses/ZASHBOARD-NOTICES.txt": "1a967de00c3577deb8fea7895d769b5275f38e89bd827401886f312d490b81d5",
+    "docs/licenses/ZASHBOARD-NOTICES.txt": "f525bec83599d6c0167dc3cd973155c0a51b44aec45081356a30b30ef77bb1ac",
     "docs/licenses/fluentui-system-icons-LICENSE": "69bc45dc42b9acb96a69823adbc6ae538374e3c0bde169b855b32c48eaaef52f",
+    "docs/licenses/zashboard-packages.json": "7452e443c428fa785ad596b804696c2f2f4ce991b17b53efb5eb17f65a9bdebf",
     "docs/research/cache-priority/study-data.json": "0ce6e567545eaebafe74e7c951258f42f02cba7f5ff4b7d71f5d6993c02b7bb9",
     "docs/research/category-cover-assets-20261112.json": "f72ff1e0f6e0f7f21e1bb0e12eefbf8f270dfe30bf8f2d4e91585e4b0cb32be8",
     "internal/console/assets/webui/category-covers/abba.webp": "882c767fc1044c40698aab3c082e24e81ba023b6d01432db792401b458685c63",
@@ -51,12 +52,13 @@
     "internal/console/assets/webui/category-covers/vrchat-dance.webp": "a7ad32be29a146635f2ec10c8a870341bc635343f6df67c71be946419c8bffc6",
     "internal/console/assets/webui/category-covers/wata.webp": "59e4c2d197a985f44ce7fb86f55dad24ce923d6d19eae984d628cb140a5114f6",
     "internal/console/assets/webui/category-covers/wawa-dance.webp": "4925670cba8592461de11736bcdecb19618d1889e255747be5289a8b8cc8a102",
-    "scripts/check-webui.mjs": "cb073188b6975527d9b36275f70a2cbe4e1fd57e9db624ceff7195b20c3992af",
+    "scripts/check-webui.mjs": "a089b3064fbaa9350539b3c5e16f5666f4803eef4686152c72206dff6fb572d8",
     "scripts/prepare-category-covers.py": "83223b925d1176348309b0be88f6e305a71f4a0b3ead8ba5c1bc420d887e39a3",
-    "webui/build.mjs": "9c9116e2c60182c186d33391f5f943c203988843819bbcd2170c90f1f52e9f2e",
-    "webui/package.json": "d1e1ba3408102a6a5b7311ad13daefefe35769fea84d930ae9872da8d87607e6",
-    "webui/pnpm-lock.yaml": "6765eaefe1069a5ca877321c9546c50735d864788f0664fa6ed63a644e1a26d7",
-    "webui/pnpm-workspace.yaml": "f8374fb59aaf2874eb09ae9b7da311a1f2025595b5279341c1a819c4b85c4611",
+    "webui/build.mjs": "802e2b583011fa09e6893f4afd5ed658d6f43edc4ede0661cab26df469bb2433",
+    "webui/package-inputs.mjs": "8398a941b92f8f95649fbf4b5d90340e56b522596eef7a47c26464b687a2590a",
+    "webui/package.json": "54377b9a751501e0f8544fb42ce9f7e1969b177a6e24e4b123f2f12aad84e6eb",
+    "webui/pnpm-lock.yaml": "52b270907504afd064ff2c4f87d56829584534478dda4df3a0817fc3eacb0c04",
+    "webui/pnpm-workspace.yaml": "ac02d96368617c760f093cfe61fdec64b6244007ab3553e0d6621f706f54a353",
     "webui/src/api.ts": "92eff46bac20d6f0a8d4b36b60d7f51981dbac609a0d1daab5698a3524b3a17c",
     "webui/src/app.tsx": "2e2501f0d49803022e6c3e680b306b31bddfec3b33a0d5c3145ae9bbf6dc6ffb",
     "webui/src/block-demand-view.tsx": "9a3cb57a11e71f69a55d05bcd0e32ce4166206f4f2800f3026aa7a621555df5d",
@@ -116,12 +118,13 @@
     "webui/tsconfig.json": "9d336110e57e28523641eabc563dc105b7ee578e863531a473f4b3570dd05f57"
   },
   "outputs": {
-    "docs/licenses/WEBUI-NOTICES.txt": "760a9570dde9fb41ef8777cebe0d62fc011da04240484c193f7b0edcfbbd3c6a",
+    "docs/licenses/WEBUI-NOTICES.txt": "f31965fdb53a5da9ab04c8852663d352da87332c1d3f03142dadf4a575bbf61a",
+    "docs/licenses/webui-packages.json": "e8b61a009381235c8c644223c7306f33ec9b80b5ace008e7bf42bf782753d4e4",
     "internal/console/assets/webui/app.css": "4af5107a18749d9c50461c9975cf13dc1bfc2c37e0782d9ec749f0b8b43fc854",
     "internal/console/assets/webui/app.js": "85fed47636dc561457471eeeaeaf519ab7f1d21590fd34b3c95ce93661d04e70",
     "internal/console/assets/webui/software-license.txt": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
     "internal/console/assets/webui/third-party-notices.txt": "ba1050147aef83abae480818ffb965919a9d2ec56a7c3a6be15f1a83dcb56bf8",
-    "internal/console/assets/webui/webui-notices.txt": "760a9570dde9fb41ef8777cebe0d62fc011da04240484c193f7b0edcfbbd3c6a",
-    "internal/console/assets/webui/zashboard-notices.txt": "1a967de00c3577deb8fea7895d769b5275f38e89bd827401886f312d490b81d5"
+    "internal/console/assets/webui/webui-notices.txt": "f31965fdb53a5da9ab04c8852663d352da87332c1d3f03142dadf4a575bbf61a",
+    "internal/console/assets/webui/zashboard-notices.txt": "f525bec83599d6c0167dc3cd973155c0a51b44aec45081356a30b30ef77bb1ac"
   }
 }

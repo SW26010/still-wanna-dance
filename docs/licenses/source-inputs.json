@@ -50,5 +50,212 @@
         }
       ]
     }
+  ],
+  "generatedPackages": [
+    {
+      "packages": [
+        "@fluentui/tokens@1.0.0-alpha.24"
+      ],
+      "url": "https://codeload.github.com/microsoft/fluentui-token-pipeline/tar.gz/9c03baa2fd8c633c3b1b3ad3c88cba172284bf5b",
+      "file": "fluentui-token-pipeline-9c03baa2.tar.gz",
+      "sha256": "8a67586fbd9492b0ff7cde076e5296d2e6cb05070cd0e922d4fbea6b62948d56",
+      "additionalInputs": [
+        {
+          "url": "https://raw.githubusercontent.com/microsoft/fluentui/b6351802032e9af61bf03033d22cb354b2e2822c/scripts/generators/src/token-pipeline.ts",
+          "file": "fluentui-token-pipeline-b6351802.ts",
+          "sha256": "7001ff7981800e00445a638a87f1b1598c0f6548f732feda1655b39a05c1bdf7"
+        }
+      ]
+    },
+    {
+      "packages": [
+        "tldts@7.4.13"
+      ],
+      "url": "https://codeload.github.com/remusao/tldts/tar.gz/200a338cf46f31c27ec2ab16914d683041f8e053",
+      "file": "tldts-200a338c.tar.gz",
+      "sha256": "122c65c9d44b55bfae303955407feaae9320c27e50f0c3bd31acd9915d5aec1a",
+      "additionalInputs": [
+        {
+          "url": "https://codeload.github.com/publicsuffix/list/tar.gz/3955e3ec29b94c3cca7bd4509c5f14a7c0959e26",
+          "file": "publicsuffix-3955e3ec.tar.gz",
+          "sha256": "a351853fa3021ce1d399557923ac578128c1ec43ad33cc999cccb3dfbbbb1cff"
+        }
+      ]
+    },
+    {
+      "packages": [
+        "sortablejs@1.14.0"
+      ],
+      "url": "https://codeload.github.com/SortableJS/Sortable/tar.gz/4684991aabfdf5cab989427fe204814d99520509",
+      "file": "Sortable-4684991a.tar.gz",
+      "sha256": "69aac3e920990c4d0b878e266a7a5bbfb9f6ad4ab3e40f17f1ac9d108ba5368a"
+    },
+    {
+      "packages": [
+        "@floating-ui/core@1.8.0",
+        "@floating-ui/dom@1.8.0",
+        "@floating-ui/utils@0.2.12"
+      ],
+      "url": "https://codeload.github.com/floating-ui/floating-ui/tar.gz/12d94738472e922e1b3fa31b02b2b61b9ed77e6a",
+      "file": "floating-ui-12d94738.tar.gz",
+      "sha256": "0edd899c3ebf8e675c743bf1f2fc66c8fbf7cbfa84351e8716a4d281d65ebb1d"
+    },
+    {
+      "packages": [
+        "@floating-ui/devtools@0.2.3"
+      ],
+      "url": "https://codeload.github.com/floating-ui/floating-ui/tar.gz/83a0de9b5618c152a50bdce58107cf0e148f4fe0",
+      "file": "floating-ui-83a0de9b.tar.gz",
+      "sha256": "7b4478198cede1aa6c8dfc1c4550331c50bddb2c9db6e7255c1073d0dd94a368"
+    },
+    {
+      "packages": [
+        "dayjs@1.11.21"
+      ],
+      "url": "https://codeload.github.com/iamkun/dayjs/tar.gz/a25f01e8154290b203ab480ffeedc60c80bd0710",
+      "file": "dayjs-a25f01e8.tar.gz",
+      "sha256": "15bb226efe651578fdfcc7bcabdc77430d8afa76ed76a3e121f1e356e6a40d66"
+    },
+    {
+      "packages": [
+        "@intlify/core-base@11.4.8",
+        "@intlify/message-compiler@11.4.8",
+        "@intlify/shared@11.4.8",
+        "vue-i18n@11.4.8"
+      ],
+      "url": "https://codeload.github.com/intlify/vue-i18n/tar.gz/de2393bae16676a8a7c293bb493415e3085a521a",
+      "file": "vue-i18n-de2393ba.tar.gz",
+      "sha256": "3fbac89acded2c935b067add8bd843ff09b869c79f13c12168e1b20fae7aa17c"
+    },
+    {
+      "packages": [
+        "vue-json-pretty@2.6.0"
+      ],
+      "url": "https://codeload.github.com/leezng/vue-json-pretty/tar.gz/14451fc3f5463db0d26ec61f94a3b5a5934850f5",
+      "file": "vue-json-pretty-14451fc3.tar.gz",
+      "sha256": "c12420c1e893299755b0947bf1264b11a8d59d78325a26a20d57075ffbec490e"
+    },
+    {
+      "packages": [
+        "@fluentui/react-icons@2.0.344"
+      ],
+      "url": "https://codeload.github.com/microsoft/fluentui-system-icons/tar.gz/f1260014e8a4fcfa6777182fd6cf082fc5e952d8",
+      "file": "fluentui-system-icons-f1260014.tar.gz",
+      "sha256": "ac091cac4b20d0917ce0a5ade4fb82e1e9392d8c61c3eee58aed69ed8e6d9351"
+    },
+    {
+      "packages": [
+        "@griffel/core@1.21.4",
+        "@griffel/react@1.7.8"
+      ],
+      "url": "https://codeload.github.com/microsoft/griffel/tar.gz/d6ded26728d120b35e51c86b524cf9733adc7876",
+      "file": "griffel-d6ded267.tar.gz",
+      "sha256": "8c7e65ca43d58b6c9ef1a8125f702956744af9988ae64ab319b0c1dcd870e5dd"
+    },
+    {
+      "packages": [
+        "tabster@8.8.1"
+      ],
+      "url": "https://codeload.github.com/microsoft/tabster/tar.gz/84854933e8538865fdd162874751021d3a7b0fc5",
+      "file": "tabster-84854933.tar.gz",
+      "sha256": "9b7bf2cd5c113c2ea3dd971eb9aa6845abfc40008de771e2c52a46735102cc96"
+    },
+    {
+      "packages": [
+        "scheduler@0.28.0",
+        "use-sync-external-store@1.7.0"
+      ],
+      "url": "https://codeload.github.com/react/react/tar.gz/1d34f91dfde6bba84d08b683aaba164c7194dacb",
+      "file": "react-1d34f91d.tar.gz",
+      "sha256": "ef34c2ad2fe4af769cdc8a067d827fbba8fde677d83f5befaa8a8cc5c3a8c6be"
+    },
+    {
+      "packages": [
+        "react-dom@19.3.1",
+        "react@19.3.1"
+      ],
+      "url": "https://codeload.github.com/react/react/tar.gz/61aa00df822d0eb76d0362eb8b6fdd3527693efe",
+      "file": "react-61aa00df.tar.gz",
+      "sha256": "df6b860384f0be8bf6e3ca6ce970226c6be70be2f2cf1cb5ed0c7567b8e4dede"
+    },
+    {
+      "packages": [
+        "mmdb-lib@3.0.3"
+      ],
+      "url": "https://codeload.github.com/runk/mmdb-lib/tar.gz/52bdcd0e68317278d63dc45c6e4047d51adcb0cc",
+      "file": "mmdb-lib-52bdcd0e.tar.gz",
+      "sha256": "727073ba207c23b0e1f480521f08a7ac2448a38798d25e73563f90238c25d5be"
+    },
+    {
+      "packages": [
+        "daisyui@5.7.8"
+      ],
+      "url": "https://codeload.github.com/saadeghi/daisyui/tar.gz/ab87e865d31e65fd2ed7e7fd1206a518d11fdad6",
+      "file": "daisyui-ab87e865.tar.gz",
+      "sha256": "ddc159f14e65d188b951f1644f38b59d62427369cfa4d7265799ea277c679e2f"
+    },
+    {
+      "packages": [
+        "@heroicons/vue@2.2.0"
+      ],
+      "url": "https://codeload.github.com/tailwindlabs/heroicons/tar.gz/0435d4ca364a608cc75e2f8683d374e55abbae26",
+      "file": "heroicons-0435d4ca.tar.gz",
+      "sha256": "0b66712da6b739a7c0c2ad6534e1351fb36659c3153b8d1995dd0957589eaf4b"
+    },
+    {
+      "packages": [
+        "tailwindcss@4.3.3"
+      ],
+      "url": "https://codeload.github.com/tailwindlabs/tailwindcss/tar.gz/c2b24dd15fed1c59dd521bd86082f520c9f5ad0d",
+      "file": "tailwindcss-c2b24dd1.tar.gz",
+      "sha256": "e6838221534c33b32c9627dc21668f846f3f37e234bfc3be32f8121625dbe018"
+    },
+    {
+      "packages": [
+        "uuid@14.0.1"
+      ],
+      "url": "https://codeload.github.com/uuidjs/uuid/tar.gz/70177807e9229dfacde2038dc1e722f1828f358a",
+      "file": "uuid-70177807.tar.gz",
+      "sha256": "b3d61e2d702d76339b21a2c66e9581f0ec17cc904e7dbf436c376d84b98da76e"
+    },
+    {
+      "packages": [
+        "vite@8.1.5"
+      ],
+      "url": "https://codeload.github.com/vitejs/vite/tar.gz/5e7fe129a4dde4f41934083b25e490059985f4e6",
+      "file": "vite-5e7fe129.tar.gz",
+      "sha256": "155fd285b213be1008845e1aad750d2c0c80d3cd24cfa51cc74c4e746426d53a"
+    },
+    {
+      "packages": [
+        "@vue/compiler-core@3.5.43",
+        "@vue/compiler-dom@3.5.43",
+        "@vue/reactivity@3.5.43",
+        "@vue/runtime-core@3.5.43",
+        "@vue/runtime-dom@3.5.43",
+        "@vue/shared@3.5.43",
+        "vue@3.5.43"
+      ],
+      "url": "https://codeload.github.com/vuejs/core/tar.gz/5be58b4c475c1d14b4abacbfeda610394a0ee4e5",
+      "file": "core-5be58b4c.tar.gz",
+      "sha256": "4de9afd91735b768632bb221b8ba9850041ec90a90b414fd305059ca9cc56ecf"
+    },
+    {
+      "packages": [
+        "vue-router@5.2.0"
+      ],
+      "url": "https://codeload.github.com/vuejs/router/tar.gz/6e5f8d253b9444a76eb58f176ebe08d686c937cb",
+      "file": "router-6e5f8d25.tar.gz",
+      "sha256": "e1e2e9fed88ce80aadc317fd20465582423a207f3d2f69e9350addcdde47f664"
+    },
+    {
+      "packages": [
+        "@vueuse/core@14.4.0",
+        "@vueuse/shared@14.4.0"
+      ],
+      "url": "https://codeload.github.com/vueuse/vueuse/tar.gz/24160f9a8f1dcc576f1234008134ed47491c8183",
+      "file": "vueuse-24160f9a.tar.gz",
+      "sha256": "4e106a62c41589fa6f7c47ae884e302c52c4a13b5eca4e1fc0fe1c27129466fe"
+    }
   ]
 }

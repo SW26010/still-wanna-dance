@@ -9,6 +9,19 @@ import { withTemp, run, jsonStream, safePath, cleanRevision, createSource, extra
 import { checkBuildMetadata } from './build-info.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+test('temporary cleanup errors retain the original build diagnostic', async t => {
+  const cleanup = fs.rmSync;
+  const dirs = [];
+  t.after(()=>{for(const dir of dirs)cleanup(dir,{recursive:true,force:true});});
+  t.mock.method(fs,'rmSync',dir=>{
+    if (dirs.includes(dir)) throw Error('fixture cleanup failed');
+    throw Error('unexpected cleanup target');
+  });
+  const fail=dir=>{dirs.push(dir);throw Error('fixture build failed');};
+  assert.throws(()=>withTemp(fail),/fixture build failed/);
+  await assert.rejects(withTemp(async dir=>fail(dir)),/fixture build failed/);
+});
+
 test('release commands retain failing stdout diagnostics', () => {
   const module = pathToFileURL(path.join(here, 'release-source.mjs')).href;
   const command = 'console.log("failure diagnostic on stdout"); process.exit(7)';
@@ -26,7 +39,7 @@ function fixture(temp) {
     const dest = path.join(root, name); fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, text);
   }
   fs.copyFileSync(path.join(here, 'release-source.mjs'), path.join(root, 'scripts/release-source.mjs'));
-  for(const name of ['webui-source.mjs','dashboard-source.mjs','check-webui.mjs','build-info.mjs','build-desktop.mjs','go-patches.mjs','archive-source.ps1'])fs.copyFileSync(path.join(here,name),path.join(root,'scripts',name));
+  for(const name of ['webui-source.mjs','dashboard-source.mjs','fetch-source-input.mjs','npm-source.mjs','check-webui.mjs','build-info.mjs','build-desktop.mjs','go-patches.mjs','archive-source.ps1'])fs.copyFileSync(path.join(here,name),path.join(root,'scripts',name));
   fs.mkdirSync(path.join(root, 'internal/buildinfo'), {recursive:true});
   for (const file of ['buildinfo.go', 'standard.go', 'mihomo.go']) fs.copyFileSync(path.join(here, '../internal/buildinfo', file), path.join(root, 'internal/buildinfo', file));
   fs.writeFileSync(path.join(root, 'cmd/still-wanna-dance-console/main.go'), 'package main\nimport ("encoding/json"; "os"; "still-wanna-dance/internal/buildinfo")\nfunc main() { json.NewEncoder(os.Stdout).Encode(buildinfo.Current()) }\n');
@@ -86,7 +99,8 @@ test('complete source archive rebuilds without Git metadata or populated Go cach
   assert.throws(() => createSource({ root, tag: 'v0.0.0-test', outputDir: path.join(temp, 'out') }), /already exists/);
   const manifestFile = path.join(bundle, 'source-manifest.json');
   const original = readJSON(manifestFile);
-  assert.equal(original.schemaVersion, 2);
+  assert.equal(original.schemaVersion, 3);
+  assert.doesNotMatch(fs.readFileSync(path.join(bundle,'BUILD.txt'),'utf8'),/frontend-store|offline.*pnpm/);
   assert.equal(original.productionFlags.portable[0], '-tags=no_easytier');
   assert.equal(original.productionFlags['portable-with-mihomo'][0], '-tags=no_easytier,with_mihomo');
   writeJSON(manifestFile, { ...original, productionFlags: { portable: original.productionFlags.portable } });
@@ -111,7 +125,7 @@ test('complete source archive rebuilds without Git metadata or populated Go cach
   assert.throws(() => verifyBundle(bundle), /unmanifested/);
 }));
 
-test('frontend source bundle requires registry metadata for cold-cache policy verification', () => withTemp(temp => {
+test('v2 frontend source still requires registry metadata for cold-cache policy verification', () => withTemp(temp => {
   const root = fixture(temp);
   const result = createSource({ root, tag: 'v0.0.0-test', outputDir: path.join(temp, 'out') });
   const bundle = extractSource(result.archive, path.join(temp, 'extracted'));
@@ -124,6 +138,7 @@ test('frontend source bundle requires registry metadata for cold-cache policy ve
   })) {
     const file = path.join(bundle, name); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, content);
   }
+  manifest.schemaVersion = 2;
   manifest.frontend = { packageManager: 'pnpm@11.25.0', store: 'frontend-store' };
   const saveManifest = () => {
     manifest.files = filesUnder(bundle).filter(p => p !== 'source-manifest.json').map(p => ({ path: p, bytes: fs.statSync(path.join(bundle, p)).size, sha256: sha256(path.join(bundle, p)) }));
@@ -188,6 +203,29 @@ test('binary identity rejects wrong revision, dirty state and unrecorded module 
   assert.throws(() => checkExecutable({ ...info, modules: [easytier] }, { ...manifest, modules: [easytier] }), /EasyTier must be excluded/);
   assert.throws(() => checkExecutable({ ...info, modules: [{ ...mod, version: 'v1.0.0' }] }, manifest), /dependency differs/);
   assert.throws(() => checkExecutable(info, { ...manifest, modules: [{ ...mod, sourceIncluded: false }] }), /dependency differs/);
+});
+
+test('an upstream source archive can cover multiple exact npm versions and must be reviewed on upgrade', () => {
+  const input={packages:['react@1.0.0','react-dom@1.0.0'],file:'react.tar.gz',url:'https://example.invalid/react.tar.gz',sha256:'a'.repeat(64)};
+  const policy={generatedModules:[],generatedPackages:[input]};
+  const npm=new Set(input.packages);
+  assert.deepEqual(supplementalInputs(policy,[],npm),[{...input,kind:'https'}]);
+  assert.throws(()=>supplementalInputs(policy,[],new Set(['react@1.0.1','react-dom@1.0.0'])),/review.*react@1\.0\.0/i);
+  assert.throws(()=>supplementalInputs(policy,[],new Set([...npm,'react@2.0.0'])),/review.*react@2\.0\.0/i);
+  assert.throws(()=>supplementalInputs({...policy,generatedPackages:[input,input]},[],npm),/duplicate/i);
+  const registered=readJSON(path.join(here,'../docs/licenses/source-inputs.json'));
+  const packages=new Set(['webui','zashboard'].flatMap(name=>readJSON(path.join(here,'../docs/licenses',name+'-packages.json')).packages.map(p=>p.name+'@'+p.version)));
+  const extras=supplementalInputs(registered,[],packages);
+  assert.ok(extras.some(e=>e.packages.some(p=>p.startsWith('react-dom@'))));
+  assert.equal(new Set(extras.map(e=>e.file)).size, extras.length);
+  const sourcesFor=name=>extras.filter(e=>e.packages.some(p=>p.startsWith(name+'@'))).map(e=>e.url);
+  assert.deepEqual(sourcesFor('tldts'),[
+    'https://codeload.github.com/remusao/tldts/tar.gz/200a338cf46f31c27ec2ab16914d683041f8e053',
+    'https://codeload.github.com/publicsuffix/list/tar.gz/3955e3ec29b94c3cca7bd4509c5f14a7c0959e26',
+  ]);
+  assert.ok(sourcesFor('@fluentui/tokens').some(url=>url.includes('/microsoft/fluentui-token-pipeline/')));
+  assert.ok(sourcesFor('@fluentui/tokens').some(url=>url.endsWith('/scripts/generators/src/token-pipeline.ts')));
+  assert.ok(fs.existsSync(path.join(here,'../docs/licenses/fluentui-LICENSE')));
 });
 
 test('embedded artifacts need supplemental source; go-lzo is covered by its module source', () => {

@@ -89,7 +89,7 @@ test('delivery-only retries retain passed checks while each business job uses it
 test('daily filtering and validation reuse share the documentation and delivery boundary', () => {
   const documentation = ['docs/development.md', 'docs/acceptance/sample.md',
     'docs/evidence/sample/results.json', 'docs/evidence/sample/fixtures/probe.patch',
-    'docs/images/webui-library.png', 'scripts/package-portable.ps1'];
+    'docs/images/webui-library.png', 'scripts/package-portable.ps1', 'scripts/npm-source.mjs', 'scripts/fetch-source-input.mjs'];
   assert.deepEqual(productValidationInputs(documentation), []);
   assert.doesNotThrow(() => checkValidationReuse({ ...fixture(), files: documentation }));
   const compiled = [...new Set([...Object.keys(webuiManifest.inputs), ...Object.keys(webuiManifest.outputs)])];

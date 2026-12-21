@@ -6,7 +6,10 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { collectFrontend, rebuildFrontend } from './webui-source.mjs';
+import { collectFrontend, rebuildLegacyFrontend } from './webui-source.mjs';
+import { checkWebUI } from './check-webui.mjs';
+import { npmInputs, verifyNpmSources } from './npm-source.mjs';
+import { fetchSources } from './fetch-source-input.mjs';
 import { collectDashboard, verifyDashboardBundle } from './dashboard-source.mjs';
 import { assetTag, identityFlags, versionTag } from './build-info.mjs';
 import { runGo, mihomoPatch, patchManifest, readPatchedModule } from './go-patches.mjs';
@@ -84,10 +87,17 @@ export function withTemp(fn) {
   const cleanup = () => {
     const target = path.resolve(dir);
     if (path.dirname(target) !== base || !path.basename(target).startsWith('swd-source-')) throw Error('Refusing unsafe temporary cleanup');
-    fs.rmSync(target, { recursive: true, force: true });
+    fs.rmSync(target, { recursive: true, force: true, maxRetries: 3 });
   };
-  try { const result = fn(dir); if (result?.then) return result.finally(cleanup); cleanup(); return result; }
-  catch (e) { cleanup(); throw e; }
+  const done = value => { cleanup(); return value; };
+  const failed = error => {
+    try { cleanup(); }
+    catch (secondary) { console.warn('Temporary cleanup also failed: ' + secondary.message); }
+    throw error;
+  };
+  let result;
+  try { result = fn(dir); } catch (error) { return failed(error); }
+  return result?.then ? result.then(done, failed) : done(result);
 }
 export function cleanRevision(root, tag) {
   if (!versionTag.test(tag)) throw Error('Expected a version tag such as v1.2.3');
@@ -100,7 +110,7 @@ export function cleanRevision(root, tag) {
 }
 export const escapeModule = text => text.replace(/[A-Z]/g, c => '!' + c.toLowerCase());
 
-export function supplementalInputs(policy, modules) {
+export function supplementalInputs(policy, modules, npm) {
   const inputs = [];
   for (const mod of modules) {
     const rule = policy.generatedModules.find(r => r.module === mod.path);
@@ -108,6 +118,24 @@ export function supplementalInputs(policy, modules) {
     if (rule.version !== mod.version) throw Error(`Generated source input review required: ${mod.path}@${mod.version}`);
     if (rule.blocked) throw Error(`Incomplete corresponding source: ${mod.path}: ${rule.blocked}`);
     inputs.push(...rule.inputs);
+  }
+  if (npm?.size) {
+    const covered = new Set();
+    const nameOf = id => id.slice(0, id.lastIndexOf('@'));
+    for (const {packages, additionalInputs = [], ...primary} of policy.generatedPackages) {
+      for (const id of packages) {
+        if (!npm.has(id)) throw Error('Generated npm source review required: ' + id);
+        if (covered.has(id)) throw Error('Duplicate npm source rule: ' + id);
+        covered.add(id);
+      }
+      // One reviewed version may require both a generator and its separate data.
+      for (const input of [primary, ...additionalInputs]) inputs.push({packages, ...input, kind: 'https'});
+    }
+    // An upgrade may add a version while a transitive dependency retains the old one.
+    const generated = new Set([...covered].map(nameOf));
+    for (const id of npm.keys()) {
+      if (generated.has(nameOf(id)) && !covered.has(id)) throw Error('Generated npm source review required: ' + id);
+    }
   }
   return inputs;
 }
@@ -126,8 +154,9 @@ export function createSource({ root, tag, outputDir }) {
     run('git', ['archive', '--format=tar', '--output', snapshot, revision], root);
     if(process.platform==='win32')windowsArchive('extract',snapshot,source);
     else run('tar', ['-xf', snapshot, '-C', source], root, { TAR_OPTIONS: '' });
-    const frontend = collectFrontend(source, bundle, temp);
+    const frontend = collectFrontend(source, temp, revision);
     const dashboard = collectDashboard(source, bundle, temp);
+    const npm = npmInputs(bundle);
     const env = goEnv();
     const graph = jsonStream(run('go', ['list', '-mod=readonly', '-m', '-json', 'all'], source, env));
     if (graph.some(m => m.Replace)) throw Error('Replacement modules require review before source delivery');
@@ -139,8 +168,8 @@ export function createSource({ root, tag, outputDir }) {
       for (const p of packages) if (p.Module && !p.Module.Main) compiled.add(p.Module.Path);
     }
     const policyFile = path.join(source, 'docs/licenses/source-inputs.json');
-    const policy = compiled.size ? readJSON(policyFile) : { generatedModules: [] };
-    const extras = supplementalInputs(policy, selected.filter(m => compiled.has(m.Path)).map(m => ({ path: m.Path, version: m.Version })));
+    const policy = compiled.size || npm.size ? readJSON(policyFile) : { generatedModules: [] };
+    const extras = supplementalInputs(policy, selected.filter(m => compiled.has(m.Path)).map(m => ({ path: m.Path, version: m.Version })), npm);
     // Preserve full graph metadata, but supply ZIPs for this production build.
     // Unlinked modules can contain unrelated precompiled artifacts with their
     // own source obligations; do not redistribute them as incidental payload.
@@ -168,6 +197,7 @@ export function createSource({ root, tag, outputDir }) {
       // downloaded. Every delivered metadata file still has a manifest SHA256.
       modules.push({ path: m.Path, version: m.Version, sum: sourceIncluded ? d.Sum : m.Sum ?? null, goModSum: sourceIncluded ? d.GoModSum : m.GoModSum ?? null, proxyBase: base, sourceIncluded });
     }
+    const downloads = [...npm.values()].map(({file, integrity, url}) => ({url, integrity, output: safePath(bundle, file)}));
     if (extras.length) fs.mkdirSync(path.join(bundle, 'upstream'));
     for (const [i, input] of extras.entries()) {
       const dest = safePath(bundle, 'upstream/' + input.file);
@@ -178,17 +208,47 @@ export function createSource({ root, tag, outputDir }) {
         run('git', ['clone', '--quiet', '--filter=blob:none', '--no-checkout', '--depth', '1', '--branch', input.ref, input.url, checkout], temp);
         if (run('git', ['rev-parse', 'HEAD'], checkout).trim() !== input.revision) throw Error('Upstream source tag changed');
         run('git', ['-c', 'core.autocrlf=false', 'archive', '--format=tar', `--prefix=${input.prefix}`, '--output', dest, input.revision, '--', ...input.paths], checkout);
-      } else if (input.kind === 'https') run(process.execPath, [path.join(source, 'scripts/fetch-source-input.mjs'), input.url, dest, input.sha256], source);
+        if (sha256(dest) !== input.sha256) throw Error('Upstream source hash mismatch: ' + input.file);
+      } else if (input.kind === 'https') downloads.push({url: input.url, output: dest, sha256: input.sha256});
       else throw Error('Unsupported source input');
-      if (sha256(dest) !== input.sha256) throw Error(`Upstream source hash mismatch: ${input.file}`);
     }
+    fetchSources(downloads);
     // Downloading must not silently revise the checked-in build inputs.
     const currentMod = run('git', ['show', `${revision}:go.mod`], root);
     const currentSum = run('git', ['show', `${revision}:go.sum`], root);
     if (fs.readFileSync(path.join(source, 'go.mod'), 'utf8') !== currentMod || fs.readFileSync(path.join(source, 'go.sum'), 'utf8') !== currentSum) throw Error('Module download changed source go.mod/go.sum');
     const toolchain = run('go', ['env', 'GOVERSION'], source, env).trim();
-    fs.writeFileSync(path.join(bundle, 'BUILD.txt'), `SWD ${tag}\nCommit: ${revision}\nLicense: GPL-3.0-only for new SWD contributions; see source/LICENSING.md.\n\nInstall ${toolchain}, Node.js 22+, the pnpm version in source/webui/package.json,\nand PowerShell 7.3+ on Windows or tar on other systems (general-purpose build tools).\nFrom this directory run:\n  node source/scripts/release-source.mjs rebuild --bundle . --output ../SWD-rebuilt.exe\nFor the edition with built-in Mihomo run:\n  node source/scripts/release-source.mjs rebuild --bundle . --variant portable-with-mihomo --output ../SWD-with-mihomo.exe\nThe verifier checks all source/proxy file hashes, uses fresh Go caches and ONLY\nthe included file GOPROXY; it does not download modules or a toolchain.\nSource includes full module ZIPs, locked npm packages in frontend-store,\noriginal notices, generated inputs and scripts. Reviewed Go dependency patches\nare recorded separately in source-manifest.json; see source/patches/README.md.\nThe frontend is rebuilt offline\nwith pnpm and its assets/notices are byte-checked before the Go build.\nThe separate dashboard/ tree contains the pinned zashboard source and npm store.\nOnly the Mihomo edition embeds the preserved, unmodified no-fonts ZIP. The fixed upstream source,\nlockfile and npm inputs remain available for editing the separate dashboard;\nrebuilding that upstream application is not required to rebuild SWD.\nNo byte-identical upstream application/font regeneration is claimed.\nGit export-ignore omits historical experiments/ and docs/evidence/; these remain\nin the repository at the recorded commit. Research/chart inputs are retained.\nNo bit-for-bit binary reproducibility is claimed.\n`);
-    const manifest = { schemaVersion: 2, tag, revision, repository, target: 'windows/amd64', toolchain, entry: desktopEntry, productionFlags: variantFlags, modules, goPatches: patchManifest(source, modules), supplementalInputs: extras, frontend, dashboard,
+    fs.writeFileSync(path.join(bundle, 'BUILD.txt'), `SWD ${tag}
+Commit: ${revision}
+License: GPL-3.0-only for new SWD contributions. See source/LICENSING.md.
+
+Install ${toolchain}, Node.js (see source/.node-version), and PowerShell 7.3+ on
+Windows or tar on other systems. Run from this directory:
+  node source/scripts/release-source.mjs rebuild --bundle . --output ../SWD-rebuilt.exe
+  node source/scripts/release-source.mjs rebuild --bundle . --variant portable-with-mihomo --output ../SWD-with-mihomo.exe
+
+Each command checks the delivered files and embedded assets, then builds
+from source/ with fresh Go caches and only the included proxy/ modules.
+No pnpm install or network is required for these Go builds. The output
+identifies itself as a rebuild. Binary identity is not guaranteed.
+
+To change the UI, work in a copy of source/. Use the pnpm version recorded
+in webui/package.json and network access for development tools:
+  pnpm --dir webui install --frozen-lockfile --ignore-scripts --trust-policy no-downgrade
+  pnpm --dir webui build
+  node scripts/build-desktop.mjs bin/SWD.exe local
+See docs/development.md and docs/corresponding-source.md in that copy.
+npm/ contains original registry tarballs, including sources in source maps.
+See docs/licenses/{webui,zashboard}-packages.json for exact versions.
+upstream/ contains supplemental originals and generators identified by
+docs/licenses/source-inputs.json. See patches/README.md for Go patches.
+For Fluent theme changes and the published TypeScript in the npm source maps,
+see source/docs/corresponding-source.md. The upstream design JSON was unavailable.
+Only the Mihomo edition embeds the unmodified zashboard no-fonts ZIP.
+dashboard/source/ contains the pinned upstream source and build scripts.
+The project archive omits historical experiments/ and docs/evidence/.
+`);
+    const manifest = { schemaVersion: 3, tag, revision, repository, target: 'windows/amd64', toolchain, entry: desktopEntry, productionFlags: variantFlags, modules, goPatches: patchManifest(source, modules), supplementalInputs: extras, frontend, dashboard,
       files: filesUnder(bundle).map(p => ({ path: p, bytes: fs.statSync(safePath(bundle, p)).size, sha256: sha256(safePath(bundle, p)) })) };
     writeJSON(path.join(bundle, 'source-manifest.json'), manifest);
     verifyBundle(bundle);
@@ -206,7 +266,7 @@ export function verifyBundle(bundle) {
   // Historical bundles predate strict SemVer. New builds pass cleanRevision first.
   const legacyTag = /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
   const flags = m.schemaVersion === 1 ? productionFlags(standard) : variantFlags;
-  if (![1, 2].includes(m.schemaVersion) || !/^[a-f0-9]{40}$/.test(m.revision) || !(versionTag.test(m.tag) || legacyTag.test(m.tag)) || !/^go\d+\.\d+/.test(m.toolchain) || m.repository !== repository || m.entry !== desktopEntry || m.target !== 'windows/amd64' || JSON.stringify(m.productionFlags) !== JSON.stringify(flags)) throw Error('Invalid corresponding-source identity');
+  if (![1, 2, 3].includes(m.schemaVersion) || !/^[a-f0-9]{40}$/.test(m.revision) || !(versionTag.test(m.tag) || m.schemaVersion < 3 && legacyTag.test(m.tag)) || !/^go\d+\.\d+/.test(m.toolchain) || m.repository !== repository || m.entry !== desktopEntry || m.target !== 'windows/amd64' || JSON.stringify(m.productionFlags) !== JSON.stringify(flags)) throw Error('Invalid corresponding-source identity');
   const seen = new Set();
   for (const f of m.files) {
     const full = safePath(bundle, f.path);
@@ -220,14 +280,27 @@ export function verifyBundle(bundle) {
     if (m.goPatches.length && (!seen.has('source/' + mihomoPatch.replacement) || !seen.has('source/patches/README.md'))) throw Error('Missing reviewed Go patch source');
   }
   if (!seen.has('BUILD.txt')) throw Error('Missing build instructions');
-  if(seen.has('source/webui/package.json')) {
-    const pkg=readJSON(path.join(bundle,'source/webui/package.json'));
-    if(m.frontend?.packageManager!==pkg.packageManager || m.frontend?.store!=='frontend-store' || ![...seen].some(p=>p.startsWith('frontend-store/')))throw Error('Missing locked frontend source store');
-    if(![...seen].some(p=>p.startsWith('frontend-store/registry-cache/v11/metadata-full/')))throw Error('Missing frontend registry metadata for offline policy verification');
-    if(seen.has('frontend-store/registry-cache/lockfile-verified.jsonl'))throw Error('Frontend source must not include cached policy verdicts');
-    for(const name of ['build-manifest.json','pnpm-lock.yaml','build.mjs','src/main.tsx'])if(!seen.has('source/webui/'+name))throw Error('Missing frontend build input: '+name);
+  const source = path.join(bundle, 'source');
+  const legacy = m.schemaVersion < 3;
+  if (seen.has('source/webui/package.json') || m.frontend) {
+    const pkg = readJSON(path.join(source, 'webui/package.json'));
+    if (m.frontend?.packageManager !== pkg.packageManager) throw Error('Missing frontend package manager');
+    for (const name of ['build-manifest.json', 'pnpm-lock.yaml', 'build.mjs', 'src/main.tsx'])
+      if (!seen.has('source/webui/' + name)) throw Error('Missing frontend build input: ' + name);
+    if (legacy) {
+      if (m.frontend.store !== 'frontend-store' || ![...seen].some(p => p.startsWith('frontend-store/'))) throw Error('Missing locked frontend source store');
+      if (![...seen].some(p => p.startsWith('frontend-store/registry-cache/v11/metadata-full/'))) throw Error('Missing frontend registry metadata for offline policy verification');
+      if (seen.has('frontend-store/registry-cache/lockfile-verified.jsonl')) throw Error('Frontend source must not include cached policy verdicts');
+    } else checkWebUI(source);
   }
-  verifyDashboardBundle(path.join(bundle,'source'),bundle,m.dashboard,seen);
+  verifyDashboardBundle(source, bundle, m.dashboard, seen, legacy);
+  const npm = legacy ? null : npmInputs(bundle);
+  if (!legacy) {
+    for (const script of ['check-webui.mjs', 'dashboard-source.mjs', 'webui-source.mjs', 'npm-source.mjs', 'fetch-source-input.mjs', 'go-patches.mjs', 'archive-source.ps1'])
+      if (!seen.has('source/scripts/' + script)) throw Error('Missing source script: ' + script);
+    if (m.dashboard?.store || m.frontend?.store || [...seen].some(p => /^(frontend-store|dashboard\/store)\//.test(p))) throw Error('Unexpected pnpm store in source');
+    verifyNpmSources(bundle, npm, seen);
+  }
   const modules = new Set();
   for (const mod of m.modules) {
     const id = `${mod.path}@${mod.version}`;
@@ -239,8 +312,8 @@ export function verifyBundle(bundle) {
     for (const suffix of [...(mod.sourceIncluded ? ['.zip'] : []), '.mod', '.info']) if (!seen.has(base + suffix)) throw Error(`Missing complete module source: ${id}${suffix}`);
   }
   const compiled = m.modules.filter(mod => mod.sourceIncluded);
-  const policy = compiled.length ? readJSON(path.join(bundle, 'source/docs/licenses/source-inputs.json')) : { generatedModules: [] };
-  const extras = supplementalInputs(policy, compiled);
+  const policy = compiled.length || npm?.size ? readJSON(path.join(bundle, 'source/docs/licenses/source-inputs.json')) : { generatedModules: [] };
+  const extras = supplementalInputs(policy, compiled, npm);
   if (JSON.stringify(extras) !== JSON.stringify(m.supplementalInputs)) throw Error('Supplemental source inventory mismatch');
   for (const input of extras) if (!seen.has('upstream/' + input.file) || sha256(safePath(bundle, 'upstream/' + input.file)) !== input.sha256) throw Error(`Missing original source input: ${input.file}`);
   const actual = filesUnder(bundle).filter(p => p !== 'source-manifest.json');
@@ -288,7 +361,7 @@ export function executableInfo(executable) {
 }
 export function checkExecutable(info, manifest, requireRevision = true, variant = standard) {
   if (info.entry !== 'still-wanna-dance/' + desktopEntry.slice(2) || info.toolchain !== manifest.toolchain || info.settings.GOOS !== 'windows' || info.settings.GOARCH !== 'amd64' || info.settings.GOAMD64 !== 'v1' || info.settings.CGO_ENABLED !== '0' || info.settings['-trimpath'] !== 'true' || info.settings['-tags'] !== variant.tags) throw Error('Binary target/toolchain/entry differs from source');
-  if (manifest.schemaVersion === 2 && info.modules.some(m => m.path === mihomoPatch.module) !== variant.withMihomo) throw Error('Mihomo dependency does not match the selected variant');
+  if (manifest.schemaVersion >= 2 && info.modules.some(m => m.path === mihomoPatch.module) !== variant.withMihomo) throw Error('Mihomo dependency does not match the selected variant');
   if (info.modules.some(m => m.path === 'github.com/easytier/easytier/easytier-go')) throw Error('EasyTier must be excluded from the desktop build');
   if (requireRevision && (info.settings['vcs.revision'] !== manifest.revision || info.settings['vcs.modified'] !== 'false')) throw Error('Binary revision is missing, dirty or differs from source');
   for (const mod of info.modules) {
@@ -301,9 +374,9 @@ export function rebuild({ bundle, output, variant = standard }) {
   return rebuildVariants(bundle, [{ variant, output }])[0];
 }
 
-// Share the offline frontend check and clean Go caches between the two
-// rebuilds. Neither cache is shared with the originals being verified.
-export function rebuildVariants(bundle, builds) {
+// A new module cache always exercises the delivered proxy. Only v3 packaging
+// may reuse its own temporary Go compilation cache. Standalone checks start cold.
+export function rebuildVariants(bundle, builds, buildCache) {
   bundle = path.resolve(bundle);
   const manifest = verifyBundle(bundle);
   const outputs = new Set();
@@ -316,9 +389,9 @@ export function rebuildVariants(bundle, builds) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
   }
   return withTemp(temp => {
-    const env = goEnv({ GOPROXY: pathToFileURL(path.join(bundle, 'proxy')).href, GOSUMDB: 'off', GONOPROXY: 'none', GONOSUMDB: 'none', GOPRIVATE: '', GOMODCACHE: path.join(temp, 'modules'), GOCACHE: path.join(temp, 'build') });
+    const env = goEnv({ GOPROXY: pathToFileURL(path.join(bundle, 'proxy')).href, GOSUMDB: 'off', GONOPROXY: 'none', GONOSUMDB: 'none', GOPRIVATE: '', GOMODCACHE: path.join(temp, 'modules'), GOCACHE: manifest.schemaVersion === 3 && buildCache ? buildCache : path.join(temp, 'build') });
     const source = path.join(bundle, 'source');
-    rebuildFrontend(source,bundle,temp);
+    if (manifest.schemaVersion < 3) rebuildLegacyFrontend(source, bundle, temp);
     if (run('go', ['env', 'GOVERSION'], source, env).trim() !== manifest.toolchain) throw Error(`Install recorded toolchain ${manifest.toolchain} for independent verification`);
     const rebuilt = builds.map(({ variant, output }) => {
       const args = ['build', ...desktopBuildFlags({ kind: 'rebuild', version: manifest.tag, revision: manifest.revision }, variant), '-buildvcs=false', '-o', path.resolve(output), desktopEntry];

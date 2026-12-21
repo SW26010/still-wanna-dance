@@ -1,5 +1,15 @@
 # 第三方声明核对
 
+2026-12-21 按[对应源码流程](../corresponding-source.md)复核前端。WebUI 实际嵌入 81 个包名、83 个版本，补列 `keyborg@2.14.1`（MIT）和 `d3-time@2.1.1`（BSD-3-Clause），同时保留各自的另一版本。zashboard 重新构建后仍为 63 项，声明增补了 Public Suffix List 的来源与许可。两份清单由构建生成，合并后 146 份原始 npm 包均核对锁文件 SHA-512。
+
+[补充材料](source-inputs.json)按上游提交合并，当前为 37 个前端包版本保留 24 份上游文件。检查原包时展开源码和 source map，确认 `sourcesContent` 中有可修改内容。仅凭目录名称或映射文件存在不足以判断，例如 Griffel 两包的 `src/` 是转译后的 JS，补充快照提供了映射引用的 116 份 TypeScript 原稿。
+
+更新依赖时同时复核新增的包和同名新版本。遇到自动生成的文件，沿生成脚本检查独立输入和子模块，核对实际使用的修改与构建流程，记录无法取得的资料。`tldts` 固定了生成器和对应的后缀列表。常规发布只核对登记和文件摘要，无法自动识别未登记的生成代码。
+
+`@fluentui/tokens@1.0.0-alpha.24` 的[五份颜色模块](../corresponding-source.md#fluent-ui-前端源码)用 npm 原包中的 TypeScript 重新编译后，WebUI 的 JS 和 CSS 逐字节一致。微软的原始设计 JSON 未取得，公开转换器的版本仅供参考。归档内 `fluentui-token-pipeline-b6351802.ts` 适用 [Fluent UI 的 MIT 许可](fluentui-LICENSE)。升级时重新核对源码、生成入口和设计数据的可用性。
+
+快照以 npm 发布记录的 `gitHead` 或对应发布标签指向的提交为准。部分上游在生成后才更新版本字段，例如 [Fluent 图标的发布脚本](https://github.com/microsoft/fluentui-system-icons/blob/f1260014e8a4fcfa6777182fd6cf082fc5e952d8/.github/workflows/publish.yml)和 [Tabster 发布前后的差异](https://github.com/microsoft/tabster/compare/84854933e8538865fdd162874751021d3a7b0fc5...70b2f2bfb6a2f15e0e5bb3dfe0d367650d5fc53a)。Day.js 与 mmdb-lib 由 semantic-release 写入版本。发布时保留原始 npm 包及其身份，补充快照用于查阅和修改原稿。
+
 2026-11-15 核对已接入的分类默认封面声明与逐图来源清单，补齐 `reviewed-modules.json` 中根 `THIRD-PARTY-NOTICES.txt` 按 LF 归一化后的 SHA256，并更新审核日期；依赖模块身份及其许可文件沿用既有审核结果。许可定向回归 2/2、当前源码桌面构建及实际 `package-notices.ps1` 输出通过，覆盖 115 个链接模块；生成声明包含分类封面说明与当前 Go 工具链许可。日志与产物保留在忽略目录 `artifacts/license-inventory-fix-20261115/`；本次未执行完整发行打包或离线源码重建。
 
 2026-11-05 RC1 更新检查使用已锁定的 `golang.org/x/mod v0.41.0/semver`，该模块由仅参与模块图变为实际链接进 EXE。核对模块缓存和 Go h1、根 BSD-3-Clause LICENSE、PATENTS 及 semver 的 Go Authors 2018 版权头；没有新增内嵌构件或生成输入。将原许可和专利授权全文、实际模块身份及文件 SHA256 补入声明清单，并同步 WebUI 内嵌声明。版本未变，既有完整对应源码收集入口按实际编译依赖包含该模块。

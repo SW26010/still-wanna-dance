@@ -1,4 +1,4 @@
-// pnpm's content-addressable store preserves complete locked npm packages.
+// Pin the build tool without letting the project switch pnpm binaries.
 import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
@@ -21,44 +21,42 @@ export function pnpm(args,cwd,env={}) {
     throw new Error(`pnpm ${args[0]} failed:\n${error.stdout||''}${error.stderr||''}`,{cause:error});
   }
 }
-function checkManager(source) {
-  const packageManager=JSON.parse(fs.readFileSync(path.join(source,'webui/package.json'),'utf8')).packageManager;
-  if(packageManager!=='pnpm@'+pnpm(['--version'],source).trim())throw Error('Install the exact packageManager from webui/package.json before source packaging/rebuild.');
+const frozenInstall = ['install', '--frozen-lockfile', '--ignore-scripts', '--trust-policy', 'no-downgrade'];
+function frontendManager(source, checkInstalled = true) {
+  const {packageManager} = JSON.parse(fs.readFileSync(path.join(source, 'webui/package.json')));
+  if (checkInstalled && packageManager !== 'pnpm@' + pnpm(['--version'], source).trim())
+    throw Error('Install the exact packageManager from webui/package.json before source packaging/rebuild.');
   return packageManager;
 }
-export function collectFrontend(source,bundle,work) {
-  if(!fs.existsSync(path.join(source,'webui')))return null; // Minimal Go tooling fixtures.
+export function collectFrontend(source, work, revision) {
+  if (!fs.existsSync(path.join(source, 'webui'))) return null; // Minimal Go tooling fixtures.
   checkWebUI(source);
-  const packageManager=checkManager(source);
-  collectPackageStore(path.join(source,'webui'),path.join(bundle,'frontend-store'),path.join(work,'webui-fetch'),path.join(work,'frontend-registry-cache'));
-  return {packageManager,store:'frontend-store'};
-}
-export function collectPackageStore(packageRoot,store,staging,cache,policyArgs=[],workspaceAppend='') {
-  fs.mkdirSync(staging);
-  for(const name of ['package.json','pnpm-lock.yaml','pnpm-workspace.yaml'])fs.copyFileSync(path.join(packageRoot,name),path.join(staging,name));
-  if(workspaceAppend) {
-    const workspace=path.join(staging,'pnpm-workspace.yaml');
-    if(/^supportedArchitectures\s*:/m.test(fs.readFileSync(workspace,'utf8')))throw Error('Review upstream supportedArchitectures before overriding it');
-    fs.appendFileSync(workspace,workspaceAppend);
+  const verified = revision && process.env.SWD_VERIFIED_WEBUI_REVISION === revision;
+  const packageManager = frontendManager(source, !verified);
+  if (!verified) {
+    // Standalone and fast releases have no product check to reuse. Install in
+    // a disposable checkout so no node_modules can enter the source archive.
+    const checkout = path.join(work, 'ui');
+    fs.cpSync(source, checkout, {recursive: true});
+    const webui = path.join(checkout, 'webui');
+    pnpm(frozenInstall, webui);
+    pnpm(['check'], webui);
   }
-  // Fetch can create a virtual store in staging; only the portable CAS is shipped.
-  // The trust check also collects full metadata for every locked package. The
-  // default age check can use online attestations that are unavailable offline.
-  pnpm(['fetch','--ignore-scripts','--trust-policy','no-downgrade',...policyArgs,'--store-dir',store],staging,{pnpm_config_cache_dir:cache});
-  // Ship metadata inputs, never the machine-local cached policy verdict.
-  fs.cpSync(path.join(cache,'v11'),path.join(store,'registry-cache/v11'),{recursive:true});
-  cleanFrontendStore(store);
+  return {packageManager};
 }
-export function cleanFrontendStore(store) {
-  const root=path.resolve(store),projects=path.resolve(root,'v11/projects');
-  if(!projects.startsWith(root+path.sep))throw Error('Unsafe pnpm store path');
-  // pnpm v11 tracks local projects with junctions. They are not package content
-  // and must never enter a source archive or be traversed during copying.
-  fs.rmSync(projects,{recursive:true,force:true});
+
+export function installDashboardDependencies(checkout, release) {
+  if ('pnpm@' + pnpm(['--version'], checkout).trim() !== release.rebuildPackageManager)
+    throw Error('Install dashboard release.json rebuildPackageManager');
+  const exceptions = (release.trustPolicyExclude ?? []).map(id => '--trust-policy-exclude=' + id);
+  pnpm([...frozenInstall, ...exceptions], checkout);
 }
-export function rebuildFrontend(source,bundle,work) {
+
+// Only historical bundles contain pnpm stores. Their own build.mjs checks
+// their asset manifest using the matching historical check-webui.mjs.
+export function rebuildLegacyFrontend(source,bundle,work) {
   if(!fs.existsSync(path.join(source,'webui')))return;
-  checkWebUI(source);checkManager(source);
+  frontendManager(source);
   const checkout=path.join(work,'webui-rebuild');
   fs.cpSync(source,checkout,{recursive:true});
   const store=path.join(work,'frontend-store');

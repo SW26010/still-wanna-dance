@@ -63,6 +63,26 @@ test('one release names both downloads and binds each program to its own depende
   assert.throws(() => checkReleaseManifest({ ...manifest, assets: [{ ...standard, modules: full.modules }, full, source] }));
 });
 
+function currentFixture() {
+  const old = dualFixture();
+  const assets = old.assets.map(({independentRebuild, ...asset}) => independentRebuild ? {...asset, sourceRebuild: independentRebuild} : asset);
+  return {...old, schemaVersion: 3, assets};
+}
+
+test('v3 distinguishes source rebuilds from historical independent rebuild evidence', () => {
+  const old = dualFixture(), current = currentFixture();
+  const {assets} = current;
+  assert.doesNotThrow(() => checkReleaseManifest(current));
+  assert.equal(releaseSubjects(current), releaseSubjects(old));
+  assert.match(renderReleaseSummary(current, 'proof'), /源码.*Go/);
+  assert.throws(() => checkReleaseManifest({...old, schemaVersion: 3}), /evidence/);
+  assert.throws(() => checkReleaseManifest({...current, schemaVersion: 2}), /evidence/);
+  for (const change of [{verified:false},{executableSHA256:null},{bitReproducible:true}]) {
+    const bad={...assets[1],sourceRebuild:{...assets[1].sourceRebuild,...change}};
+    assert.throws(()=>checkReleaseManifest({...current,assets:[assets[0],bad,assets[2]]}),/evidence/);
+  }
+});
+
 test('formal notes lead with authored highlights and link to the matching downloads', () => {
   const manifest = fixture();
   const highlights = '## 本次更新\n\n- 新增曲库预览。';
@@ -114,6 +134,13 @@ test('formal manifest binds both exact release assets and rebuild evidence', () 
   for (const patch of [{ kind: 'development' }, { tag: 'dirty' }, { revision: '' }, { assets: [m.assets[0]] }, { assets: [m.assets[0], m.assets[0]] }, { independentRebuild: { verified: false } }, { acceptedRisks: undefined }, { acceptedRisks: [{ status: 'unreviewed' }] }]) assert.throws(() => checkReleaseManifest({ ...m, ...patch }));
   for (const patch of [{ name: '../source.tar.gz' }, { sha256: 'bad' }, { url: 'https://example.invalid/source' }, { bytes: 0 }]) assert.throws(() => checkReleaseManifest({ ...m, assets: [m.assets[0], { ...m.assets[1], ...patch }] }));
 });
+test('only single-download v1 manifests predate the separate prerelease kind', () => {
+  assert.doesNotThrow(() => checkReleaseManifest(fixture('v1.0.0-rc.2')));
+  for (const m of [dualFixture(), currentFixture()]) {
+    assert.throws(() => checkReleaseManifest({...m,kind:'formal'}),/release identity/);
+  }
+});
+
 test('published legacy risk records remain verifiable without allowing other exceptions', () => {
   const legacy = { module: 'github.com/rasky/go-lzo', version: 'v0.0.0-20200203143853-96a758eda86e', status: 'accepted-nonblocking', acceptedOn: '2026-10-12', evidence: 'source/docs/issue-30-license-audit.md' };
   assert.doesNotThrow(() => checkReleaseManifest({ ...fixture(), acceptedRisks: [legacy] }));
@@ -154,7 +181,7 @@ test('publish an RC once, then retry only public verification of the locked asse
   const destination = new (async () => {}).constructor('context', 'core', 'github', 'require', 'process', check);
   const script = workflow.split('Publish and verify public delivery')[1].split('script: |')[1];
   const publish = new (async () => {}).constructor('context', 'core', 'github', 'require', 'exec', 'process', script);
-  const manifest = dualFixture();
+  const manifest = currentFixture();
   const files = new Map([[releaseNames(manifest.tag).manifest, JSON.stringify(manifest)]]);
   for (const asset of manifest.assets) {
     files.set(asset.name, asset.withMihomo ? fullContent : content);
@@ -210,7 +237,7 @@ test('publish an RC once, then retry only public verification of the locked asse
 }));
 
 test('public asset-only CLI checks all seven downloads without a toolchain or another rebuild', () => withTemp(temp => {
-  const m = dualFixture();
+  const m = currentFixture();
   const manifest = path.join(temp, 'manifest.json'), preload = path.join(temp, 'fetch.mjs');
   fs.writeFileSync(manifest, JSON.stringify(m));
   const files = [

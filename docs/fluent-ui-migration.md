@@ -59,12 +59,12 @@ Canvas 绘制文字读取 Fluent 的字体族、字号和字重，不另写固�
 
 ## 开发与交付
 
-- 源码和锁文件：`webui/src`、`webui/pnpm-lock.yaml`；安装使用 `pnpm --dir webui install --frozen-lockfile`。
-- `pnpm --dir webui build`：生成 `internal/console/assets/webui`、第三方声明和构建清单；产物入 Git，支持离线 Go 构建。
+- 源码和锁文件位于 `webui/src`、`webui/pnpm-lock.yaml`，按[开发说明](development.md)安装固定版本的依赖。
+- `pnpm --dir webui build` 生成 `internal/console/assets/webui`、第三方声明、依赖清单和构建清单。产物入 Git，支持离线 Go 构建。
 - `pnpm --dir webui check`：类型检查并验证重建产物逐字节一致。`scripts/check-webui.mjs` 提供无需前端依赖的源码/产物哈希检查。
 - `pnpm --dir webui test`：本机 Edge、CI Chromium；只使用内存 API 夹具。最新截图在忽略目录 `artifacts/webui-tests`，不是实机证据。
 - 构建实际引用的依赖声明写入 `docs/licenses/WEBUI-NOTICES.txt`。图标包 2.0.344 的 tarball 缺 LICENSE，使用仓库保存的上游许可证；升级时重新核对。
-- 正式对应源码包含 pnpm 完整包存储，清除机器相关 junction 后离线重建前端并核对产物，再构建 Go。流程见[打包](packaging.md)与[对应源码](corresponding-source.md)。
+- 发布时核对前端构建结果，按实际嵌入的包名和版本交付原包与必要的补充原稿。重建 Go 程序使用已核对的界面资源，修改前端时另装开发工具。流程见[打包](packaging.md)与[对应源码](corresponding-source.md)。
 
 ## 验证与待验收
 

@@ -16,7 +16,7 @@ SWD 暂无 Windows 代码签名，首次启动或升级时，SmartScreen 可能�
 
 3. 在对应版本的「查看发布验证」中找到 **发布验证** 摘要，核对版本号和文件名。64 位十六进制字符应全部一致，大小写不限。
 
-也可查看同一版本 **Assets** 中的 `*.zip.sha256`，或打开 `*-release.json`。在 `assets` 中按 ZIP 文件名找到对应条目，默认版的 `kind` 为 `portable`，内置版为 `portable-with-mihomo`。同一条目中的 `sha256` 对应 ZIP，`executableSHA256` 对应包内的 `SWD.exe`。较早的单包清单（`schemaVersion: 1`）将 EXE 的值放在顶层。请勿使用 `independentRebuild` 中的值，它对应另一次重建。
+也可查看同一版本 **Assets** 中的 `*.zip.sha256`，或打开 `*-release.json`。在 `assets` 中按 ZIP 文件名找到对应条目，默认版的 `kind` 为 `portable`，内置版为 `portable-with-mihomo`。同一条目中的 `sha256` 对应 ZIP，`executableSHA256` 对应包内的 `SWD.exe`。较早的单包清单（`schemaVersion: 1`）将 EXE 的值放在顶层。`sourceRebuild`（历史版本为 `independentRebuild`）中的值属于重建程序，校验下载时请使用发行程序的 `executableSHA256`。
 
 ## 验证构建来源
 

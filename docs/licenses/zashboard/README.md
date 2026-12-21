@@ -1,5 +1,7 @@
 # zashboard 补充许可来源
 
+`tldts@7.4.13` 的后缀树使用 [Public Suffix List](https://github.com/publicsuffix/list/tree/3955e3ec29b94c3cca7bd4509c5f14a7c0959e26)。列表按 [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/) 提供。对应源码附件的 `upstream/publicsuffix-3955e3ec.tar.gz` 保留原始 `public_suffix_list.dat` 和 `LICENSE`，同目录的 `tldts-200a338c.tar.gz` 保留生成器。
+
 zashboard `v3.30.0` 的 `dist-no-fonts` 仍包含 Noto 与 Twemoji 旗帜字体；它只排除界面文本字体。此目录保存已核对的上游许可原文与固定身份，供发行声明引用；上游静态包原有 `THIRD_PARTY_NOTICES.md` 仍须保留。
 
 | 材料 | 上游固定来源 | 本地 SHA256 |

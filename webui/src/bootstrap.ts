@@ -9,6 +9,7 @@ export interface Bootstrap {
   repositoryURL: string;
   recovery?: { reason: string };
   termsGate?: { pageID: string } | null;
+  standalonePages?: Record<string, { title: string; check?: string; linkUntilMS: Record<string, number> }>;
   paths?: Record<string, string>;
   terms?: { text: string; version: string };
   build: { withMihomo: boolean; kind: string; version: string; revision: string; dirty: boolean; builtAtUtc: string; toolchain: string; target: string };

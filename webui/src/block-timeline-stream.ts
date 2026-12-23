@@ -2,16 +2,6 @@ import { useEffect, useState } from 'react';
 import { applyBlockEvent, type BlockDetail, type TimelineData } from './block-timeline-model';
 import { subscribeRealtime } from './realtime-stream';
 
-export function useDocumentVisible() {
-  const [visible, setVisible] = useState(!document.hidden);
-  useEffect(() => {
-    const change = () => setVisible(!document.hidden);
-    document.addEventListener('visibilitychange', change);
-    return () => document.removeEventListener('visibilitychange', change);
-  }, []);
-  return visible;
-}
-
 export function useBlockStream(enabled: boolean, revision: number) {
   const [data, setData] = useState<TimelineData>();
   const [speed, setSpeed] = useState(0);

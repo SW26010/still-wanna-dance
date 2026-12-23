@@ -37,6 +37,25 @@ type RecentRequests struct {
 
 var safeRequestRange = regexp.MustCompile(`^bytes=[0-9 ,\-]{1,200}$`)
 
+// HasVideoTransfers stops at the requested number of successful, nonempty
+// video responses in the inclusive time window. No history copy is needed.
+func (h *RequestHistory) HasVideoTransfers(ctx context.Context, fromMS, throughMS int64, minimum int) (bool, error) {
+	if minimum <= 0 {
+		return true, nil
+	}
+	db, err := readDatabaseFile(h.path)
+	if err != nil {
+		return false, err
+	}
+	defer db.Close()
+	var enough bool
+	err = db.QueryRowContext(ctx, `SELECT EXISTS(
+		SELECT 1 FROM request_events WHERE requested_at BETWEEN ? AND ?
+		AND method='GET' AND status IN (200,206) AND transferred_bytes>0
+		LIMIT 1 OFFSET ?)`, fromMS, throughMS, minimum-1).Scan(&enough)
+	return enough, err
+}
+
 // ReadRecentRequests reads a bounded, expanding recent window through the time
 // index. It never starts the engine, creates a database, or reads signed URLs.
 // The history contains HTTP video requests only; preparation uses diagnostics.

@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button, Link, MessageBar, MessageBarBody, MessageBarTitle, Spinner, Title2, Tooltip, makeStyles, shorthands, tokens } from '@fluentui/react-components';
+import { MailReadFilled, OpenRegular } from '@fluentui/react-icons';
 import { usePageMotion } from './navigation-motion';
-import { ConsoleContext, useConsole } from './hooks';
+import { ConsoleContext, useConsole, useElementVisible, useResource } from './hooks';
 import { Brand, Notification, RecordDetails, StatusBadge, NavigationLayout, pageLinks, isDocumentPage, useThemePreference } from './ui';
 import { AboutPage } from './documents';
 import { Home } from './home-library';
@@ -36,6 +37,56 @@ const useStyles = makeStyles({
 
 const pages = {home:'加速',timeline:'历史',library:'曲库',network:'网络',settings:'设置',about:'关于'};
 type Page = keyof typeof pages;
+
+function InvitationLights() {
+  const ref = useRef<HTMLSpanElement>(null);
+  const visible = useElementVisible(ref);
+  const [enteredAt] = useState(() => performance.now());
+  useLayoutEffect(() => {
+    // Resume at the current point in the first minute, skipping time spent offscreen.
+    if (!visible) return;
+    const elapsed = performance.now() - enteredAt;
+    for (const animation of ref.current!.getAnimations({subtree: true})) {
+      if (animation instanceof CSSAnimation) animation.currentTime = elapsed;
+    }
+  }, [visible, enteredAt]);
+  return <span ref={ref} aria-hidden="true" className="invitation-lights"
+    style={{animationPlayState: visible ? 'running' : 'paused'}}>
+    <span/><span/><span/>
+  </span>;
+}
+
+function InvitationEnvelope() {
+  return <span aria-hidden="true" className="invitation-envelope">
+    <svg className="invitation-flap" viewBox="0 0 20 20">
+      <path d="M2 6Q2.25 4 4.5 4h11Q17.75 4 18 6l-7.4 4.45q-.6.36-1.2 0Z"/>
+    </svg>
+    <svg className="invitation-letter" viewBox="0 0 20 20" stroke="currentColor">
+      <rect x="4.5" y="1.5" width="11" height="10.5" rx="1.5" fill="var(--colorNeutralBackground1)"/>
+      <path d="M6.5 4.5h7m-7 3h4" strokeLinecap="round"/>
+    </svg>
+    <svg viewBox="0 0 20 20">
+      <path d="M2 7.4l7.4 4.45q.6.36 1.2 0L18 7.4v7.1Q18 17 15.5 17h-11Q2 17 2 14.5Z"/>
+    </svg>
+  </span>;
+}
+
+function PageInvitation({page}: {page: Page}) {
+  const now = Date.now();
+  const link = Object.entries(bootstrap.standalonePages ?? {}).find(([, item]) => item.linkUntilMS?.[page] > now);
+  const check = link?.[1].check;
+  const eligible = useResource<boolean>(check ?? '', !!check, 0, 0);
+  if (!link || (check && (eligible.loadedPath !== check || !eligible.data))) return null;
+  const [href, {title}] = link;
+  const featured = page === 'home';
+  return <Button as="a" role="link" href={href} target="_blank" rel="noopener noreferrer"
+    className="page-invitation" data-featured={featured} appearance={featured ? 'secondary' : 'subtle'}
+    icon={featured ? <InvitationEnvelope/> : <MailReadFilled/>} aria-description="在新标签页打开">
+    {featured && <InvitationLights/>}
+    {title}<OpenRegular aria-hidden="true" className="invitation-open"/>
+  </Button>;
+}
+
 const anchors:Record<string,Page>={activation:'home',service:'home',queue:'home',overview:'library',downloads:'home','download-settings':'settings',recent:'timeline',network:'network','network-proxy':'settings','proxy-settings':'settings','network-access':'home','network-tests':'network',batch:'library',preferences:'settings',restoreHostsOnStopOrExit:'settings',prepareAheadSeconds:'settings',videoBudgetGiB:'settings','storage-settings':'settings','video-import':'library','vrcx-import':'library',help:'about',terms:'about',licenses:'about','help-start':'about','help-upstream':'about','help-playback':'about','help-storage':'about','help-stop':'about','help-paths':'about'};
 export function route(hash: string): Page {
   const key = hash.replace(/^#\/?/,'').split('?')[0];
@@ -127,7 +178,11 @@ export function App() {
     <Link className="skip-link" href="#main" onClick={e => { e.preventDefault(); main.current?.focus(); }}>跳到主要内容</Link>
     <header><Brand/><div className="runtime-controls">{accepted&&runtimeStatus}<Tooltip content={'所有服务和后台任务将停止。'+exitConnectionMessage(s)} relationship="description" positioning="below-end"><Button className={styles.exitButton} disabled={bootstrap.recovery?model.busy||model.stopped:model.unavailable} onClick={()=>void model.action('exit')}>退出程序</Button></Tooltip></div></header>
     <NavigationLayout items={pageLinks()} selected={page}>
-    <main ref={main} id="main" tabIndex={-1}><div className="page-heading"><Title2 as="h1">{pages[page]}</Title2></div>
+    <main ref={main} id="main" tabIndex={-1}>
+      <div className="page-heading inline">
+        <Title2 as="h1">{pages[page]}</Title2>
+        {accepted && !bootstrap.recovery && !model.stopped && <PageInvitation key={page} page={page}/>}
+      </div>
       {feedback}
       {bootstrap.recovery&&!model.stopped&&<MessageBar intent="error"><MessageBarBody><MessageBarTitle>SWD 启动失败</MessageBarTitle><p className="wrap">{bootstrap.recovery.reason}</p><p>可前往<Link href="#/settings">修改设置</Link>。如果配置无法读取，请根据原因修复文件或运行环境，再重新启动 SWD。</p></MessageBarBody></MessageBar>}
       {bootstrap.recovery&&<RecoverySettings visible={page==='settings'} anchor={anchor} onTabSelect={selectTab}/>}

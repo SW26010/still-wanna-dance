@@ -19,7 +19,7 @@ type songUsage struct {
 // countedDemand is shared by live GETs and explicit historical initialization.
 // A skipped event never advances the anchor.
 func countedDemand(score float64, last, at int64, exists bool) (float64, bool) {
-	if exists && at-last < demandWindow.Milliseconds() {
+	if exists && RepeatDemand(last, at) {
 		return score, false
 	}
 	if !exists {

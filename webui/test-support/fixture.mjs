@@ -44,7 +44,7 @@ const server = createServer(async (req, res) => {
     }
     if (p.startsWith('/assets/')) {
       const file = p === '/assets/logo.svg' ? new URL('../branding/logo.svg', root) : new URL(p.slice(1), root);
-      if (!p.match(/^\/assets\/(webui\/(app\.(js|css)|category-covers\/[a-z0-9-]+\.webp)|logo\.svg|storage-benefit\.svg)$/)) { res.writeHead(404); return res.end(); }
+      if (!p.match(/^\/assets\/(webui\/((app|annual-\d{4})\.(js|css)|category-covers\/[a-z0-9-]+\.webp)|logo\.svg|storage-benefit\.svg)$/)) { res.writeHead(404); return res.end(); }
       res.setHeader('Content-Type', p.endsWith('.js') ? 'text/javascript' : p.endsWith('.css') ? 'text/css' : p.endsWith('.webp') ? 'image/webp' : 'image/svg+xml');
       return res.end(await readFile(file));
     }
@@ -64,7 +64,8 @@ const server = createServer(async (req, res) => {
     if(url.searchParams.has('recovery'))data.recovery={reason:'测试启动失败'};
     const json = JSON.stringify(data).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026');
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.end(html.replaceAll('{{.Title}}', 'UI 测试').replaceAll('{{.Token}}', token).replace('{{.Data}}', json));
+    const report = !gate && p.match(/^\/annual-report\/(\d{4})$/);
+    res.end(html.replaceAll('{{.Entry}}', report?'annual-'+report[1]:'app').replaceAll('{{.Title}}', 'UI 测试').replaceAll('{{.Token}}', token).replace('{{.Data}}', json));
   } catch { res.writeHead(500); res.end('fixture error'); }
 });
 const sockets = new WebSocketServer({noServer:true});

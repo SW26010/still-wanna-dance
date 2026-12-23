@@ -32,17 +32,26 @@ type event struct{ id, at int64 }
 // immutable/nolock mode, checkpoint, journal-mode change or main-file copy.
 // observe is called in time order only after the entire read succeeds.
 func Read(ctx context.Context, path string, observe func(id, at int64)) (Summary, error) {
-	return read(ctx, path, time.Now(), maxRows, observe)
+	return ReadThrough(ctx, path, time.Now(), observe)
 }
 
-func read(ctx context.Context, path string, now time.Time, limit int, observe func(id, at int64)) (Summary, error) {
-	var summary Summary
-	if !filepath.IsAbs(path) || len(path) > 4096 || strings.ContainsRune(path, 0) {
-		return summary, errors.New("请选择 VRCX SQLite 数据库的完整路径")
-	}
+// ReadThrough uses a caller's inclusive cutoff for the same validated history.
+func ReadThrough(ctx context.Context, path string, through time.Time, observe func(id, at int64)) (Summary, error) {
+	return read(ctx, path, through, maxRows, observe)
+}
+
+// SourceExists is the metadata-only check used by automatic import detection.
+func SourceExists(path string) bool {
 	info, err := os.Stat(path)
-	if err != nil || !info.Mode().IsRegular() {
-		return summary, errors.New("找不到或无法读取所选 VRCX 数据库，请检查路径和读取权限")
+	return err == nil && info.Mode().IsRegular()
+}
+
+func openSource(ctx context.Context, path string) (*sql.DB, error) {
+	if !filepath.IsAbs(path) || len(path) > 4096 || strings.ContainsRune(path, 0) {
+		return nil, errors.New("请选择 VRCX SQLite 数据库的完整路径")
+	}
+	if !SourceExists(path) {
+		return nil, errors.New("找不到或无法读取所选 VRCX 数据库，请检查路径和读取权限")
 	}
 	uriPath := filepath.ToSlash(path)
 	if !strings.HasPrefix(uriPath, "/") {
@@ -52,19 +61,50 @@ func read(ctx context.Context, path string, now time.Time, limit int, observe fu
 	uri := url.URL{Scheme: "file", Path: uriPath, RawQuery: q.Encode()}
 	db, err := sql.Open("sqlite", uri.String())
 	if err != nil {
-		return summary, readError(ctx, err)
+		return nil, readError(ctx, err)
 	}
-	defer db.Close()
 	db.SetMaxOpenConns(1)
-	// Require a real table, not a user-defined view. Bound field reads as well
-	// as row count; a malformed source must not allocate arbitrarily large URLs.
+	return db, nil
+}
+
+func openHistory(ctx context.Context, path string) (*sql.DB, error) {
+	db, err := openSource(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	// Require a real table, not a user-defined view.
 	var table string
 	if err = db.QueryRowContext(ctx, `SELECT name FROM sqlite_master WHERE type='table' AND name='gamelog_video_play'`).Scan(&table); err != nil {
+		db.Close()
 		if errors.Is(err, sql.ErrNoRows) {
-			return summary, errors.New("所选数据库缺少 VRCX 播放记录表 gamelog_video_play")
+			return nil, errors.New("所选数据库缺少 VRCX 播放记录表 gamelog_video_play")
 		}
-		return summary, readError(ctx, err)
+		return nil, readError(ctx, err)
 	}
+	return db, nil
+}
+
+// HasHistory checks that the playback table is usable and nonempty. SQLite
+// resolves the column names in EXISTS without retrieving their values.
+func HasHistory(ctx context.Context, path string) bool {
+	db, err := openHistory(ctx, path)
+	if err != nil {
+		return false
+	}
+	defer db.Close()
+	var found bool
+	err = db.QueryRowContext(ctx, `SELECT EXISTS(SELECT created_at, video_url FROM gamelog_video_play)`).Scan(&found)
+	return err == nil && found
+}
+
+func read(ctx context.Context, path string, now time.Time, limit int, observe func(id, at int64)) (Summary, error) {
+	var summary Summary
+	db, err := openHistory(ctx, path)
+	if err != nil {
+		return summary, err
+	}
+	defer db.Close()
+	// Bound both field sizes and row count for malformed sources.
 	rows, err := db.QueryContext(ctx, `SELECT
 		CASE WHEN typeof(created_at)='text' AND length(created_at)<=64 THEN created_at END,
 		CASE WHEN typeof(video_url)='text' AND length(video_url)<=8192 THEN video_url END

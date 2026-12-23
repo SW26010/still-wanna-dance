@@ -2565,6 +2565,20 @@
       "bytes": 1326056,
       "sha256": "a97f74eeea4905dd4494695ff84cbadba1b25c0834102c6fdb6dbe624d40aeb6",
       "reason": "离线 WebUI 切换曲库标签时保留已有结果，收到目标视图的数据后再切换正文并播放滑动动画。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1328147,
+      "sha256": "f8d2c5b8c73b726e3b537242acc2e8b9300ceb46daf89482d23e2d2ac66fe4bd",
+      "reason": "离线 WebUI 在可用性检查通过后展示限时入口，首页光晕仅在进入后的一分钟内自动流动，悬停或键盘聚焦时移向打开的信封。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1328524,
+      "sha256": "b43731695e8d034a4fdd2a8627dcc9d8ec5415b1dc9e66964fef2a0ce5897fd0",
+      "reason": "离线 WebUI 包含年度回顾入口，并按视频需求时间轴的移动速度调整刷新频率。"
     }
   ]
 }

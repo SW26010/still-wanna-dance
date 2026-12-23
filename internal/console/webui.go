@@ -21,6 +21,18 @@ var webUIAssets embed.FS
 
 var webUITemplate = template.Must(template.New("webui").Parse(webUIPage))
 
+// Optional pages register exact paths during package initialization. Their
+// APIs use the same admission checks as the rest of the management console.
+type standalonePage struct {
+	entry       string
+	Title       string           `json:"title"`
+	Check       string           `json:"check,omitempty"` // Optional API path returning whether to show the link.
+	LinkUntilMS map[string]int64 `json:"linkUntilMS"`     // Exclusive expiry per console tab. The URL remains usable.
+}
+
+var standalonePages = map[string]standalonePage{}
+var standaloneAPIs = map[string]func(*Console, http.ResponseWriter, *http.Request){}
+
 func (c *Console) serveWebUI(w http.ResponseWriter, page, title string, data map[string]any) {
 	if data == nil {
 		data = make(map[string]any)
@@ -36,6 +48,9 @@ func (c *Console) serveWebUI(w http.ResponseWriter, page, title string, data map
 	c.mu.Unlock()
 	if page == "console" {
 		data["settingsDefaults"] = numericSettingsDefaults()
+		if len(standalonePages) != 0 {
+			data["standalonePages"] = standalonePages
+		}
 	}
 	if page == "console" || page == "help" {
 		c.mu.Lock()
@@ -69,6 +84,10 @@ func numericSettingsDefaults() map[string]int {
 func serveWebUIPage(w http.ResponseWriter, title, token string, data map[string]any) {
 	data["build"] = buildinfo.Current()
 	data["repositoryURL"] = "https://github.com/" + buildinfo.Repository
+	serveWebUIEntry(w, title, token, "app", data)
+}
+
+func serveWebUIEntry(w http.ResponseWriter, title, token, entry string, data map[string]any) {
 	// Marshal escapes HTML metacharacters including </script> in paths/text.
 	encoded, err := json.Marshal(data)
 	if err != nil {
@@ -77,9 +96,9 @@ func serveWebUIPage(w http.ResponseWriter, title, token string, data map[string]
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = webUITemplate.Execute(w, struct {
-		Title, Token string
-		Data         template.JS
-	}{title, token, template.JS(encoded)})
+		Title, Token, Entry string
+		Data                template.JS
+	}{title, token, entry, template.JS(encoded)})
 }
 
 func serveWebUIAsset(w http.ResponseWriter, r *http.Request) bool {

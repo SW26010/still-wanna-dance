@@ -12,8 +12,8 @@ const historyCopyInterval = 5 * time.Second
 
 // RequestHistory owns read isolation and query plans for one database. Store
 // owns its lifetime; offline callers can create and close a standalone reader.
-// Pages and recent statistics read bounded windows directly. Only exports use
-// a shared private copy, releasing the business database before streaming.
+// Pages and recent statistics read bounded windows directly. Exports and
+// explicit long reads share a private copy, releasing the business database.
 type RequestHistory struct {
 	path        string
 	owned       bool  // Store's exclusive writer owns detail invalidation.
@@ -81,6 +81,22 @@ func (h *RequestHistory) Close() {
 }
 
 func (s *historySnapshot) close() { _ = s.db.Close(); s.cleanup() }
+
+// ReadSnapshot runs a bounded analysis on the same private, read-only copy
+// used for exports. Do not retain the transaction or any of its rows.
+func (h *RequestHistory) ReadSnapshot(ctx context.Context, read func(*sql.Tx) error) error {
+	snapshot, release, err := h.snapshot(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	tx, err := snapshot.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	return read(tx)
+}
 
 func (h *RequestHistory) leaseLocked(s *historySnapshot) (*historySnapshot, func()) {
 	s.readers++

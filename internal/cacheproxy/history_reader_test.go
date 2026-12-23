@@ -173,6 +173,23 @@ func TestHistorySharesCopiesAndBoundsRefresh(t *testing.T) {
 			t.Fatal(operation, err)
 		}
 	}
+	var lease *sql.Tx
+	if err := history.ReadSnapshot(t.Context(), func(tx *sql.Tx) error {
+		lease = tx
+		var count int
+		if err := tx.QueryRowContext(t.Context(), "SELECT count(*) FROM request_events").Scan(&count); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(t.Context(), "CREATE TABLE snapshot_probe (id INTEGER)"); err == nil {
+			t.Fatal("shared snapshot accepted a write")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lease.ExecContext(t.Context(), "SELECT 1"); !errors.Is(err, sql.ErrTxDone) {
+		t.Fatalf("snapshot transaction outlived callback: %v", err)
+	}
 	if copies.Load() != 1 {
 		t.Fatalf("same committed database made %d copies", copies.Load())
 	}

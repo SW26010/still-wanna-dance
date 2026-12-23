@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import {checkWebUI,webuiManifest,webuiOutputs} from './check-webui.mjs';
+import {annualEntries,checkWebUI,webuiManifest,webuiOutputs} from './check-webui.mjs';
 
 test('freshness rejects changed, added, removed source and modified output; accepts Git CRLF checkout',()=>{
   const temp=fs.mkdtempSync(path.join(os.tmpdir(),'swd-webui-'));
@@ -13,6 +13,20 @@ test('freshness rejects changed, added, removed source and modified output; acce
     const image=path.join(temp,'internal/console/assets/webui/category-covers/default.webp'),imageBytes=Buffer.from([82,73,70,70,0,255,13,10]);
     fs.mkdirSync(path.dirname(image),{recursive:true});fs.writeFileSync(image,imageBytes);
     fs.writeFileSync(path.join(temp,'webui/build-manifest.json'),JSON.stringify(webuiManifest(temp)));
+    checkWebUI(temp);
+    assert.deepEqual(annualEntries(temp),{});
+    const year = path.join(temp,'webui/src/annual/2099');
+    fs.mkdirSync(year,{recursive:true});
+    fs.writeFileSync(path.join(year,'main.tsx'),'example');
+    assert.deepEqual(annualEntries(temp),{'annual-2099':'src/annual/2099/main.tsx'});
+    const outputs = ['js','css'].map(ext=>'internal/console/assets/webui/annual-2099.'+ext);
+    for (const output of outputs) fs.writeFileSync(path.join(temp,output),'bundle');
+    const withReport = webuiManifest(temp);
+    for (const output of outputs) assert.ok(withReport.outputs[output]);
+    fs.unlinkSync(path.join(year,'main.tsx'));
+    fs.rmdirSync(year);
+    assert.throws(()=>webuiManifest(temp),/obsolete annual report asset/);
+    for (const output of outputs) fs.unlinkSync(path.join(temp,output));
     checkWebUI(temp);
     const oversized=path.join(path.dirname(image),'oversized.webp');
     fs.writeFileSync(oversized,Buffer.alloc(1024*1024));assert.throws(()=>webuiManifest(temp),/1 MiB runtime budget/);fs.unlinkSync(oversized);

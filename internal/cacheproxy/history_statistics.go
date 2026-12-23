@@ -139,11 +139,12 @@ func readRequestStatistics(ctx context.Context, path string, now time.Time) (Req
 			ready = append(ready, r.firstBody.Int64)
 		}
 	}
-	v.Ready, v.Blocking = latencyQuantiles(ready), latencyQuantiles(blocking)
+	v.Ready, v.Blocking = LatencyQuantiles(ready), LatencyQuantiles(blocking)
 	return v, ctx.Err()
 }
 
-func latencyQuantiles(ns []int64) LatencyGroup {
+// LatencyQuantiles sorts samples in place and reports nearest-rank milliseconds.
+func LatencyQuantiles(ns []int64) LatencyGroup {
 	g := LatencyGroup{Samples: int64(len(ns))}
 	if n := len(ns); n > 0 {
 		slices.Sort(ns)

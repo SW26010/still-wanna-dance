@@ -1,10 +1,30 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, createContext, useContext, type ReactNode, type FocusEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, createContext, useContext, type ReactNode, type FocusEvent, type RefObject } from 'react';
 import { Button, Dialog, DialogSurface, DialogBody, DialogTitle, DialogContent, DialogActions } from '@fluentui/react-components';
 import { APIError, request, hostsActionTimeout, hostsActionPending, unconfirmedAction } from './api';
 import { bootstrap } from './bootstrap';
 import { active, type Status } from './types';
 import { usePageFeedback } from './page-feedback';
 import {isShutdownAction,useLifecycle,type ShutdownAction} from './lifecycle';
+
+export function useElementVisible(ref: RefObject<Element | null>) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    let inView = false;
+    const update = () => setVisible(inView && !document.hidden);
+    const observer = new IntersectionObserver(entries => {
+      // Scrolling or resizing can queue more than one transition for the same element.
+      inView = entries[entries.length - 1].isIntersecting;
+      update();
+    });
+    observer.observe(ref.current!);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, [ref]);
+  return visible;
+}
 
 // A browser preference shared across tabs, valid only for this SWD run.
 export function useRunToggle(key:string) {

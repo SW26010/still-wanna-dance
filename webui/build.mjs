@@ -3,7 +3,7 @@ import { lockedPackages, webuiPackages } from './package-inputs.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkWebUI, webuiManifest } from '../scripts/check-webui.mjs';
+import { annualEntries, checkWebUI, webuiManifest } from '../scripts/check-webui.mjs';
 import { reviewWebuiBuild } from '../scripts/check-repository-artifacts.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -20,7 +20,8 @@ if (!Number.isFinite(maxBudgetGiB) || lastPoint < 1 || budgets[0] !== 0 ||
   throw new Error('Invalid historical storage coverage curve');
 }
 const coverageReference = {maxBudgetGiB, budgets: budgets.slice(0, lastPoint + 1), values: coverage.slice(0, lastPoint + 1)};
-const result = await build({ absWorkingDir: root, entryPoints: { app: 'src/main.tsx' }, outdir, bundle: true, minify: true,
+const entryPoints = { app: 'src/main.tsx', ...annualEntries(path.resolve(root, '..')) };
+const result = await build({ absWorkingDir: root, entryPoints, outdir, bundle: true, minify: true,
   format: 'esm', target: ['es2022'], jsx: 'automatic', legalComments: 'eof', write: false, metafile: true,
   define: { 'process.env.NODE_ENV': '"production"', '__VIDEO_COVERAGE_REFERENCE__': JSON.stringify(coverageReference) } });
 const check = process.argv.includes('--check');

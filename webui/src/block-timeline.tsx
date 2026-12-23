@@ -5,9 +5,9 @@ import { scaleLinear } from 'd3-scale';
 import { select } from 'd3-selection';
 import { zoom, zoomIdentity, zoomTransform } from 'd3-zoom';
 import { Feedback, StatusBadge, useThemePreference } from './ui';
-import { useApp, useFocusRecovery, useRunToggle } from './hooks';
+import { useApp, useElementVisible, useFocusRecovery, useRunToggle } from './hooks';
 import { absoluteTime, blockNeedByDisplay, blockNumber, blockStateNames, needByAt, sourceName, videoColorCount, videoLabel, type BlockView, type TimelineData } from './block-timeline-model';
-import { useBlockDetail, useBlockStream, useDocumentVisible } from './block-timeline-stream';
+import { useBlockDetail, useBlockStream } from './block-timeline-stream';
 import { blockY, drawTimeline, hitBlocks, indexTimed, timedBetween, timeScale, timelineClipRange, timelineLayout, timelineRange, untimedLayout, type TimelineFrame, type TimelinePalette } from './block-timeline-canvas';
 import { BlockDemandView } from './block-demand-view';
 import { gib } from './types';
@@ -26,19 +26,12 @@ function viewAt(view: View, now: number, grace: number): View {
 }
 
 export function BlockTimeline({ visible }: { visible: boolean }) {
-  const app = useApp(), documentVisible = useDocumentVisible();
+  const app = useApp();
   const container = useRef<HTMLDivElement>(null);
-  const [inView, setInView] = useState(false);
+  const inView = useElementVisible(container);
   const [expanded, setExpanded] = useState(false);
   const [speedInBits, toggleSpeedUnit] = useRunToggle('swd-download-speed-mbps-run');
-  useEffect(() => {
-    // A resize/scroll can enqueue multiple transitions for this same element.
-    // Apply the latest entry, including when a long panel crosses the viewport.
-    const observer = new IntersectionObserver(entries => setInView(entries[entries.length - 1].isIntersecting));
-    observer.observe(container.current!);
-    return () => observer.disconnect();
-  }, []);
-  const enabled = visible && inView && documentVisible && !app.stopped;
+  const enabled = visible && inView && !app.stopped;
   const { data, connection, speed, cacheBytes } = useBlockStream(enabled, app.revision);
   const active = enabled && connection === 'live';
   const taskCounts = data?.running && connection !== 'offline' && !app.stopped ? data : undefined;

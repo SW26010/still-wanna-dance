@@ -65,6 +65,97 @@ legend { font-size: var(--fontSizeBase300); line-height: var(--lineHeightBase300
 .record-divider { margin: var(--spacingVerticalL) 0; }
 .page-heading { margin-bottom: var(--spacingVerticalXXL); }
 .page-heading h1 { margin: 0; }
+.page-heading .page-invitation { margin-inline-start: auto; max-width: 100%; }
+.page-invitation .fui-Button__icon { color: var(--colorPaletteLavenderForeground2); }
+.page-invitation .invitation-open { margin-inline-start: var(--spacingHorizontalSNudge); font-size: 16px; }
+.invitation-envelope { display: grid; }
+.invitation-envelope svg { grid-area: 1 / 1; z-index: 0; width: 1em; height: 1em; fill: currentColor; }
+.invitation-flap { transform-origin: 50% 30%; }
+.invitation-letter { opacity: 0; transform: translateY(4.5px); }
+.page-invitation:is(:hover, :focus-visible) .invitation-flap { transform: rotateX(180deg); }
+.page-invitation:is(:hover, :focus-visible) .invitation-letter { opacity: 1; transform: translateY(0); }
+@media (forced-colors: active) {
+  .invitation-lights { display: none; }
+  .invitation-letter rect { fill: Canvas; }
+}
+@media (forced-colors: none) {
+  .page-heading .page-invitation[data-featured="true"] {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-color: color-mix(in srgb, var(--colorPaletteLavenderBorderActive) 46%, var(--colorNeutralStroke1));
+  }
+  .invitation-lights {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    --invitation-purple: #eae5ff;
+    --invitation-highlight: #cfc3ff;
+    --invitation-accent: #e1d4ff;
+    background: color-mix(in srgb, var(--invitation-purple) 24%, transparent);
+  }
+  [data-theme="dark"] .invitation-lights {
+    --invitation-purple: var(--colorPaletteLavenderBackground2);
+    --invitation-highlight: #5443ce;
+    --invitation-accent: #4437a4;
+  }
+  /* 位移以按钮为参照，光晕只绘制到各自的透明边缘。 */
+  .invitation-lights > span {
+    position: absolute;
+    inset: 0;
+    transform: translate(var(--rest));
+  }
+  .invitation-lights > span::before {
+    content: "";
+    position: absolute;
+    inset: var(--bounds);
+    background: radial-gradient(ellipse 50% 50%, var(--glow), transparent);
+  }
+  .invitation-lights > span:nth-child(1) {
+    --glow: var(--invitation-purple); --bounds: -135% -16%;
+    --from: 14%, -8%; --via: 48%, 90%; --shift: 36% 46%;
+    --rest: -10%, -18%; --edge: -58%, -23%; --rise: 16%, -92%; --fall: 63%, -32%;
+  }
+  .invitation-lights > span:nth-child(2) {
+    --glow: var(--invitation-accent); --bounds: -110% -4%;
+    --from: 52%, 38%; --via: 12%, -92%; --shift: 62% 55%;
+    --rest: -48%, -10%; --edge: -6%, 74%; --rise: 60%, 26%; --fall: -38%, 62%;
+  }
+  .invitation-lights > span:nth-child(3) {
+    --glow: var(--invitation-highlight); --bounds: -70% 8%;
+    --from: -41%, -44%; --via: -10%, 68%; --shift: -64% -46%;
+    --rest: 32%, 24%; --edge: 61%, -78%; --rise: -30%, 39%; --fall: 4%, -58%;
+  }
+}
+@media (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+  /* 前 3 秒随信封进场。随后每段 3 秒同步移动 60 步，满一分钟回到静态位置。 */
+  .invitation-lights > span {
+    animation: invitation-drift 60s steps(60);
+    animation-play-state: inherit;
+    transition: translate 720ms ease-in-out;
+  }
+  @keyframes invitation-drift {
+    from, 2.2% { animation-timing-function: ease-in-out; }
+    from, 30%, 55%, 75% { transform: translate(var(--from)); }
+    2.2%, 15%, 50%, 95% { transform: translate(var(--via)); }
+    5%, 40%, 70%, to { transform: translate(var(--rest)); }
+    10%, 35%, 65%, 85% { transform: translate(var(--edge)); }
+    20%, 45%, 80% { transform: translate(var(--rise)); }
+    25%, 60%, 90% { transform: translate(var(--fall)); }
+  }
+  .page-invitation:is(:hover, :focus-visible) .invitation-lights > span { translate: var(--shift); }
+  .page-invitation[data-featured="true"] .fui-Button__icon { animation: invitation-lift 1.5s ease-in-out 2; }
+  @keyframes invitation-lift { 50% { transform: translateY(-2px) rotate(-6deg); } }
+  .invitation-flap { transition: transform 240ms ease-in-out 100ms; }
+  .invitation-letter { transition: transform 180ms ease-in, opacity 120ms ease-in; }
+  .page-invitation:is(:hover, :focus-visible) .invitation-flap { transition-delay: 0s; }
+  .page-invitation:is(:hover, :focus-visible) .invitation-letter { transition-timing-function: ease-out; transition-delay: 120ms; }
+}
+@media (max-width: 380px) {
+  .page-heading .page-invitation { padding-inline: var(--spacingHorizontalS); font-size: var(--fontSizeBase200); }
+  .page-invitation .invitation-open { display: none; }
+}
 .fui-DialogSurface { max-height: calc(100dvh - 32px); overflow-y: auto; }
 .fui-DialogContent { overflow-wrap: anywhere; }
 .fui-MessageBarBody { min-width: 0; overflow-wrap: anywhere; }

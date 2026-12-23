@@ -569,6 +569,10 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		c.serveConsolePage(w, nil)
 		return
 	}
+	if page, ok := standalonePages[r.URL.Path]; ok && r.Method == http.MethodGet {
+		serveWebUIEntry(w, page.Title, c.token, page.entry, map[string]any{"token": c.token})
+		return
+	}
 	if r.Method == "GET" && r.URL.Path == "/about" {
 		c.serveWebUI(w, "about", "关于", nil)
 		return
@@ -760,6 +764,10 @@ func (c *Console) serveAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 8192)
+	if action := standaloneAPIs[r.URL.Path]; action != nil {
+		action(c, w, r)
+		return
+	}
 	if r.URL.Path == "/api/diagnostics/export" {
 		c.serveDiagnosticExport(w, r)
 		return

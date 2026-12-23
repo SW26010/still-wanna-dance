@@ -35,6 +35,8 @@ func (c *Console) serveManagement(w http.ResponseWriter, r *http.Request) {
 		handler = c.serveRecentRequests
 	case r.Method == http.MethodPost:
 		handler = c.serveAction
+	case standaloneAPIs[r.URL.Path] != nil:
+		handler = func(w http.ResponseWriter, r *http.Request) { standaloneAPIs[r.URL.Path](c, w, r) }
 	default:
 		http.Error(w, "not found", http.StatusNotFound)
 		return

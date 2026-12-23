@@ -58,9 +58,12 @@ test('diagnostic gauge preserves thresholds and stays readable in narrow theme v
   const gauge=page.getByRole('group',{name:/多连接 .* 倍，余量充足/});
   for(const width of [1280,320]){
     await page.setViewportSize({width,height:800});
-    const bounds=await gauge.boundingBox(),icon=await hint.boundingBox();
-    expect(Math.abs(icon!.y-bounds!.y)).toBeLessThan(2);
-    expect(Math.abs(icon!.x-bounds!.x)).toBeLessThan(2);
+    // Read both positions in one layout after the responsive chart settles.
+    await expect.poll(()=>hint.evaluate(button=>{
+      const bounds=button.closest('[role="group"]')!.getBoundingClientRect();
+      const icon=button.getBoundingClientRect();
+      return Math.max(Math.abs(icon.y-bounds.y),Math.abs(icon.x-bounds.x));
+    })).toBeLessThan(2);
     const layout=()=>gauge.evaluate(el=>Array.from(el.closest('.fui-Card')!.querySelectorAll('.fui-CardHeader,.metrics,.fui-gc__root,p')).map(node=>node.getBoundingClientRect().toJSON()));
     const withHint=await layout();
     const overlay=gauge.locator('.speed-gauge-hint');

@@ -100,9 +100,12 @@ test('320px forced-colors layout keeps every console page usable',async({page})=
   for(const name of ['加速','历史','曲库','网络','设置','关于']){
     await navigate(page,name);
     await page.getByRole('button',{name:'展开页面导航',exact:true}).click();
-    await expect(page.getByRole('navigation',{name:'页面导航',exact:true}).getByRole('link',{name,exact:true})).toHaveAttribute('aria-current','page');
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('button',{name:'展开页面导航',exact:true})).toBeVisible();
+    const drawer=page.getByRole('navigation',{name:'页面导航',exact:true});
+    const selected=drawer.getByRole('link',{name,exact:true});
+    await expect(selected).toHaveAttribute('aria-current','page');
+    await selected.press('Escape');
+    await expect(drawer).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'展开页面导航',exact:true})).toBeFocused();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
   await navigate(page,'网络');

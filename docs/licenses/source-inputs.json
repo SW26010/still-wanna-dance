@@ -38,9 +38,9 @@
       "inputs": [
         {
           "kind": "https",
-          "url": "https://git.zx2c4.com/wintun/snapshot/wintun-0.14.1.tar.xz",
-          "file": "wintun-0.14.1.tar.xz",
-          "sha256": "636f00ec329113f37039a96964737f6b6ae3982b34620955ff7a746e5e504d28"
+          "url": "https://codeload.github.com/WireGuard/wintun/tar.gz/bfef136abfa1665c2592be09a7e383d646cdbe6e",
+          "file": "wintun-0.14.1.tar.gz",
+          "sha256": "2895e3a80747e892f6846bb95f5dfd26aaec2927cdf8ef6cca6cc972ff7dde05"
         },
         {
           "kind": "https",

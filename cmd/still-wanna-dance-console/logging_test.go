@@ -105,7 +105,9 @@ func TestApplicationContinuesWithOptionalStartupFailures(t *testing.T) {
 					}
 				})
 			}
-			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+			// This bounds the whole child process, including cold database setup
+			// under the Windows race detector and the authenticated exit request.
+			ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, os.Args[0], "-config", config, "-listen", "127.0.0.1:0", "-no-tray", "-no-open")
 			cmd.Env = append(os.Environ(), "SWD_RESTART_TEST_APP=1")

@@ -859,6 +859,9 @@ test('fixed squares, three state layers and demand memberships share selection a
   await expect(popup).toContainText('块 1/');
   await expect.poll(f.totalStreams).toBe(2);
   await popup.getByRole('button', { name: '关闭块详情' }).click();
+  // Leave the hover target before replacing the rows underneath the pointer.
+  await page.mouse.move(1, 1);
+  await expect(popup).toHaveCount(0);
   const untimed = blocks.slice(0, 3).map(b => ({ ...b, at: 0, needBy: 0, deadline: 0, timeBasis: 'untimed' as const }));
   for (const b of untimed) await f.detail(b);
   await f.emit({ reset: true, blocks: untimed, demands: [demand(1, untimed, { kind: 'batch' })], used: 3 });

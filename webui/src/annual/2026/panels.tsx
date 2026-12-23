@@ -78,8 +78,7 @@ function FavoriteSearch({ choose }: { choose: (song: Song) => void }) {
     if (!query) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
-      const q = /^[1-9]\d*$/.test(query) ? 'id:' + query : query;
-      const path = 'library?' + new URLSearchParams({ view: 'songs', q, offset: String(offset) });
+      const path = 'library?' + new URLSearchParams({ view: 'songs', q: query, offset: String(offset) });
       try {
         const data = await request<LibraryPage>(path, undefined, AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]));
         if (!controller.signal.aborted) setResult(data);

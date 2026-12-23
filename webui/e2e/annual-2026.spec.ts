@@ -1024,12 +1024,17 @@ test('favorite poster uses library search and plays outside the top ranking', as
   await trackPosterLabels(page);
   const { errors } = await mockReport(page);
   const queries: string[] = [];
+  const numericTitle = { id: '10329', title: '365' };
+  const matchingID = { id: '365', title: 'End Of Time', artist: 'Beyoncé', group: 'K-POP' };
+  const results: Record<string, (typeof numericTitle)[]> = {
+    '365': [numericTitle, matchingID],
+    'id:365': [matchingID],
+    'End Of Time': [matchingID],
+  };
   await page.route('**/api/library?*', (route) => {
     const q = new URL(route.request().url()).searchParams.get('q')!;
     queries.push(q);
-    const songs = ['End Of Time', 'id:10329'].includes(q)
-      ? [{ id: '10329', title: 'End Of Time', artist: 'Beyoncé', group: 'K-POP' }]
-      : [];
+    const songs = results[q] ?? [];
     return route.fulfill({ json: { songs, total: songs.length } });
   });
   await startReview(page);
@@ -1048,8 +1053,12 @@ test('favorite poster uses library search and plays outside the top ranking', as
   const search = page.getByRole('textbox', { name: '搜索最爱舞曲' });
   await search.fill('not found');
   await expect(page.getByText('没有找到这首歌')).toBeVisible();
-  await search.fill('End Of Time');
-  await page.getByRole('button', { name: /End Of Time/ }).click();
+  await search.fill('365');
+  const choices = page.locator('.favorite-results').getByRole('button');
+  await expect(choices).toHaveCount(2);
+  await expect(choices.filter({ hasText: 'End Of Time' })).toBeVisible();
+  await choices.filter({ hasText: '#10329' }).click();
+  await expect(page.locator('.chosen-song')).toContainText('365');
   await expect(page.locator('.save')).toBeEnabled();
   await expect.poll(async () => {
     const values = await labels();
@@ -1058,9 +1067,13 @@ test('favorite poster uses library search and plays outside the top ranking', as
   }).toEqual(['poster:2', 'poster:次']);
   expect(await labels()).toContain('poster:我的年度最爱');
   await page.locator('.chosen-song').click();
-  await search.fill('10329');
+  await search.fill('id:365');
+  await expect(choices).toHaveCount(1);
   await page.getByRole('button', { name: /End Of Time/ }).click();
-  expect(queries).toEqual(['not found', 'End Of Time', 'id:10329']);
+  await page.locator('.chosen-song').click();
+  await search.fill('End Of Time');
+  await page.getByRole('button', { name: /End Of Time/ }).click();
+  expect(queries).toEqual(['not found', '365', 'id:365', 'End Of Time']);
   await custom.uncheck();
   await expect(search).toHaveCount(0);
   await expect(page.locator('.save')).toBeEnabled();

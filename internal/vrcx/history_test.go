@@ -53,6 +53,30 @@ func TestSongURLStrictIdentity(t *testing.T) {
 	}
 }
 
+func TestHasHistory(t *testing.T) {
+	ctx := context.Background()
+	db, path := fixture(t, tableSQL)
+	if HasHistory(ctx, path) {
+		t.Fatal("empty table offered")
+	}
+	if _, err := db.Exec("INSERT INTO gamelog_video_play(created_at,video_url) VALUES('invalid','unrelated')"); err != nil {
+		t.Fatal(err)
+	}
+	if !HasHistory(ctx, path) {
+		t.Fatal("preflight should check table availability without filtering individual plays")
+	}
+	for _, schema := range []string{
+		"CREATE TABLE gamelog_video_play AS SELECT 1 AS created_at",
+		"CREATE TABLE gamelog_video_play AS SELECT 1 AS video_url",
+		"CREATE VIEW gamelog_video_play AS SELECT 1 AS created_at, 2 AS video_url",
+	} {
+		_, invalid := fixture(t, schema)
+		if HasHistory(ctx, invalid) {
+			t.Fatalf("invalid schema offered: %s", schema)
+		}
+	}
+}
+
 func TestHistorySortTimeAndPrivacy(t *testing.T) {
 	db, path := fixture(t, tableSQL)
 	for _, row := range [][2]string{

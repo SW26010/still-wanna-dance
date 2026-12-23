@@ -10,9 +10,11 @@ import (
 	"time"
 )
 
-// Counts describe GET demand or explicitly imported historical observations,
-// not confirmed playback. Deduplication is anchored at the last counted demand.
-const demandWindow = 30 * time.Second
+// RepeatDemand compares one song's timestamps in milliseconds. Skipped
+// observations never advance the anchor.
+func RepeatDemand(last, at int64) bool {
+	return at-last < (30 * time.Second).Milliseconds()
+}
 
 const requestCleanupBatch = 500
 

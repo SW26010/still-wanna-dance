@@ -57,8 +57,7 @@ func (c *Console) serveVRCX(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/api/vrcx/detect" {
 		path := defaultVRCXPath()
-		info, err := os.Stat(path)
-		result := map[string]any{"path": path, "found": err == nil && info.Mode().IsRegular()}
+		result := map[string]any{"path": path, "found": vrcx.SourceExists(path)}
 		c.lifecycleMu.Lock()
 		count, err := c.vrcxUsageCount(r.Context(), c.vrcxTarget())
 		c.lifecycleMu.Unlock()

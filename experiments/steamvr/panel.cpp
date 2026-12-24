@@ -1,5 +1,6 @@
 #include <windows.h>
 #include <d3d11.h>
+#include <dxgi1_3.h>
 #include <shlobj.h>
 #include <dispatcherqueue.h>
 #include <windows.graphics.directx.direct3d11.interop.h>
@@ -367,6 +368,10 @@ try
                 stage = "suspend";
                 session.Close();
                 pool.Close();
+                if (target && dash.o->ClearOverlayTexture(dash.panel) == vr::VROverlayError_None)
+                    target = nullptr;
+                ctx->ClearState();
+                dev.as<IDXGIDevice3>()->Trim();
                 check_hresult(ctl->put_IsVisible(FALSE));
                 report("info steamvr_hidden SteamVR面板已隐藏并停止采集");
                 pump(120);

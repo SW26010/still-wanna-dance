@@ -76,6 +76,14 @@ Windows 10.0.26300，MSVC x64，WebView2 SDK 1.0.3650.58，本机安装的 Runti
 - SWD 的[产品构建](../development.md)关闭了 cgo，[Portable 包](../packaging.md)无需外部运行库。建议先用独立的 Windows x64 小程序请求现有本地 Console 地址，验证捕获、输入和显存释放，保持 Go 主程序的构建方式。若正式采用，需另行评估原生组件的构建、许可和打包成本。
 - 使用 [Evergreen Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution) 可免于随包携带完整浏览器。按需检测运行时，缺失时仍允许照常使用桌面版。显式选择可写的[用户数据目录](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/user-data-folder)，并检查依赖 [localStorage](../../webui/src/hooks.tsx) 和 [sessionStorage](../../webui/src/app.tsx) 的提示。嵌入页和桌面浏览器可能分别保存这些状态。
 
+## 便携版面板的启动方式
+
+便携版保留每两秒一次的轮询。托盘模式下，若随包提供面板程序，SWD 会在启动时立即检查当前 Windows 会话，随后定时检查。发现 SteamVR 合成器后，SWD 启动面板并传入本次 WebUI 地址。这种方式兼容两种启动顺序，移动便携目录也无需更新 SteamVR 应用清单。复用 VRChat 的进程句柄等待可以获知已发现的进程何时退出，但首次发现仍需检查。
+
+在 SteamVR 未运行、系统约有 255 个进程和 16 个逻辑核的 Windows 机器上，连续调用 `SteamVRCompositor` 三轮，每轮 600 次。各轮平均每次消耗 1.38～1.46 ms 进程 CPU 时间。按两秒一次折算，每小时约消耗 2.5 秒 CPU 时间，相当于单个逻辑核的约 0.07%，或整机 CPU 容量的约 0.004%～0.005%。另按实际间隔采样 40 秒，共 20 次，单次调用从开始到返回平均耗时 2.55 ms。该轮进程 CPU 计数器报告的增量为零，因此占用率取自连续测量的折算值。本次未测整机功耗。
+
+可选方案是向 SteamVR 注册 Dashboard Overlay 应用清单。先开 SWD 时，由 SteamVR 通过 `SetApplicationAutoLaunch` 配置的自动启动机制拉起面板；先开 SteamVR 时，SWD 可在启动时调用 `LaunchDashboardOverlay`。这样可以省去定时检查，但需要让独立启动的面板找到当前 SWD 会话，并在便携目录移动后更新清单注册路径。这两种启动顺序尚未用注册方案验证。参见 [Valve OpenVR 应用接口](https://github.com/ValveSoftware/openvr/blob/v2.18.4/headers/openvr.h)。
+
 ## 回到游戏后的开销
 
 以 [OpenVR 主面板的 IsOverlayVisible 与 OverlayShown / OverlayHidden](https://github.com/ValveSoftware/openvr/blob/master/headers/openvr.h) 为准。仅判断整个菜单是否打开会遗漏用户切换到其他标签页的情形。缩略图不适用这一可见性查询，可使用静态图标。

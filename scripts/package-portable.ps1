@@ -6,11 +6,15 @@ param(
     [string]$PreviousZip,
     [switch]$AllPackages,
     [switch]$WithMihomo,
+    [switch]$SteamVR,
     [string]$Suffix
 )
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
+    if ($SteamVR -and ($ReleaseTag -or $PreviousZip)) {
+        throw 'SteamVR is a development variant. Release and upgrade checks use the standard portable layout.'
+    }
     if ($ReleaseTag) {
         if ($AllPackages) { throw 'AllPackages applies only to development candidates.' }
         if ($Version -or $Suffix -or $WithMihomo) { throw 'Use ReleaseTag alone to package both variants.' }
@@ -60,6 +64,10 @@ try {
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $licenses 'SOURCE.json') -Encoding UTF8
     "Development build: $Version`nCommit: $revision`nThis is not a formal distribution. No official corresponding-source asset is claimed.`nPrepare formal releases using scripts/package-portable.ps1 -ReleaseTag and deliver the generated complete source archive. See docs/corresponding-source.md and LICENSING.md." |
         Set-Content -LiteralPath (Join-Path $licenses 'SOURCE.txt') -Encoding UTF8
+    if ($SteamVR) {
+        & ./experiments/steamvr/build.cmd $folder
+        if ($LASTEXITCODE -ne 0) { throw 'SteamVR panel build failed.' }
+    }
     Compress-Archive -LiteralPath $folder -DestinationPath $zip
     $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
     "$hash  $name.zip" | Out-File -LiteralPath "$zip.sha256" -Encoding ASCII -NoClobber

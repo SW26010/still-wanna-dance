@@ -322,6 +322,8 @@ func run() (runErr error) {
 	// Keep the console and tray usable while automatic acceleration waits for UAC.
 	url := desktop.WebUIURL(l.Addr().String())
 	if !*noTray {
+		background.Add(1)
+		go func() { defer background.Done(); runDashboard(ctx, exe, url) }()
 		if !*noOpen && c.OpenWebUIOnLaunch() {
 			incidentCenter.Open()
 		}

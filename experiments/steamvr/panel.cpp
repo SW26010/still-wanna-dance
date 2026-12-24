@@ -82,12 +82,12 @@ try
     Dashboard dash;
     if (!dash.start())
         return 5;
-    while (!dash.o->IsOverlayVisible(dash.panel))
+    while (!dash.visible)
     {
         if (!running())
             return 0;
         vr::VREvent_t event{};
-        while (dash.o->PollNextOverlayEvent(dash.panel, &event, sizeof(event)))
+        while (dash.pollEvent(event))
         {
             if (event.eventType == vr::VREvent_Quit)
             {
@@ -95,7 +95,8 @@ try
                 return 0;
             }
         }
-        pump(100);
+        if (!dash.visible)
+            pump(100);
     }
     auto shown = GetTickCount64();
     report("info steamvr_visible SteamVR面板已显示");
@@ -307,12 +308,24 @@ try
     bool active = true, quit = false;
     while (!quit && running() && !browserFailed)
     {
-        pump(active ? 5 : 40);
-        stage = "input";
-        bool visible = dash.o->IsOverlayVisible(dash.panel);
-        vr::VREvent_t e{};
-        while (dash.o->PollNextOverlayEvent(dash.panel, &e, sizeof(e)))
+        if (active)
         {
+            stage = "frame_sync";
+            // Keep dispatching window messages and VR events if frame signals pause.
+            auto result = dash.o->WaitFrameSync(50);
+            if (result != vr::VROverlayError_TimedOut)
+                dash.check(result);
+            pump(0);
+        }
+        else
+            pump(40);
+        stage = "input";
+        vr::VREvent_t e{};
+        while (dash.pollEvent(e))
+        {
+            // Resume the WebView before consuming input queued after the show event.
+            if (!active && e.eventType == vr::VREvent_OverlayShown)
+                break;
             if (e.eventType == vr::VREvent_Quit)
                 quit = true;
             if (keyboardActive && (e.eventType == vr::VREvent_KeyboardDone || e.eventType == vr::VREvent_KeyboardClosed) &&
@@ -324,14 +337,16 @@ try
                 }
                 keyboardActive = 0;
             }
-            if (active && visible)
+            if (active && e.eventType == vr::VREvent_OverlayHidden)
+                pointer.hide();
+            if (active && dash.visible)
                 pointer.event(e);
         }
         if (quit)
             break;
-        if (visible != active)
+        if (dash.visible != active)
         {
-            active = visible;
+            active = dash.visible;
             if (active)
             {
                 stage = "resume";
@@ -348,7 +363,6 @@ try
             }
             else
             {
-                pointer.hide();
                 summary();
                 stage = "suspend";
                 session.Close();

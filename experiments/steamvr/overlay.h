@@ -7,6 +7,7 @@ struct Dashboard
     vr::IVROverlay *o = nullptr;
     vr::VROverlayHandle_t panel = 0, thumb = 0;
     bool initialized = false;
+    bool visible = false;
     int submits = 0;
     void check(vr::EVROverlayError code)
     {
@@ -62,7 +63,18 @@ struct Dashboard
         DeleteObject(bmp);
         DeleteDC(dc);
         check(result);
+        visible = o->IsOverlayVisible(panel);
         report("info steamvr_registered SteamVR菜单入口已注册");
+        return true;
+    }
+    bool pollEvent(vr::VREvent_t &event)
+    {
+        if (!o->PollNextOverlayEvent(panel, &event, sizeof(event)))
+            return false;
+        if (event.eventType == vr::VREvent_OverlayShown)
+            visible = true;
+        else if (event.eventType == vr::VREvent_OverlayHidden)
+            visible = false;
         return true;
     }
     void submit(ID3D11Texture2D *gpu)

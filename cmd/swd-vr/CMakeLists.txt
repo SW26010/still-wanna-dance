@@ -66,7 +66,7 @@ target_compile_options(SWD-VR PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/utf-8>)
 target_link_options(SWD-VR PRIVATE /ENTRY:mainCRTStartup)
 target_include_directories(SWD-VR PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${web_dir}/build/native/include")
 target_link_libraries(SWD-VR PRIVATE openvr_api64
-    windowsapp d3d11 user32 gdi32 ole32 shell32 CoreMessaging shlwapi version advapi32)
+    windowsapp d3d11 dxgi user32 gdi32 ole32 shell32 CoreMessaging shlwapi version advapi32)
 # Localized MSVC /showIncludes output can leave Ninja with an empty dependency list.
 set_property(SOURCE panel.cpp PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/overlay.h")
 set_property(SOURCE panel.rc PROPERTY OBJECT_DEPENDS

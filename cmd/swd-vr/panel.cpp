@@ -78,14 +78,42 @@ bool waitForPanel(Dashboard &dash)
 
 enum class PageResult { idleTimeout, stop, browserFailure };
 
+com_ptr<IDXGIAdapter> getSteamVRAdapter()
+{
+    int32_t index = -1;
+    vr::VRSystem()->GetDXGIOutputInfo(&index);
+    if (index < 0)
+    {
+        report("warn steamvr_adapter_unavailable SteamVR未提供显卡索引，使用默认显卡");
+        return {};
+    }
+
+    com_ptr<IDXGIFactory1> factory;
+    check_hresult(CreateDXGIFactory1(__uuidof(IDXGIFactory1), factory.put_void()));
+    com_ptr<IDXGIAdapter> adapter;
+    auto result = factory->EnumAdapters(static_cast<UINT>(index), adapter.put());
+    if (FAILED(result))
+    {
+        report("warn steamvr_adapter_failed 无法枚举SteamVR指定的显卡 index=%d hresult=0x%08lx", index, result);
+        throw_hresult(result);
+    }
+    DXGI_ADAPTER_DESC desc{};
+    auto name = SUCCEEDED(adapter->GetDesc(&desc)) ? to_string(desc.Description) : std::string{};
+    report("info steamvr_adapter 使用SteamVR指定的显卡 index=%d name=%s", index, name.c_str());
+    return adapter;
+}
+
 PageResult runPage(Dashboard &dash, HWND h, const std::wstring &url, uint64_t &keyboardSequence)
 {
     auto shown = GetTickCount64();
     report("info steamvr_visible SteamVR面板已显示");
+    stage = "dxgi_adapter";
+    auto adapter = getSteamVRAdapter();
     stage = "d3d11";
     com_ptr<ID3D11Device> dev;
     com_ptr<ID3D11DeviceContext> ctx;
-    check_hresult(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr,
+    auto driverType = adapter ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_HARDWARE;
+    check_hresult(D3D11CreateDevice(adapter.get(), driverType, nullptr,
                                     D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0, D3D11_SDK_VERSION,
                                     dev.put(), nullptr, ctx.put()));
     winrt::Windows::Graphics::DirectX::Direct3D11::IDirect3DDevice device{nullptr};

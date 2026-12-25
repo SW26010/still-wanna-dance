@@ -3,7 +3,7 @@ import { Button, Link, MessageBar, MessageBarBody, MessageBarTitle, Spinner, Tit
 import { MailReadFilled, OpenRegular } from '@fluentui/react-icons';
 import { usePageMotion } from './navigation-motion';
 import { ConsoleContext, useConsole, useElementVisible, useResource } from './hooks';
-import { Brand, Notification, RecordDetails, StatusBadge, NavigationLayout, pageLinks, isDocumentPage, useThemePreference } from './ui';
+import { Brand, Notification, NavigationLayout, pageLinks, isDocumentPage, useThemePreference } from './ui';
 import { AboutPage } from './documents';
 import { Home } from './home-library';
 import { SettingsAndNetwork } from './settings-page';
@@ -16,6 +16,7 @@ import { request } from './api';
 import { exitConnectionMessage } from './types';
 import { HostsAuthorizationNotice, VideoImportSuggestion } from './hosts-notice';
 import { VRCXProvider } from './vrcx';
+import { RuntimeStatus } from './runtime-status';
 import { SpeedTestSuggestion } from './speed-test-notice';
 
 const useStyles = makeStyles({
@@ -161,10 +162,6 @@ export function App() {
       const target=document.getElementById(anchor==='downloads'||anchor==='queue'?'block-demands':anchor==='service'||anchor==='network-access'?'activation':anchor);target?.focus();target?.scrollIntoView();
     }
   },[page,!!s,anchor,documentPage]);
-  const fault=bootstrap.recovery||s?.storageError||s?.workError||model.status.error;
-  const statusText=model.stopped?'未连接':bootstrap.recovery?'启动失败':model.status.error?s?'更新失败':'读取失败':s?.storageError?'存储故障':s?.workError?'存储故障':s?.storageConfirmation?'待确认存储':s?'已连接':'连接中';
-  const runtimeBadge=<StatusBadge label="后台程序" color={model.stopped?'informative':fault?'danger':s?.storageConfirmation?'warning':s?'success':'brand'}>{statusText}</StatusBadge>;
-  const runtimeStatus=<div className="runtime-status">{(fault||s?.storageConfirmation)&&!bootstrap.recovery?<RecordDetails title="后台状态" openOnHover trigger={<button type="button" className="status-badge-button" aria-label={`后台程序：${statusText}，查看详情`}>{runtimeBadge}</button>}>{s?.storageConfirmation&&<><p className="wrap">{s.storageConfirmation}</p><Link href="#storage-settings">确认存储设置</Link></>}{model.status.error&&<><p>无法读取程序状态，请检查 SWD 是否仍在运行。</p>{s&&<p>当前显示上次状态。</p>}</>}{s?.storageError&&<><p>本地存储不可用，新的下载已停止。</p><p>检查所选文件、磁盘空间和目录权限，修复后退出并重新启动 SWD。</p><p className="wrap">首个错误：{s.storageError}</p></>}{s?.workError&&<><p>临时视频缓存目录不可用，视频服务和下载无法启动。检查磁盘和目录权限，修复后退出并重新启动 SWD；也可在下载与缓存设置中选择其他目录，保存后重启。</p><p className="wrap">原因：{s.workError}</p></>}</RecordDetails>:runtimeBadge}</div>;
   const feedback=<div className="app-feedback">
     {accepted&&<Notification message={model.message} error={model.messageError} persistent={model.busy}/>}
     <Notification message={updateNotice?`发现新版本 ${updateNotice}`:undefined} action={{href:'#/about',label:'查看更新'}}/>
@@ -176,7 +173,16 @@ export function App() {
   </div>;
   return <ConsoleContext.Provider value={model}><div className="shell">
     <Link className="skip-link" href="#main" onClick={e => { e.preventDefault(); main.current?.focus(); }}>跳到主要内容</Link>
-    <header><Brand/><div className="runtime-controls">{accepted&&runtimeStatus}<Tooltip content={'所有服务和后台任务将停止。'+exitConnectionMessage(s)} relationship="description" positioning="below-end"><Button className={styles.exitButton} disabled={bootstrap.recovery?model.busy||model.stopped:model.unavailable} onClick={()=>void model.action('exit')}>退出程序</Button></Tooltip></div></header>
+    <header>
+      <Brand/>
+      <div className="runtime-controls">
+        {accepted && <RuntimeStatus/>}
+        <Tooltip content={'所有服务和后台任务将停止。' + exitConnectionMessage(s)} relationship="description" positioning="below-end">
+          <Button className={styles.exitButton} disabled={bootstrap.recovery ? model.busy || model.stopped : model.unavailable}
+            onClick={() => void model.action('exit')}>退出程序</Button>
+        </Tooltip>
+      </div>
+    </header>
     <NavigationLayout items={pageLinks()} selected={page}>
     <main ref={main} id="main" tabIndex={-1}>
       <div className="page-heading inline">

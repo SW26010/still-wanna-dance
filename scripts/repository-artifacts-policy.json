@@ -2586,6 +2586,13 @@
       "bytes": 1328524,
       "sha256": "b43731695e8d034a4fdd2a8627dcc9d8ec5415b1dc9e66964fef2a0ce5897fd0",
       "reason": "离线 WebUI 包含年度回顾入口，并按视频需求时间轴的移动速度调整刷新频率。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1328736,
+      "sha256": "6eb6efdf70c70aa7d68b9ba00d6aeb355158ed7a8dd017457558e87bfc32cc9b",
+      "reason": "离线 WebUI 由独立组件呈现后台程序状态、故障详情和存储确认入口。"
     }
   ]
 }

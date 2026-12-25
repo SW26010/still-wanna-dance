@@ -7,6 +7,13 @@
     {
       "path": "internal/console/assets/webui/app.js",
       "kind": "large-text",
+      "bytes": 1328654,
+      "sha256": "3cf43a20910030c51f97c8c697f88244306cd14d08e65a9d1548d8eb7c2ab881",
+      "reason": "内嵌升级帮助列出主程序、SteamVR 面板和许可目录，说明覆盖时保留配置与数据。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
       "bytes": 1326185,
       "sha256": "e567756d62285a9622c6a02335c6d52a53be02fb82dcd7df813b4a8e1e59ea6d",
       "reason": "离线 WebUI 的视频需求时间轴按刻度移动速度刷新，合并同帧绘制请求，仅有无期限块时停止定时绘制。"

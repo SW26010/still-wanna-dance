@@ -19,7 +19,7 @@ for (const colorScheme of ['light', 'dark'] as const) for (const width of [390, 
         await expect(page.getByText('<script>alert("path")</script>', { exact: true })).toHaveCount(0);
 
 
-        await expect(page.getByText(/将新版 SWD.exe 和整个 licenses 文件夹覆盖到原目录/)).toBeVisible();
+        await expect(page.getByText(/SWD\.exe、runtime\/steamvr\/SWD-VR\.exe 和整个 licenses 文件夹/)).toBeVisible();
         await expect(page.getByText(/build-info\.json|README\.txt|licenses\/TERMS\.txt/)).toHaveCount(0);
       }
       if (route === '/about') {

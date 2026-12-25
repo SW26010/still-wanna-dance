@@ -62,7 +62,7 @@ export function HelpContent({heading='h1'}:{heading?:'h1'|null}) {
     <Panel title="备份与升级">
       <ul>
         <li><strong>备份或搬家：</strong>先正常退出，备份配置文件和数据库所在目录，视频按需备份。更换存储位置不自动搬移文件，搬好后在存储设置中选择新位置，保存并重启。</li>
-        <li><strong>升级：</strong>退出程序，将新版 SWD.exe 和整个 licenses 文件夹覆盖到原目录，保留其他文件，再启动。</li>
+        <li><strong>升级：</strong>退出程序，将新版 SWD.exe、runtime/steamvr/SWD-VR.exe 和整个 licenses 文件夹按原路径复制到安装目录，覆盖同名文件。保留现有配置和数据，再启动 SWD.exe。</li>
         <li><strong>卸载：</strong>先点击{app?<Link as="button" disabled={app.unavailable} disabledFocusable={app.unavailable} onClick={()=>void app.action('activation/restore')}>恢复游戏直连</Link>:<Link href="/#/help">恢复游戏直连</Link>}（会停止加速），恢复成功或提示无需恢复后，退出程序，再备份数据、删除程序文件夹。外置的视频和数据库按需保留。</li>
       </ul>
     </Panel>

@@ -55,50 +55,31 @@ bool running()
     return PeekNamedPipe(GetStdHandle(STD_INPUT_HANDLE), nullptr, 0, nullptr, &available, nullptr) != FALSE;
 }
 
-int main(int argc, char **argv)
-try
+bool waitForPanel(Dashboard &dash)
 {
-    if (argc != 2 || !running())
-        return 1;
-    std::string address = argv[1];
-    auto port = address.find(':', 7);
-    auto origin = address.substr(0, port);
-    if (origin != "http://127.83.87.68" && origin != "http://127.0.0.1")
-        return 1;
-    if (port != std::string::npos && (port + 1 == address.size() ||
-                                      address.find_first_not_of("0123456789", port + 1) != std::string::npos))
-        return 1;
-    std::wstring url(address.begin(), address.end());
-    url += L"/";
-
-    init_apartment(apartment_type::single_threaded);
-    winrt::Windows::System::DispatcherQueueController q{nullptr};
-    check_hresult(CreateDispatcherQueueController(
-        {sizeof(DispatcherQueueOptions), DQTYPE_THREAD_CURRENT, DQTAT_COM_STA},
-        reinterpret_cast<ABI::Windows::System::IDispatcherQueueController **>(put_abi(q))));
-    HWND h = CreateWindowExW(0, L"STATIC", L"Still Wanna Dance", WS_OVERLAPPEDWINDOW, 0, 0, 1280, 800,
-                             nullptr, nullptr, GetModuleHandle(nullptr), nullptr);
-
-    stage = "openvr";
-    Dashboard dash;
-    if (!dash.start())
-        return 5;
     while (!dash.visible)
     {
         if (!running())
-            return 0;
+            return false;
         vr::VREvent_t event{};
         while (dash.pollEvent(event))
         {
             if (event.eventType == vr::VREvent_Quit)
             {
                 vr::VRSystem()->AcknowledgeQuit_Exiting();
-                return 0;
+                return false;
             }
         }
         if (!dash.visible)
             pump(100);
     }
+    return true;
+}
+
+enum class PageResult { idleTimeout, stop, browserFailure };
+
+PageResult runPage(Dashboard &dash, HWND h, const std::wstring &url, uint64_t &keyboardSequence)
+{
     auto shown = GetTickCount64();
     report("info steamvr_visible SteamVR面板已显示");
     stage = "d3d11";
@@ -132,7 +113,7 @@ try
             .Get()));
     for (int i = 0; i < 500 && !env && status == E_PENDING && running(); i++)
         pump(20);
-    if (!running()) return 0;
+    if (!running()) return PageResult::stop;
     check_hresult(status);
     if (!env) throw_hresult(E_POINTER);
     stage = "webview_controller";
@@ -147,7 +128,7 @@ try
                .Get()));
     for (int i = 0; i < 500 && !comp && status == E_PENDING && running(); i++)
         pump(20);
-    if (!running()) return 0;
+    if (!running()) return PageResult::stop;
     check_hresult(status);
     if (!comp) throw_hresult(E_POINTER);
     auto ctl = comp.as<ICoreWebView2Controller>();
@@ -186,7 +167,7 @@ try
         &navigation));
     stage = "navigation";
     EventRegistrationToken completed{}, failed{};
-    static bool browserFailed = false;
+    bool browserFailed = false;
     check_hresult(web->add_NavigationCompleted(
         Callback<ICoreWebView2NavigationCompletedEventHandler>(
             [](ICoreWebView2 *, ICoreWebView2NavigationCompletedEventArgs *a) {
@@ -202,14 +183,14 @@ try
             }).Get(), &completed));
     check_hresult(web->add_ProcessFailed(
         Callback<ICoreWebView2ProcessFailedEventHandler>(
-            [](ICoreWebView2 *, ICoreWebView2ProcessFailedEventArgs *a) {
+            [&browserFailed](ICoreWebView2 *, ICoreWebView2ProcessFailedEventArgs *a) {
                 COREWEBVIEW2_PROCESS_FAILED_KIND kind{};
                 a->get_ProcessFailedKind(&kind);
                 report("warn steamvr_browser_failed WebView2进程异常 kind=%d", (int)kind);
                 browserFailed = true;
                 return S_OK;
             }).Get(), &failed));
-    uint64_t keyboardSequence = 0, keyboardActive = 0;
+    uint64_t keyboardActive = 0;
     EventRegistrationToken messages{};
     check_hresult(web->add_WebMessageReceived(Callback<ICoreWebView2WebMessageReceivedEventHandler>(
         [&](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
@@ -263,7 +244,7 @@ try
     check_hresult(web->AddScriptToExecuteOnDocumentCreated(script.c_str(),Callback<ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler>(
         [&](HRESULT hr,LPCWSTR){injected=hr;return S_OK;}).Get()));
     while(injected==E_PENDING && running())pump(10);
-    if(!running())return 0;
+    if(!running())return PageResult::stop;
     check_hresult(injected);
 
     check_hresult(web->Navigate(url.c_str()));
@@ -306,6 +287,8 @@ try
             report("info steamvr_first_frame SteamVR首帧已提交 width=1280 height=800 elapsed_ms=%llu", GetTickCount64()-shown);
         frame.Close();
     };
+    constexpr ULONGLONG idleTimeoutMs = 60'000;
+    ULONGLONG closeAt = 0;
     bool active = true, quit = false;
     while (!quit && running() && !browserFailed)
     {
@@ -364,11 +347,12 @@ try
             }
             else
             {
+                closeAt = GetTickCount64() + idleTimeoutMs;
                 summary();
                 stage = "suspend";
                 session.Close();
                 pool.Close();
-                if (target && dash.o->ClearOverlayTexture(dash.panel) == vr::VROverlayError_None)
+                if (dash.clearTexture())
                     target = nullptr;
                 ctx->ClearState();
                 dev.as<IDXGIDevice3>()->Trim();
@@ -387,6 +371,11 @@ try
         }
         if (active)
             capture();
+        else if (GetTickCount64() >= closeAt)
+        {
+            check_hresult(ctl->Close());
+            return PageResult::idleTimeout;
+        }
     }
     if (active)
     {
@@ -397,7 +386,48 @@ try
     if (quit)
         vr::VRSystem()->AcknowledgeQuit_Exiting();
     ctl->Close();
-    return browserFailed ? 6 : 0;
+    return browserFailed ? PageResult::browserFailure : PageResult::stop;
+}
+
+int main(int argc, char **argv)
+try
+{
+    if (argc != 2 || !running())
+        return 1;
+    std::string address = argv[1];
+    auto port = address.find(':', 7);
+    auto origin = address.substr(0, port);
+    if (origin != "http://127.83.87.68" && origin != "http://127.0.0.1")
+        return 1;
+    if (port != std::string::npos && (port + 1 == address.size() ||
+                                      address.find_first_not_of("0123456789", port + 1) != std::string::npos))
+        return 1;
+    std::wstring url(address.begin(), address.end());
+    url += L"/";
+
+    init_apartment(apartment_type::single_threaded);
+    winrt::Windows::System::DispatcherQueueController q{nullptr};
+    check_hresult(CreateDispatcherQueueController(
+        {sizeof(DispatcherQueueOptions), DQTYPE_THREAD_CURRENT, DQTAT_COM_STA},
+        reinterpret_cast<ABI::Windows::System::IDispatcherQueueController **>(put_abi(q))));
+    HWND h = CreateWindowExW(0, L"STATIC", L"Still Wanna Dance", WS_OVERLAPPEDWINDOW, 0, 0, 1280, 800,
+                             nullptr, nullptr, GetModuleHandle(nullptr), nullptr);
+
+    stage = "openvr";
+    Dashboard dash;
+    if (!dash.start())
+        return 5;
+    uint64_t keyboardSequence = 0;
+    while (running() && waitForPanel(dash))
+    {
+        auto result = runPage(dash, h, url, keyboardSequence);
+        if (result == PageResult::browserFailure)
+            return 6;
+        if (result == PageResult::stop)
+            break;
+        report("info steamvr_idle_closed SteamVR面板持续隐藏，网页已关闭");
+    }
+    return 0;
 }
 catch (std::exception const &e)
 {

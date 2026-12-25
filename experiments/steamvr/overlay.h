@@ -9,6 +9,7 @@ struct Dashboard
     bool initialized = false;
     bool visible = false;
     int submits = 0;
+    winrt::com_ptr<ID3D11Texture2D> boundTexture;
     void check(vr::EVROverlayError code)
     {
         if (code) {
@@ -81,7 +82,15 @@ struct Dashboard
     {
         vr::Texture_t tex{gpu, vr::TextureType_DirectX, vr::ColorSpace_Gamma};
         check(o->SetOverlayTexture(panel, &tex));
+        boundTexture.copy_from(gpu);
         submits++;
+    }
+    bool clearTexture()
+    {
+        if (boundTexture && o->ClearOverlayTexture(panel) != vr::VROverlayError_None)
+            return false;
+        boundTexture = nullptr;
+        return true;
     }
     ~Dashboard()
     {

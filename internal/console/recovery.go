@@ -125,7 +125,7 @@ func (r *Recovery) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	c := r.editor
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+	w.Header().Set("Content-Security-Policy", webUIContentSecurityPolicy)
 	if !matchesWebUIHost(req.Host, r.address) {
 		http.Error(w, "invalid host", http.StatusForbidden)
 		return

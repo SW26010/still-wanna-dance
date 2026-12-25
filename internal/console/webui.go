@@ -13,6 +13,8 @@ import (
 	"still-wanna-dance/internal/legal"
 )
 
+const webUIContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+
 //go:embed webui.html
 var webUIPage string
 

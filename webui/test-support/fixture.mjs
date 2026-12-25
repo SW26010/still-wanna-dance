@@ -1,10 +1,7 @@
 // Memory-only browser test server. Never starts the app, touches hosts or media.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-// Reuse the ws implementation shipped with our pinned Playwright test runtime.
-const requirePlaywright = createRequire(createRequire(import.meta.resolve('@playwright/test')).resolve('playwright'));
-const { wsServer: WebSocketServer } = requirePlaywright('playwright-core/lib/utilsBundle');
+import { WebSocketServer } from 'ws';
 const root = new URL('../../internal/console/', import.meta.url);
 const html = await readFile(new URL('webui.html', root), 'utf8');
 const token = 'browser-fixture-token';

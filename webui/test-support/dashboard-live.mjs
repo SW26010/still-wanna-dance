@@ -38,7 +38,7 @@ try {
   // embedded node controls. Exercise those controls with the Internet offline.
   await page.context().route('https://**/*',route=>route.abort('internetdisconnected'));
   await page.goto(base+'/#/settings');
-  const token=await page.locator('meta[name="swd-token"]').getAttribute('content');
+  const consoleToken=await page.locator('meta[name="swd-token"]').getAttribute('content');
   await page.getByRole('tab',{name:'网络',exact:true}).click();
   if(warning)await expect(page.getByText(warning,{exact:true})).toBeVisible();
   await expect(page.getByRole('link',{name:'打开代理面板',exact:true})).toHaveCount(0);
@@ -48,9 +48,14 @@ try {
   await expect(page.getByRole('heading',{name:'下载速度测试',exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'代理面板',exact:true})).toBeVisible();
   await expect(page.getByRole('link',{name:'独立窗口打开',exact:true})).toHaveAttribute('href','/proxy/');
-  const group=async()=>{const r=await page.request.get(base+'/api/mihomo/proxies/SWD',{headers:{Authorization:'Bearer '+token}});expect(r.ok()).toBe(true);return r.json();};
-  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('config/automatic-disconnection'))).toBe('false');
   await expect(managedGroup).toBeVisible();
+  const panelToken = await page.evaluate(() => {
+    const active = localStorage.getItem('setup/active-uuid');
+    return JSON.parse(localStorage.getItem('setup/api-list')).find(backend => backend.uuid === active).password;
+  });
+  expect(Boolean(panelToken) && panelToken !== consoleToken).toBe(true);
+  const group=async()=>{const r=await page.request.get(base+'/api/mihomo/proxies/SWD',{headers:{Authorization:'Bearer '+panelToken}});expect(r.ok()).toBe(true);return r.json();};
+  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('config/automatic-disconnection'))).toBe('false');
   // Exercise both the initial frame and the frame recreated by Forward.
   const historyRoundTrips = 2;
   for (let visit = 0; visit < historyRoundTrips; visit++) {
@@ -81,7 +86,7 @@ try {
   expect(backends).toHaveLength(2);
   expect(JSON.stringify(backends[0]) === JSON.stringify(otherBackend)).toBe(true);
   expect(backends[1].uuid).toBe(backendID);
-  expect(backends[1].password === token).toBe(true);
+  expect(backends[1].password === panelToken).toBe(true);
   expect(await page.evaluate(()=>localStorage.getItem('setup/active-uuid'))).toBe(backendID);
   await page.screenshot({path:join(output,'dashboard-before-selection.png'),fullPage:true});
   await writeFile(join(output,'dashboard-body.txt'),await page.locator('body').innerText());

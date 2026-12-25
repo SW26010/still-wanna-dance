@@ -51,7 +51,7 @@ func TestConsoleStartsWithoutMihomoSelectionCache(t *testing.T) {
 			request := func(method, body string) *httptest.ResponseRecorder {
 				w := httptest.NewRecorder()
 				r := httptest.NewRequest(method, "http://"+c.address+"/api/mihomo/proxies/SWD", strings.NewReader(body))
-				r.Header.Set("Authorization", "Bearer "+c.token)
+				r.Header.Set("Authorization", "Bearer "+c.client.Transport.(*mihomoTransport).dashboardToken)
 				c.ServeHTTP(w, r)
 				return w
 			}

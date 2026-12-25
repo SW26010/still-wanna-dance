@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"log/slog"
 	"net"
@@ -18,9 +19,10 @@ import (
 // SWD sees one proxy endpoint; Mihomo alone owns the underlying node choice.
 type mihomoTransport struct {
 	*http.Transport
-	core         *mihomo.Runtime
-	startupError string
-	once         sync.Once
+	core           *mihomo.Runtime
+	dashboardToken string
+	startupError   string
+	once           sync.Once
 }
 
 // First consent replaces the inactive transport only after the core starts.
@@ -66,6 +68,7 @@ func (c *Console) mihomoNetworkFor(s Settings) (upstreamDialFunc, *http.Client, 
 		if err != nil {
 			return nil, nil, errors.New("无法启动 Mihomo，请检查配置或依赖资源")
 		}
+		t.dashboardToken = rand.Text()
 		dial = t.core.DialContext
 	}
 	t.Transport = &http.Transport{

@@ -45,7 +45,7 @@ func (c *Console) serveDashboard(w http.ResponseWriter, r *http.Request) {
 		// Both the bootstrap and the dashboard may be embedded by this Console.
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'")
 		host, port, _ := net.SplitHostPort(c.address)
-		backend, _ := json.Marshal(map[string]any{"type": "clash", "host": host, "port": port, "protocol": "http", "secondaryPath": "/api/mihomo", "password": c.token, "label": "SWD", "disableUpgradeCore": true, "disableTunMode": true})
+		backend, _ := json.Marshal(map[string]any{"type": "clash", "host": host, "port": port, "protocol": "http", "secondaryPath": "/api/mihomo", "password": proxy.dashboardToken, "label": "SWD", "disableUpgradeCore": true, "disableTunMode": true})
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		// zashboard's setup page pushes /proxies after connecting. Re-entering
 		// setup on Back would push it again and trap the enclosing Console page.
@@ -86,7 +86,7 @@ try {
 		if strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
 			token = r.URL.Query().Get("token")
 		}
-		if subtle.ConstantTimeCompare([]byte(token), []byte(c.token)) != 1 || (r.Header.Get("Origin") != "" && !sameWebUIOrigin(r.Header.Get("Origin"), c.address)) {
+		if token == "" || subtle.ConstantTimeCompare([]byte(token), []byte(proxy.dashboardToken)) != 1 || (r.Header.Get("Origin") != "" && !sameWebUIOrigin(r.Header.Get("Origin"), c.address)) {
 			http.Error(w, "invalid origin or token", http.StatusForbidden)
 			return
 		}

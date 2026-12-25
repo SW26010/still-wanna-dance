@@ -60,19 +60,26 @@ func TestMihomoDashboardAndConsent(t *testing.T) {
 	if _, ok := c.client.Transport.(upstreamrequest.Candidates); ok {
 		t.Fatal("Mihomo exposes direct channel candidates")
 	}
-	w := request("GET", "/api/mihomo/proxies/SWD", c.token, "")
+	panelToken := c.client.Transport.(*mihomoTransport).dashboardToken
+	if panelToken == "" || panelToken == c.token {
+		t.Fatal("dashboard requires its own credential")
+	}
+	if w := request("GET", "/api/mihomo/version", c.token, ""); w.Code != http.StatusForbidden {
+		t.Fatal("dashboard accepted the console credential", w.Code)
+	}
+	w := request("GET", "/api/mihomo/proxies/SWD", panelToken, "")
 	var group struct {
 		All []string `json:"all"`
 	}
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &group) != nil || len(group.All) != 9 {
 		t.Fatal("node subset still applied", w.Code, w.Body.String())
 	}
-	for _, tc := range [][3]string{{"GET", "/api/mihomo/proxies", ""}, {"PATCH", "/api/mihomo/configs", c.token}, {"POST", "/api/mihomo/upgrade/ui", c.token}} {
+	for _, tc := range [][3]string{{"GET", "/api/mihomo/proxies", ""}, {"PATCH", "/api/mihomo/configs", panelToken}, {"POST", "/api/mihomo/upgrade/ui", panelToken}} {
 		if w := request(tc[0], tc[1], tc[2], ""); w.Code != 403 {
-			t.Fatal(tc, w.Code)
+			t.Fatal(tc[0], tc[1], w.Code)
 		}
 	}
-	if w := request("GET", "/api/mihomo/version", c.token, "https://example.invalid"); w.Code != 403 {
+	if w := request("GET", "/api/mihomo/version", panelToken, "https://example.invalid"); w.Code != 403 {
 		t.Fatal("cross origin control")
 	}
 	for _, p := range []string{"/proxy/", "/proxy/ui/", "/proxy/ui/THIRD_PARTY_NOTICES.md"} {
@@ -85,7 +92,7 @@ func TestMihomoDashboardAndConsent(t *testing.T) {
 		}
 	}
 	for _, p := range []string{"/", "/api/mihomo/version"} {
-		w := request("GET", p, c.token, "")
+		w := request("GET", p, panelToken, "")
 		if w.Code != 200 || !strings.Contains(w.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'") {
 			t.Fatal("other Console responses must still forbid embedding", p, w.Code, w.Header())
 		}
@@ -100,7 +107,7 @@ func TestMihomoDashboardAndConsent(t *testing.T) {
 	defer stopStreams()
 	var streams []*websocket.Conn
 	for _, path := range []string{"memory", "memory", "connections"} {
-		stream, _, err := websocket.Dial(streamContext, "ws://"+c.address+"/api/mihomo/"+path+"?token="+c.token, &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {ui.URL}}})
+		stream, _, err := websocket.Dial(streamContext, "ws://"+c.address+"/api/mihomo/"+path+"?token="+panelToken, &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {ui.URL}}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -129,7 +136,7 @@ func TestMihomoDashboardAndConsent(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
-	stream, _, err := websocket.Dial(ctx, "ws://"+c.address+"/api/mihomo/traffic?token="+c.token, &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {ui.URL}}})
+	stream, _, err := websocket.Dial(ctx, "ws://"+c.address+"/api/mihomo/traffic?token="+panelToken, &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {ui.URL}}})
 	if err != nil {
 		t.Fatal(err)
 	}

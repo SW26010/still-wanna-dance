@@ -42,7 +42,7 @@ SWD 使用标准同源 iframe 承载未修改的面板，外层导航、反馈�
 
 ## 本地控制与分发
 
-zashboard 的原版固定静态包内嵌在 EXE，通过 `/proxy/ui/` 提供，打开 `/proxy/` 自动接入当前实例。原生控制器只监听随机回环端口并使用独立随机 secret，浏览器经 SWD 同源 `/api/mihomo` 转发。沿用实例 Host、条款与 token 门禁；普通 HTTP 用 Bearer token，WebSocket 用 token 参数。核心 secret 不传给浏览器。
+zashboard 的原版固定静态包内嵌在 EXE，通过 `/proxy/ui/` 提供，打开 `/proxy/` 自动接入当前实例。原生控制器只监听随机回环端口并使用独立随机 secret，浏览器经 SWD 同源 `/api/mihomo` 转发。SWD 校验实例 Host、条款和来源。面板使用随内核实例生成的独立凭据，普通 HTTP 通过 Bearer 头传递，WebSocket 通过 token 参数传递。该凭据仅供面板 API 使用。核心 secret 不传给浏览器。
 
 只有面板引导页 `/proxy/` 和静态面板 `/proxy/ui/` 的响应使用 `frame-ancestors 'self'`，允许 SWD 同源页面嵌入；其他 Console 页面和控制接口继续禁止被嵌入。iframe 有描述性标题，保留浏览器原生焦点与键盘导航，不把同源嵌入当作对面板脚本的安全隔离。
 

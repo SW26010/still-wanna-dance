@@ -56,7 +56,7 @@
     "scripts/prepare-category-covers.py": "83223b925d1176348309b0be88f6e305a71f4a0b3ead8ba5c1bc420d887e39a3",
     "webui/build.mjs": "091330ab1ecd6b9dbc511c5ed35ff9858a85bf9d2231d98211dd43ef523b3af5",
     "webui/package-inputs.mjs": "8398a941b92f8f95649fbf4b5d90340e56b522596eef7a47c26464b687a2590a",
-    "webui/package.json": "a7907d3936e9c17125ab856b3b568fd7892916b6d84d556be3ce9aff16916911",
+    "webui/package.json": "a7c584eeb3610e174f02d35c9abeb9cd1ac7ce83f584faa5ab0814b92fe1e90f",
     "webui/pnpm-lock.yaml": "f55d8b13b81a19cd1baeae812390722044d0caa0eb87bbe9deea7144ba1a7d3e",
     "webui/pnpm-workspace.yaml": "ac02d96368617c760f093cfe61fdec64b6244007ab3553e0d6621f706f54a353",
     "webui/src/annual/2026/artwork.tsx": "1fce35e0636ef8f69741a5143b227ad078153a872b6d2f7e2ea601ccc2bcb4e2",

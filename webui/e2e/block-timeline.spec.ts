@@ -7,7 +7,7 @@ async function setPageHidden(page: Page, hidden: boolean) {
 }
 import { navigate } from './navigation';
 import type { BlockView, BlockEvent, BlockSource, BlockDemand, BlockDetail } from '../src/block-timeline-model';
-import { applyBlockEvent } from '../src/block-timeline-model';
+import { block, demand } from '../test-support/block-timeline';
 import { timeScale, timelineLayout, timelineRange, untimedLayout } from '../src/block-timeline-canvas';
 const singleY = timelineLayout(false, true, false, 16).timedY + 8;
 const laneCenter = (row: number, size: number) => {
@@ -15,12 +15,6 @@ const laneCenter = (row: number, size: number) => {
   return layout.timedY + row * layout.lanePitch + size / 2;
 };
 
-function block(index: number, at: number, patch: Partial<BlockView> = {}): BlockView {
-  return { id: `resource/${index}`, resource: 'fixture-resource', songID: '42', block: index, byteOffset: index * 1048576, totalBlocks: 0, bytes: 1048576, title: '星河 · 测试歌曲', at, timeBasis: at ? 'need-by' : 'untimed', needBy: at, deadline: at ? at + 30000 : 0, protectionStart: 0, protectionUntil: 0, protected: false, inUse: true, sources: 2, readers: 0, state: 'waiting', windowClosed: false, opportunistic: false, eligible: true, ...patch };
-}
-function demand(id: number, blocks: BlockView[], patch: Partial<BlockDemand> = {}): BlockDemand {
-  return { id: `${id}/fixture-resource`, sourceID: id, kind: 'get', songID: '42', title: '星河 · 测试歌曲', position: 0, resource: 'fixture-resource', totalBlocks: Math.max(0, ...blocks.map(b => b.block + 1)), blocks: blocks.map(b => b.id), gameSongID: !patch.kind || patch.kind === 'get' ? '42' : undefined, ...patch };
-}
 async function setup(page: Page, count = 48) {
   const api = await mockAPI(page), at = Date.now();
   api.state.running = true;
@@ -1243,62 +1237,6 @@ for (const theme of ['light', 'dark', 'contrast'] as const) test(`timeline is re
   expect(await popup.evaluate(el => el.getBoundingClientRect().right <= innerWidth)).toBe(true);
   await popup.screenshot({ path: info.outputPath(`detail-${theme}.png`) });
   await page.keyboard.press('Escape'); await expect(popup).toHaveCount(0);
-});
-
-test('event updates preserve unchanged collections and immutable previous snapshots', () => {
-  const first = block(0, 1000), row = demand(1, [first], { kind: 'queue', position: 2 });
-  const event: BlockEvent = { at: 1000, running: true, reset: true, capacity: 4096, used: 1, active: 0, open: 1, prepareAheadMS: 500000, downloadGraceMS: 30000, blocks: [first], removed: [], demands: [row], removedDemands: [] };
-  const initial = applyBlockEvent(undefined, event);
-  const delta = { ...event, reset: false, blocks: [], demands: [] };
-  const capacity = applyBlockEvent(initial, { ...delta, open: 2 });
-  expect(capacity.open).toBe(2);
-  expect(capacity.blocks).toBe(initial.blocks); expect(capacity.demands).toBe(initial.demands);
-  expect(capacity.colorPool).toBe(initial.colorPool);
-  const reordered = applyBlockEvent(capacity, { ...delta, demands: [{ ...row, position: 1, songID: '84' }] });
-  expect(reordered.blocks).toBe(initial.blocks);
-  expect(reordered.demands.get(row.id)?.position).toBe(1);
-  expect(initial.demands.get(row.id)?.position).toBe(2);
-  expect(reordered.colorPool).toBe(initial.colorPool);
-  const downloaded = applyBlockEvent(reordered, { ...delta, blocks: [{ ...first, state: 'available' }] });
-  expect(downloaded.demands).toBe(reordered.demands);
-  expect(downloaded.blocks.get(first.id)?.state).toBe('available');
-  expect(initial.blocks.get(first.id)?.state).toBe('waiting');
-  expect(downloaded.colorPool).toBe(initial.colorPool);
-  const removed = applyBlockEvent(downloaded, { ...delta, removed: [first.id], removedDemands: [row.id] });
-  expect(removed.blocks.size).toBe(0); expect(removed.demands.size).toBe(0);
-  expect(downloaded.blocks.size).toBe(1); expect(downloaded.demands.size).toBe(1);
-  const reset = applyBlockEvent(downloaded, { ...delta, reset: true });
-  expect(reset.blocks.size).toBe(0); expect(reset.demands.size).toBe(0);
-
-  const formal = demand(2, [], { kind: 'formal', playback: { zeroAt: 1000, endAt: 61000 } });
-  const room = applyBlockEvent(undefined, { ...event, blocks: [], demands: [formal] });
-  const shared = applyBlockEvent(room, { ...delta, blocks: [{ ...first, songID: '84' }], demands: [formal] });
-  expect(shared.colorPool).toBe(room.colorPool);
-  expect(shared.colorPool.byResource.get(first.resource)).toBe(0);
-});
-
-test('the color pool rotates when full and only frees a color after its last resource leaves', () => {
-  const rows = Array.from({ length: 14 }, (_, i) => demand(i + 1, [], { kind: 'queue', resource: `video-${i}`, position: i + 1 }));
-  const event: BlockEvent = { at: 1000, running: true, reset: true, capacity: 4096, used: 0, active: 0, open: 1,
-    prepareAheadMS: 500000, downloadGraceMS: 30000, blocks: [], removed: [], demands: rows.slice(0, 9).reverse(), removedDemands: [] };
-  const initial = applyBlockEvent(undefined, event);
-  const delta = { ...event, reset: false, demands: [] };
-  const color = (snapshot: typeof initial, i: number) => snapshot.colorPool.byResource.get(rows[i].resource);
-  expect(rows.slice(0, 9).map((_, i) => color(initial, i))).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
-
-  const full = applyBlockEvent(initial, { ...delta, demands: rows.slice(9, 11) });
-  expect([color(full, 9), color(full, 10)]).toEqual([0, 1]);
-  const partial = applyBlockEvent(full, { ...delta, removedDemands: [rows[0].id], demands: [rows[11]] });
-  expect(color(partial, 9)).toBe(0);
-  expect(color(partial, 11)).toBe(2);
-
-  const olderRelease = applyBlockEvent(partial, { ...delta, removedDemands: [rows[9].id] });
-  const newerRelease = applyBlockEvent(olderRelease, { ...delta, removedDemands: [rows[4].id] });
-  const refilled = applyBlockEvent(newerRelease, { ...delta, demands: rows.slice(12) });
-  expect([color(refilled, 12), color(refilled, 13)]).toEqual([0, 4]);
-  expect(color(refilled, 1)).toBe(1);
-  expect(color(refilled, 8)).toBe(8);
-  expect(color(initial, 0)).toBe(0);
 });
 
 async function observePaints(page: Page) {

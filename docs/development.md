@@ -23,7 +23,7 @@ pnpm --dir webui check
 ./scripts/with-test-temp.ps1 pnpm --dir webui test
 ```
 
-使用 `webui/package.json` 固定的 pnpm 版本。本机和 CI 的夹具回归均使用锁定 Playwright 所附的 Chromium，首次运行前执行 `pnpm --dir webui exec playwright install --no-shell chromium`；Windows 真实 Console 联调使用 Edge。当前 `pnpm --dir webui test` 只调用内存夹具，不修改 hosts 或访问真实上游。截图保存在忽略目录 `artifacts/webui-tests`。Windows 工具测试用 `./scripts/with-test-temp.ps1 node --test scripts/*.test.mjs`。Windows CI 同样使用临时目录包装器；Linux 可直接运行包装器后的原命令。架构、浏览器覆盖和真实系统验收边界见[Fluent 迁移记录](fluent-ui-migration.md)。
+使用 `webui/package.json` 固定的 pnpm 版本。本机和 CI 的夹具回归均使用锁定 Playwright 所附的 Chromium，首次运行前执行 `pnpm --dir webui exec playwright install --no-shell chromium`；Windows 真实 Console 联调使用 Edge。`pnpm --dir webui test:unit` 使用 Node 直接运行纯逻辑测试，无需启动浏览器或服务。`pnpm --dir webui test` 依次运行纯逻辑测试和使用内存夹具的浏览器测试。截图保存在忽略目录 `artifacts/webui-tests`。Windows 工具测试用 `./scripts/with-test-temp.ps1 node --test scripts/*.test.mjs`。Windows CI 同样使用临时目录包装器；Linux 可直接运行包装器后的原命令。架构、浏览器覆盖和真实系统验收边界见[Fluent 迁移记录](fluent-ui-migration.md)。
 
 曲库的真实 Console／下载引擎／Edge 联调可设置 `SWD_LIBRARY_BROWSER_EVIDENCE` 为隔离输出目录，再执行 `./scripts/with-test-temp.ps1 node scripts/go-patches.mjs test -tags=no_easytier ./internal/console -run '^TestLibraryBrowser$' -count=1 -v`。分别检查外部 GET 的完整下载发生在两次观察之间，以及曲库已读取但首次下载快照尚未采集时，曲库无需手动检查便显示已保存；同时覆盖共享资源、搜索、偏好与删除。两组证据分别写入 `between-reads` 和 `before-first-observation` 子目录。使用受控上游及临时文件，不启动游戏、网关或修改 hosts。
 

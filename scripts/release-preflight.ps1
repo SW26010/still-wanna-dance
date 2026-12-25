@@ -97,10 +97,11 @@ try {
         }
         if (!$record.failed.Contains('webui-dependencies')) {
             Invoke-PreflightCheck 'webui-check' { Invoke-Checked pnpm @('--dir', 'webui', 'check') }
+            Invoke-PreflightCheck 'webui-unit' { Invoke-Isolated @('pnpm', '--dir', 'webui', 'test:unit') }
             Invoke-PreflightCheck 'webui-browser' {
                 Invoke-Checked pnpm @('--dir', 'webui', 'exec', 'playwright', 'install', '--no-shell', 'chromium')
                 if ($Representative) { Invoke-Isolated @('pnpm', '--dir', 'webui', 'exec', 'playwright', 'test', 'e2e/api-fixture.spec.ts', 'e2e/terms-consent.spec.ts', 'e2e/regressions.spec.ts', 'e2e/import-recovery.spec.ts', 'e2e/library-covers.spec.ts', 'e2e/monitor-details.spec.ts', 'e2e/request-timeline.spec.ts') }
-                else { Invoke-Isolated @('pnpm', '--dir', 'webui', 'test') }
+                else { Invoke-Isolated @('pnpm', '--dir', 'webui', 'exec', 'playwright', 'test') }
             }
             Invoke-PreflightCheck 'steamvr-input' {
                 Invoke-Isolated @('node', 'cmd/swd-vr/test-drag.cjs')

@@ -7,7 +7,8 @@
   "scripts": {
     "build": "tsc --noEmit && node build.mjs",
     "check": "tsc --noEmit && node build.mjs --check",
-    "test": "playwright test"
+    "test": "pnpm run test:unit && playwright test",
+    "test:unit": "node --test unit/*.test.ts"
   },
   "prettier": {
     "singleQuote": true

@@ -241,8 +241,9 @@ CREATE TABLE song_preferences (
 
 ```text
 SWD/                              # ZIP 内固定目录，不含版本号
-  SWD.exe
-  licenses/                       # 仅此目录与 EXE 随 ZIP 交付
+  SWD.exe                         # 随包交付的桌面主程序
+  runtime/steamvr/SWD-VR.exe      # 随包交付的 SteamVR 面板
+  licenses/                       # 随包交付的许可、第三方声明和对应源码信息
   config.json                     # 首次启动生成，默认配置
   config.lock                     # 配置实例锁，退出释放，文件可保留
   data/
@@ -290,7 +291,7 @@ SWD/                              # ZIP 内固定目录，不含版本号
 
 | 路径 / 数据 | 生成、更新与退出行为 | 备份与重建 |
 | --- | --- | --- |
-| EXE、licenses、README、构建信息 | 由交付包拥有；升级仅覆盖这些路径 | 可从相应构建重新取得，许可随分发保留 |
+| SWD.exe、runtime/steamvr/SWD-VR.exe、licenses | 由交付包拥有；升级仅覆盖这些路径 | 可从相应构建重新取得，许可随分发保留 |
 | `C` | 主设置；首次成功打开和保存设置时写入 | 建议备份，可重新配置；代理密码和节点快照为 CurrentUser DPAPI 密文，换用户/机器可能需重配 |
 | `R/diagnostics/` | 点击「生成诊断包」时按需创建，详见[诊断收集](logging.md#收集诊断信息) | 用户自行管理，含敏感信息，分享或迁移前请检查 |
 | `R/data/state/terms.json` | 用户主动确认后写入；条款变化要求重新确认 | 可重建；缺失则重新确认，不是身份或内容授权证明 |
@@ -330,7 +331,7 @@ SWD/                              # ZIP 内固定目录，不含版本号
 | VRChat 日志目录、用户选取的导入源、VRCX SQLite 历史源库 | 外部输入，不归 SWD 所有；VRCX 沿用 SQLite 正常只读 WAL 快照和锁协议 | 日志和 VRCX 只读；源视频仅可经[有效导入回执和明确确认](video-import.md)清理。不复制单独 SQLite 主文件冒充一致快照 |
 | 外部 D、V | 分别持锁，路径留作绝对引用 | 数据库优先备份，视频按需；移动 Portable 不自动搬外置资源 |
 
-便携包只交付 SWD.exe 桌面入口。
+便携包以 `SWD.exe` 为桌面入口。托盘模式按需启用随包交付的 `runtime/steamvr/SWD-VR.exe`。
 
 默认布局正常退出后可整体备份 config.json 与 data，精简备份可排除 data/state；外置数据库应另行备份实际 D 和恢复所需伴随文件，不把任意外置父目录当作程序专属目录。建议保留 C；V 中完整视频按需保留，只有完整媒体库备份才包括全部视频。实例状态与日志、临时块工作区不要求日常备份。升级仅覆盖交付文件，保留 config.json、data、videos、logs、work 和外部资源；修改位置不自动搬运。操作步骤见[便携交付说明](packaging.md#覆盖升级与备份)。
 

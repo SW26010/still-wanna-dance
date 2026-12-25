@@ -1,5 +1,7 @@
 # 第三方声明核对
 
+SteamVR 面板的原生依赖登记在[固定版本和摘要清单](../../cmd/swd-vr/sdk.json)。面板与 OpenWebView2Loader 使用同一份 WebView2 SDK 头文件，CMake 从上游的 `Source/WebView2Loader.cpp` 编译 Loader。对应源码提供完整的 Loader 源码归档，便携包保留其 ISC 声明。[Loader 上游提交](https://github.com/jchv/OpenWebView2Loader/tree/fb3a1687029b986b235dc64d98b395d0cd581494)
+
 2026-12-21 按[对应源码流程](../corresponding-source.md)复核前端。WebUI 实际嵌入 81 个包名、83 个版本，补列 `keyborg@2.14.1`（MIT）和 `d3-time@2.1.1`（BSD-3-Clause），同时保留各自的另一版本。zashboard 重新构建后仍为 63 项，声明增补了 Public Suffix List 的来源与许可。两份清单由构建生成，合并后 146 份原始 npm 包均核对锁文件 SHA-512。
 
 [补充材料](source-inputs.json)按上游提交合并，当前为 37 个前端包版本保留 24 份上游文件。检查原包时展开源码和 source map，确认 `sourcesContent` 中有可修改内容。仅凭目录名称或映射文件存在不足以判断，例如 Griffel 两包的 `src/` 是转译后的 JS，补充快照提供了映射引用的 116 份 TypeScript 原稿。

@@ -154,6 +154,8 @@ export function createSource({ root, tag, outputDir }) {
     run('git', ['archive', '--format=tar', '--output', snapshot, revision], root);
     if(process.platform==='win32')windowsArchive('extract',snapshot,source);
     else run('tar', ['-xf', snapshot, '-C', source], root, { TAR_OPTIONS: '' });
+    const panelPins = path.join(source, 'cmd/swd-vr/sdk.json');
+    const panelSDKs = Object.values(readJSON(panelPins));
     const frontend = collectFrontend(source, temp, revision);
     const dashboard = collectDashboard(source, bundle, temp);
     const npm = npmInputs(bundle);
@@ -212,6 +214,17 @@ export function createSource({ root, tag, outputDir }) {
       } else if (input.kind === 'https') downloads.push({url: input.url, output: dest, sha256: input.sha256});
       else throw Error('Unsupported source input');
     }
+    for (const { file, url, sha256: digest } of panelSDKs) {
+      const output = safePath(bundle, 'native/' + file);
+      const cached = safePath(process.env.SWD_PANEL_SDK_DIR || path.join(root, 'artifacts/steamvr-deps'), file);
+      if (fs.existsSync(cached)) {
+        fs.mkdirSync(path.dirname(output), { recursive: true });
+        fs.copyFileSync(cached, output);
+        if (sha256(output) !== digest) throw Error('SteamVR SDK checksum mismatch: ' + file);
+      } else if (process.env.SWD_PANEL_SDK_DIR) {
+        throw Error('Missing offline SteamVR SDK: ' + file);
+      } else downloads.push({ url, sha256: digest, output });
+    }
     fetchSources(downloads);
     // Downloading must not silently revise the checked-in build inputs.
     const currentMod = run('git', ['show', `${revision}:go.mod`], root);
@@ -246,9 +259,12 @@ For Fluent theme changes and the published TypeScript in the npm source maps,
 see source/docs/corresponding-source.md. The upstream design JSON was unavailable.
 Only the Mihomo edition embeds the unmodified zashboard no-fonts ZIP.
 dashboard/source/ contains the pinned upstream source and build scripts.
+Build the SteamVR panel offline on Windows x64 with MSVC, Windows SDK, CMake 3.24+ and Ninja:
+  node source/scripts/release-source.mjs rebuild-panel --bundle . --output ../panel-staging
+The native/ SDK archives are pinned in source/cmd/swd-vr/sdk.json.
 The project archive omits historical experiments/ and docs/evidence/.
 `);
-    const manifest = { schemaVersion: 3, tag, revision, repository, repositoryId, target: 'windows/amd64', toolchain, entry: desktopEntry, productionFlags: variantFlags, modules, goPatches: patchManifest(source, modules), supplementalInputs: extras, frontend, dashboard,
+    const manifest = { schemaVersion: 4, tag, revision, repository, repositoryId, target: 'windows/amd64', toolchain, entry: desktopEntry, productionFlags: variantFlags, modules, goPatches: patchManifest(source, modules), supplementalInputs: extras, frontend, dashboard,
       files: filesUnder(bundle).map(p => ({ path: p, bytes: fs.statSync(safePath(bundle, p)).size, sha256: sha256(safePath(bundle, p)) })) };
     writeJSON(path.join(bundle, 'source-manifest.json'), manifest);
     verifyBundle(bundle);
@@ -266,7 +282,7 @@ export function verifyBundle(bundle) {
   // Historical bundles predate strict SemVer. New builds pass cleanRevision first.
   const legacyTag = /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
   const flags = m.schemaVersion === 1 ? productionFlags(standard) : variantFlags;
-  if (![1, 2, 3].includes(m.schemaVersion) || !/^[a-f0-9]{40}$/.test(m.revision) || !(versionTag.test(m.tag) || m.schemaVersion < 3 && legacyTag.test(m.tag)) || !/^go\d+\.\d+/.test(m.toolchain) || !matchesRepository(m) || m.entry !== desktopEntry || m.target !== 'windows/amd64' || JSON.stringify(m.productionFlags) !== JSON.stringify(flags)) throw Error('Invalid corresponding-source identity');
+  if (![1, 2, 3, 4].includes(m.schemaVersion) || !/^[a-f0-9]{40}$/.test(m.revision) || !(versionTag.test(m.tag) || m.schemaVersion < 3 && legacyTag.test(m.tag)) || !/^go\d+\.\d+/.test(m.toolchain) || !matchesRepository(m) || m.entry !== desktopEntry || m.target !== 'windows/amd64' || JSON.stringify(m.productionFlags) !== JSON.stringify(flags)) throw Error('Invalid corresponding-source identity');
   const seen = new Set();
   for (const f of m.files) {
     const full = safePath(bundle, f.path);
@@ -281,6 +297,17 @@ export function verifyBundle(bundle) {
   }
   if (!seen.has('BUILD.txt')) throw Error('Missing build instructions');
   const source = path.join(bundle, 'source');
+  if (m.schemaVersion >= 4) {
+    if (!seen.has('source/internal/branding/logo.ico')) throw Error('Missing SteamVR panel icon');
+    const pins = readJSON(path.join(source, 'cmd/swd-vr/sdk.json'));
+    for (const component of ['openvr', 'webview2', 'loader']) {
+      const { file, sha256: digest } = pins[component];
+      if (!m.files.some(f => f.path === 'native/' + file && f.sha256 === digest)) throw Error('Missing or altered SteamVR SDK: ' + file);
+    }
+    for (const file of ['build.cmd','panel.cpp','panel.rc','panel.js','overlay.h','CMakeLists.txt','portable-files.json']) {
+      if (!seen.has('source/cmd/swd-vr/' + file)) throw Error('Missing SteamVR panel source: ' + file);
+    }
+  }
   const legacy = m.schemaVersion < 3;
   if (!legacy) {
     for (const name of ['scripts/repository.mjs', 'internal/buildinfo/repository.go', 'internal/buildinfo/repository.json']) {
@@ -395,7 +422,7 @@ export function rebuildVariants(bundle, builds, buildCache) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
   }
   return withTemp(temp => {
-    const env = goEnv({ GOPROXY: pathToFileURL(path.join(bundle, 'proxy')).href, GOSUMDB: 'off', GONOPROXY: 'none', GONOSUMDB: 'none', GOPRIVATE: '', GOMODCACHE: path.join(temp, 'modules'), GOCACHE: manifest.schemaVersion === 3 && buildCache ? buildCache : path.join(temp, 'build') });
+    const env = goEnv({ GOPROXY: pathToFileURL(path.join(bundle, 'proxy')).href, GOSUMDB: 'off', GONOPROXY: 'none', GONOSUMDB: 'none', GOPRIVATE: '', GOMODCACHE: path.join(temp, 'modules'), GOCACHE: manifest.schemaVersion >= 3 && buildCache ? buildCache : path.join(temp, 'build') });
     const source = path.join(bundle, 'source');
     if (manifest.schemaVersion < 3) rebuildLegacyFrontend(source, bundle, temp);
     if (run('go', ['env', 'GOVERSION'], source, env).trim() !== manifest.toolchain) throw Error(`Install recorded toolchain ${manifest.toolchain} for independent verification`);
@@ -412,6 +439,17 @@ export function rebuildVariants(bundle, builds, buildCache) {
   });
 }
 
+// Use a separate native build tree so SDK extraction never changes the source bundle.
+export function buildPanel(source, sdkDir, stage, buildDir) {
+  if (process.platform !== 'win32') throw Error('SteamVR panel builds require Windows x64 with MSVC');
+  run('pwsh', ['-NoProfile', '-Command', '& ./cmd/swd-vr/build.cmd $env:SWD_PANEL_STAGE; exit $LASTEXITCODE'], source, {
+    SWD_PANEL_SDK_DIR: path.resolve(sdkDir), SWD_PANEL_STAGE: path.resolve(stage), SWD_PANEL_BUILD_DIR: path.resolve(buildDir),
+  });
+  const expected = readJSON(path.join(source, 'cmd/swd-vr/portable-files.json')).sort();
+  if (JSON.stringify(filesUnder(stage)) !== JSON.stringify(expected)) throw Error('Unexpected SteamVR panel installation layout');
+  return sha256(path.join(stage, 'runtime/steamvr/SWD-VR.exe'));
+}
+
 function args(values) {
   const out = {}; for (let i = 0; i < values.length; i += 2) { if (!values[i]?.startsWith('--') || !values[i + 1]) throw Error('Expected --name value pairs'); out[values[i].slice(2)] = values[i + 1]; } return out;
 }
@@ -419,12 +457,18 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const [command, ...rest] = process.argv.slice(2); const a = args(rest);
     if (command === 'create') { const r = createSource({ root: a.root ?? '.', tag: a.tag, outputDir: a.output ?? 'artifacts' }); console.log(JSON.stringify({ archive: r.archive, sha256: r.sha256 })); }
+    else if (command === 'rebuild-panel') {
+      const bundle = path.resolve(a.bundle), output = path.resolve(a.output);
+      if (output === bundle || output.startsWith(bundle + path.sep) || fs.existsSync(output)) throw Error('Select a new staging directory outside the source bundle');
+      if (verifyBundle(bundle).schemaVersion < 4) throw Error('This source bundle predates the SteamVR panel');
+      withTemp(temp => console.log(buildPanel(path.join(bundle, 'source'), path.join(bundle, 'native'), output, temp)));
+    }
     else if (command === 'rebuild') {
       const variant = variants.find(v => v.kind === (a.variant ?? standard.kind));
       if (!variant) throw Error('Unknown desktop variant');
       const r = rebuild({ bundle: a.bundle, output: a.output, variant });
       console.log(JSON.stringify({ revision: r.manifest.revision, variant: variant.kind, executableSHA256: r.executableSHA256 }));
     }
-    else throw Error('Use create --tag vX.Y.Z [--root .] [--output artifacts], or rebuild --bundle DIR --output EXE [--variant portable|portable-with-mihomo]');
+    else throw Error('Use create --tag vX.Y.Z [--root .] [--output artifacts], rebuild --bundle DIR --output EXE [--variant portable|portable-with-mihomo], or rebuild-panel --bundle DIR --output STAGING');
   } catch (e) { console.error(e.message); process.exitCode = 1; }
 }

@@ -12,7 +12,8 @@ if /i not "%VSCMD_ARG_TGT_ARCH%"=="x64" (
     echo Run from an x64 Visual Studio developer prompt. 1>&2
     exit /b 1
 )
-set "out=%~dp0..\..\artifacts\steamvr-build\%VCToolsVersion%"
+set "out=%~dp0..\..\artifacts\swd-vr-build\%VCToolsVersion%"
+if defined SWD_PANEL_BUILD_DIR set "out=%SWD_PANEL_BUILD_DIR%"
 cmake -S "%~dp0." -B "%out%" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TRY_COMPILE_CONFIGURATION=Release || exit /b 1
 cmake --build "%out%" --target SWD-VR || exit /b 1
 dumpbin /nologo /dependents "%out%\SWD-VR.exe" >"%out%\imports.txt" || exit /b 1

@@ -44,6 +44,20 @@ function fixture(temp) {
   fs.mkdirSync(path.join(root, 'internal/buildinfo'), {recursive:true});
   for (const file of ['buildinfo.go', 'standard.go', 'mihomo.go', 'repository.go', 'repository.json']) fs.copyFileSync(path.join(here, '../internal/buildinfo', file), path.join(root, 'internal/buildinfo', file));
   fs.writeFileSync(path.join(root, 'cmd/still-wanna-dance-console/main.go'), 'package main\nimport ("encoding/json"; "os"; "still-wanna-dance/internal/buildinfo")\nfunc main() { json.NewEncoder(os.Stdout).Encode(buildinfo.Current()) }\n');
+  fs.mkdirSync(path.join(root, 'internal/branding'), { recursive: true });
+  fs.copyFileSync(path.join(here, '../internal/branding/logo.ico'), path.join(root, 'internal/branding/logo.ico'));
+  const panel = path.join(root, 'cmd/swd-vr');
+  fs.cpSync(path.join(here, '../cmd/swd-vr'), panel, { recursive: true });
+  const pins = readJSON(path.join(panel, 'sdk.json'));
+  const cache = path.join(root, 'artifacts/steamvr-deps');
+  fs.mkdirSync(cache, { recursive: true });
+  fs.writeFileSync(path.join(root, '.gitignore'), '/artifacts/\n');
+  for (const sdk of Object.values(pins)) {
+    const file = path.join(cache, sdk.file);
+    fs.writeFileSync(file, 'fixture ' + sdk.file);
+    sdk.sha256 = sha256(file);
+  }
+  writeJSON(path.join(panel, 'sdk.json'), pins);
   fs.copyFileSync(path.join(here, '../.gitattributes'), path.join(root, '.gitattributes'));
   run('git', ['init', '--quiet'], root);
   run('git', ['config', 'core.autocrlf', 'false'], root);
@@ -100,7 +114,13 @@ test('complete source archive rebuilds without Git metadata or populated Go cach
   assert.throws(() => createSource({ root, tag: 'v0.0.0-test', outputDir: path.join(temp, 'out') }), /already exists/);
   const manifestFile = path.join(bundle, 'source-manifest.json');
   const original = readJSON(manifestFile);
-  assert.equal(original.schemaVersion, 3);
+  assert.equal(original.schemaVersion, 4);
+  const native = original.files.filter(f => f.path.startsWith('native/'));
+  assert.equal(native.length, 3);
+  for (const input of native) {
+    writeJSON(manifestFile, { ...original, files: original.files.filter(f => f !== input) });
+    assert.throws(() => verifyBundle(bundle), /Missing or altered SteamVR SDK/);
+  }
   assert.equal(original.repositoryId, repositoryId);
   writeJSON(manifestFile, { ...original, files: original.files.filter(f => f.path !== 'source/scripts/repository.mjs') });
   assert.throws(() => verifyBundle(bundle), /Missing source input: scripts\/repository/);

@@ -68,12 +68,14 @@ test('Portable log reads support legacy upgrades and discover new segments on ev
   assert.equal(summary.newer.version,'v1.1');
 }));
 
-for (const scenario of ['unknown-file', 'unknown-directory', 'bad-checksum']) {
+for (const scenario of ['unknown-file', 'unknown-directory', 'missing-panel', 'bad-checksum']) {
   test(`Portable preflight rejects ${scenario} before starting an executable`, {skip:process.platform !== 'win32'}, () => withTemp(temp => {
     const input = path.join(temp, 'input'), folder = path.join(input, 'SWD');
-    for (const relative of JSON.parse(fs.readFileSync(path.join(scripts,'portable-files.json')))) {
+    const required = ['portable-files.json', '../cmd/swd-vr/portable-files.json'].flatMap(file => JSON.parse(fs.readFileSync(path.join(scripts,file))));
+    for (const relative of required) {
       const file = path.join(folder,relative); fs.mkdirSync(path.dirname(file),{recursive:true}); fs.writeFileSync(file,'not executable: must never run');
     }
+    if (scenario==='missing-panel') fs.unlinkSync(path.join(folder,'runtime/steamvr/SWD-VR.exe'));
     if (scenario==='unknown-file') fs.writeFileSync(path.join(folder,'README.txt'),'obsolete delivery');
     if (scenario==='unknown-directory') fs.mkdirSync(path.join(folder,'data'));
     const archive = path.join(temp,'portable.zip');

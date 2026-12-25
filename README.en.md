@@ -33,6 +33,7 @@ A **[global block scheduler driven by playback timing](docs/block-scheduler-desi
 
 - **Prepare videos ahead of time**: preload the room queue and stream while downloading.
 - **Manage your library**: search, preview, favorite, or block songs; import existing videos and download missing ones.
+- Open **Still Wanna Dance** in the SteamVR Dashboard to use the management interface in your headset while SWD runs in tray mode.
 - **Plan your storage**: give frequent picks and favorites priority within your budget. You can also use your VRCX playback history to prioritize videos for download and retention.
 - **Flexible connections**: the default direct connection uses dynamic IP selection and works for most users. You can also use an external SOCKS5 proxy or choose the edition with built-in Mihomo (Clash).
 

@@ -13,6 +13,9 @@
 ```powershell
 node source/scripts/release-source.mjs rebuild --bundle . --output ../SWD-rebuilt.exe
 node source/scripts/release-source.mjs rebuild --bundle . --variant portable-with-mihomo --output ../SWD-with-mihomo.exe
+
+# 在配有 MSVC x64、Windows SDK、CMake 3.24+ 和 Ninja 的 Windows 上重建两版共用的面板
+node source/scripts/release-source.mjs rebuild-panel --bundle . --output ../panel-staging
 ```
 
 上述命令从空 Go 模块和编译缓存开始，校验文件后直接嵌入已核对的界面资源。Go 只使用包内 `file:` 模块代理，禁用自动下载工具链和外部工作区。重建程序标记为「对应源码重建」，保留原版本与提交，记录本次构建时间。可按模块和构建参数验证对应关系，EXE 的 SHA256 可以不同。
@@ -27,6 +30,7 @@ node source/scripts/release-source.mjs rebuild --bundle . --variant portable-wit
 | `proxy/` | 两版实际编译模块的原始 Go ZIP，以及只读解析完整模块图所需的 `.mod`、`.info` 和版本列表 |
 | `npm/` | 按包名和版本收集的原始 npm 压缩包，保留源码、带原稿的 source map 和许可。两个前端共用相同版本 |
 | `dashboard/source/` | 固定提交的 zashboard 源码、锁文件和构建入口 |
+| `native/` | v4 起提供由 `source/cmd/swd-vr/sdk.json` 固定的 OpenVR 源码、WebView2 SDK 原包和 OpenWebView2Loader 源码，供 Windows 离线重建面板 |
 | `upstream/` | [补充材料登记](licenses/source-inputs.json)中的原稿、生成脚本和嵌入组件来源 |
 | `source-manifest.json` | 提交、标签、目标、工具链、两版参数、模块、补丁、补充材料和逐文件大小与 SHA256。归档另附 SHA256 |
 
@@ -73,10 +77,10 @@ pnpm --dir webui build
 
 ## 发布与验证
 
-v3 发行清单、源码清单和便携包 `licenses/SOURCE.json` 中的 `repositoryId` 必须与项目的[固定仓库 ID](../internal/buildinfo/repository.json)一致。`repository` 记录发布时的名称，用于核对当时的附件地址和包内 `licenses/SOURCE.json`。v1、v2 清单没有 ID，按登记的仓库名称核对。公开回下载和升级基线下载使用该 ID 对应的当前仓库，仍按原清单验证文件名、大小和 SHA256。详见[仓库改名或转移](packaging.md#仓库改名或转移)。
+自 v3 起，发行清单、源码清单和便携包 `licenses/SOURCE.json` 中的 `repositoryId` 必须与项目的[固定仓库 ID](../internal/buildinfo/repository.json)一致。`repository` 记录发布时的名称，用于核对当时的附件地址和包内 `licenses/SOURCE.json`。v1、v2 清单没有 ID，按登记的仓库名称核对。公开回下载和升级基线下载使用该 ID 对应的当前仓库，仍按原清单验证文件名、大小和 SHA256。详见[仓库改名或转移](packaging.md#仓库改名或转移)。
 
 日常发布使用[打包入口](packaging.md)。仅收集源码时可在干净且标签指向 HEAD 的检出中运行 `node scripts/release-source.mjs create --tag v1.2.3 --output artifacts`。脚本拒绝未审查的模块替换、符号链接和子模块。解包前检查路径、重复项和文件类型，Windows 使用 .NET 处理 Unicode 路径。
 
 1. 同一提交已通过本次产品检查时复用 WebUI 比对结果。快速预发布和单独打包缺少该结果时，在临时检出执行冻结安装、类型检查和实际构建比对。两条路径都核对导出文件的哈希。
-2. 用最终归档的模块代理构建两版程序，再从解压源码重建两版。重建使用空模块缓存，只复用此次打包的临时 Go 编译缓存。校验目标、参数、模块、补丁、程序自报身份和条款，检查源文件未被改写。
-3. 需要独立复核时使用上方重建命令或[公开发行验证](packaging.md)。清单 v3 使用 `sourceRebuild` 记录各版结果。历史 v1、v2 的 `independentRebuild` 和 pnpm 离线存储按原格式验证，重建时遵循对应版本的 `BUILD.txt`。
+2. 用最终归档的模块代理构建两版程序，再从解压源码重建两版。重建使用空模块缓存，只复用此次打包的临时 Go 编译缓存。校验目标、参数、模块、补丁、程序自报身份和条款，检查源文件未被改写。v4 同时从归档的原生 SDK 编译面板，在独立构建目录从解压源码再编译一次，并逐份核对两个 ZIP 内的面板许可。
+3. 需要独立复核时使用上方重建命令或[公开发行验证](packaging.md)。清单 v3 起使用 `sourceRebuild` 记录各版结果。历史 v1、v2 的 `independentRebuild` 和 pnpm 离线存储按原格式验证，重建时遵循对应版本的 `BUILD.txt`。

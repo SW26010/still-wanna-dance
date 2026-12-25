@@ -1,0 +1,19 @@
+{
+  "openvr": {
+    "file": "openvr-2.18.4.tar.gz",
+    "url": "https://codeload.github.com/ValveSoftware/openvr/tar.gz/refs/tags/v2.18.4",
+    "sha256": "1c26aedd0f65f70e654cbf8bc6cee1cec7d9047c240ae8cb0bb86ac7f0bc4462",
+    "root": "openvr-2.18.4"
+  },
+  "webview2": {
+    "file": "webview2-1.0.3650.58.nupkg",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3650.58/microsoft.web.webview2.1.0.3650.58.nupkg",
+    "sha256": "911a472128c82ac8baa0c486c23342cc9dd6e7dc50d754e676726642ca065c60"
+  },
+  "loader": {
+    "file": "OpenWebView2Loader-fb3a1687029b986b235dc64d98b395d0cd581494.tar.gz",
+    "url": "https://codeload.github.com/jchv/OpenWebView2Loader/tar.gz/fb3a1687029b986b235dc64d98b395d0cd581494",
+    "sha256": "dda6b67a9b712d6ad0de0a3930a4bf9cc322fcc710a7af03635db50c05db0072",
+    "root": "OpenWebView2Loader-fb3a1687029b986b235dc64d98b395d0cd581494"
+  }
+}

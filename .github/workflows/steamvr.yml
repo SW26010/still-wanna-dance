@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - 'experiments/steamvr/**'
+      - 'cmd/swd-vr/**'
       - 'internal/branding/logo.ico'
       - 'scripts/package-portable.ps1'
       - '.github/workflows/steamvr.yml'
@@ -17,21 +17,15 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: artifacts/steamvr-deps
-          key: steamvr-sdk-${{ hashFiles('experiments/steamvr/CMakeLists.txt') }}
+          key: steamvr-sdk-${{ hashFiles('cmd/swd-vr/sdk.json') }}
       - name: Build and check static imports and staging layout
         shell: pwsh
         run: |
           $stage = Join-Path $env:RUNNER_TEMP 'SteamVR staging/SWD'
-          ./experiments/steamvr/build.cmd $stage
+          ./cmd/swd-vr/build.cmd $stage
           if ($LASTEXITCODE) { throw 'Panel build failed' }
           $files = Get-ChildItem $stage -File -Recurse | ForEach-Object {
             [IO.Path]::GetRelativePath($stage, $_.FullName).Replace('\', '/')
           }
-          $expected = @(
-            'runtime/steamvr/SWD-VR.exe'
-            'licenses/openvr-license.txt'
-            'licenses/JsonCpp-LICENSE.txt'
-            'licenses/WebView2-LICENSE.txt'
-            'licenses/WebView2-NOTICE.txt'
-          )
+          $expected = Get-Content cmd/swd-vr/portable-files.json -Raw | ConvertFrom-Json
           if (Compare-Object $expected $files -CaseSensitive) { throw "Unexpected files: $files" }

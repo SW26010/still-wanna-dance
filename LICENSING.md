@@ -20,6 +20,10 @@ See [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) and the
 [versioned audit](docs/issue-30-license-audit.md). Software licensing does not grant
 rights to third-party music, video, services, names or trademarks.
 
+The SteamVR panel links OpenVR, its embedded JsonCpp, and OpenWebView2Loader (ISC), built from source against the Microsoft WebView2 SDK headers.
+Their notices ship in the Portable licenses directory. The corresponding source
+archive includes the SDK inputs used for the panel build.
+
 Official online binary releases must provide the matching complete corresponding
 source next to the Portable download, without an additional fee or private
 credentials. The Portable package need not contain the source tree. Preserve the

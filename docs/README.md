@@ -27,7 +27,7 @@
 
 | 位置 | 用途与边界 |
 | --- | --- |
-| SteamVR 面板可行性 | [WebView2 与 OpenVR](research/steamvr-webview2.md)梳理复用现有 WebUI 的取帧方式、隐藏时的资源管理和待验证条件 |
+| SteamVR 面板 | [运行规则、构建与验证](../cmd/swd-vr/README.md)。 [WebView2 与 OpenVR](research/steamvr-webview2.md)梳理复用现有 WebUI 的取帧方式、隐藏时的资源管理和待验证条件 |
 | 当前直连选路研究重点 | [歌曲清单、播放地址与视频块的直连选路](research/direct-route-selection.md)记录共同决策原则、完整有效结果的计时口径、概率函数与离线对照 |
 | 雷神加速器 Windows 版 | [11.3.3.5 各加速模式与网络行为](research/leigod-modes-20261217.md)对照官方用途及实测的虚拟网卡、选路、监听和 hosts 变化 |
 | 网易 UU 加速器 Windows 版 | [6.26.0.98 的 VRChat 进程模式与路由模式](research/uu-vrchat-modes-20261217.md)对照 Wintun 与网易 TAP 的选路、hosts、端口、网关启动顺序和退出后的状态 |

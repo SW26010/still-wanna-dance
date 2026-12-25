@@ -24,7 +24,7 @@ export const repository = workflowRepository(process.env) ?? names[0];
 // A recorded name describes the archived URLs, never where to fetch files.
 export function matchesRepository(manifest) {
   if (manifest.schemaVersion < 3) return manifest.repositoryId === undefined && (manifest.repository === repository || names.includes(manifest.repository));
-  return manifest.schemaVersion === 3 && manifest.repositoryId === id && validRepositoryName(manifest.repository);
+  return [3, 4].includes(manifest.schemaVersion) && manifest.repositoryId === id && validRepositoryName(manifest.repository);
 }
 
 async function repositoryResponse(path, fetcher, signal) {

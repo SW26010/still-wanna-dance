@@ -16,7 +16,7 @@ SWD 暂无 Windows 代码签名，首次启动或升级时，SmartScreen 可能�
 
 3. 在对应版本的「查看发布验证」中找到 **发布验证** 摘要，核对版本号和文件名。64 位十六进制字符应全部一致，大小写不限。
 
-也可查看同一版本 **Assets** 中的 `*.zip.sha256`，或打开 `*-release.json`。在 `assets` 中按 ZIP 文件名找到对应条目，默认版的 `kind` 为 `portable`，内置版为 `portable-with-mihomo`。同一条目中的 `sha256` 对应 ZIP，`executableSHA256` 对应包内的 `SWD.exe`。较早的单包清单（`schemaVersion: 1`）将 EXE 的值放在顶层。`sourceRebuild`（历史版本为 `independentRebuild`）中的值属于重建程序，校验下载时请使用发行程序的 `executableSHA256`。
+也可查看同一版本 **Assets** 中的 `*.zip.sha256`，或打开 `*-release.json`。在 `assets` 中按 ZIP 文件名找到对应条目，默认版的 `kind` 为 `portable`，内置版为 `portable-with-mihomo`。同一条目中的 `sha256` 对应 ZIP，`executableSHA256` 对应包内的 `SWD.exe`。v4 起，`panelSHA256` 对应两版共用的 `runtime/steamvr/SWD-VR.exe`。较早的单包清单（`schemaVersion: 1`）将 EXE 的值放在顶层。`sourceRebuild`（历史版本为 `independentRebuild`）中的值属于重建程序，校验下载时请使用发行程序的 `executableSHA256`。
 
 ## 验证构建来源
 
@@ -38,6 +38,6 @@ gh attestation verify "$file" --repo "$repo" --signer-workflow "$repo/.github/wo
 
 ## Verify a download
 
-Download the portable ZIP from the [official release assets](https://github.com/SW26010/still-wanna-dance/releases). In PowerShell, run `Get-FileHash -LiteralPath '.\SWD.exe' -Algorithm SHA256` with the path to the ZIP or extracted executable. Compare the full hash with the matching file in the Actions summary or the release manifest. Choose the `portable` or `portable-with-mihomo` entry by ZIP filename. Its `sha256` covers the archive and its `executableSHA256` covers the enclosed `SWD.exe`. Older single-edition manifests list `executableSHA256` at the top level.
+Download the portable ZIP from the [official release assets](https://github.com/SW26010/still-wanna-dance/releases). In PowerShell, run `Get-FileHash -LiteralPath '.\SWD.exe' -Algorithm SHA256` with the path to the ZIP or extracted executable. Compare the full hash with the matching file in the Actions summary or the release manifest. Choose the `portable` or `portable-with-mihomo` entry by ZIP filename. Its `sha256` covers the archive and its `executableSHA256` covers the enclosed `SWD.exe`. New manifests (v4) also record the shipped SteamVR executable in `panelSHA256`. Older single-edition manifests list `executableSHA256` at the top level.
 
 SWD has no Windows code signature, so SmartScreen may show an unknown publisher. Stop if the source is unclear, the hashes differ, or a security tool reports a threat. To verify build provenance for supported releases, set `$file` to the local path and run the PowerShell block above. It resolves the current repository by ID. Older attestations may refer to the workflow path at the time of publication. If verification fails, check the original release record before trusting the file.

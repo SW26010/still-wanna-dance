@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { withTemp, run, sha256 } from './release-source.mjs';
 
 const scripts = path.dirname(fileURLToPath(import.meta.url));
+const inventories = ['portable-files.json', '../cmd/swd-vr/portable-files.json'].map(file => path.join(scripts, file));
+const portableFiles = inventories.flatMap(file => JSON.parse(readFileSync(file, 'utf8')));
 const tempRoot = path.resolve(process.env.SWD_TEST_TEMP_ROOT || path.join(scripts, '../artifacts/_tmp'));
 const windows = { skip: process.platform !== 'win32' };
 const quote = value => "'" + value.replaceAll("'", "''") + "'";
@@ -159,12 +161,12 @@ test('Go package discovery ignores packages in the default temporary directory',
 
 test('a failed launch publishes a scrubbed log while raw stderr stays out of CI artifacts', windows, () => withTemp(work => {
   const folder = path.join(work, 'SWD'), zip = path.join(work, 'test.zip');
-  mkdirSync(path.join(folder, 'licenses'), { recursive: true });
   const build = {
     version: 'test', kind: 'development', revision: 'a'.repeat(40), builtAtUtc: '2026-01-01T00:00:00Z',
     toolchain: 'go1.27.3', target: 'windows/amd64', dirty: false, withMihomo: false,
   };
-  for (const file of JSON.parse(readFileSync(path.join(scripts, 'portable-files.json')))) {
+  for (const file of portableFiles) {
+    mkdirSync(path.dirname(path.join(folder, file)), { recursive: true });
     if (file !== 'SWD.exe') writeFileSync(path.join(folder, file),
       file.endsWith('SOURCE.json') ? JSON.stringify(build) : 'Go runtime and standard library: ' + build.toolchain);
   }
@@ -210,10 +212,10 @@ test('failed portable smoke retains extracted evidence after wrapper and checkou
       Write-Output "Command temporary: $env:TEMP"
       $source = ${quote(path.join(scripts, 'test-portable.ps1'))}
       $smokeInput = Join-Path $env:TEMP 'input'
-      New-Item -ItemType Directory -Path (Join-Path $smokeInput 'SWD/licenses') -Force | Out-Null
-      $inventory = ${quote(path.join(scripts, 'portable-files.json'))}
-      foreach ($name in (Get-Content -LiteralPath $inventory -Raw | ConvertFrom-Json)) {
-        [IO.File]::WriteAllText((Join-Path $smokeInput "SWD/$name"), 'smoke fixture')
+      foreach ($name in @(${portableFiles.map(quote).join(', ')})) {
+        $file = Join-Path $smokeInput "SWD/$name"
+        [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($file)) | Out-Null
+        [IO.File]::WriteAllText($file, 'smoke fixture')
       }
       $zip = Join-Path $env:TEMP 'invalid-portable.zip'
       [IO.Compression.ZipFile]::CreateFromDirectory($smokeInput, $zip)
@@ -224,7 +226,10 @@ test('failed portable smoke retains extracted evidence after wrapper and checkou
         New-Item -ItemType Directory -Path $checkout -Force | Out-Null
         $copy = Join-Path $checkout 'test-portable.ps1'
         Copy-Item -LiteralPath $source -Destination $copy
-        Copy-Item -LiteralPath $inventory -Destination (Join-Path $checkout 'portable-files.json')
+        Copy-Item -LiteralPath ${quote(inventories[0])} -Destination (Join-Path $checkout 'portable-files.json')
+        $panel = Join-Path (Split-Path -Parent $checkout) 'cmd/swd-vr'
+        New-Item -ItemType Directory -Path $panel -Force | Out-Null
+        Copy-Item -LiteralPath ${quote(inventories[1])} -Destination $panel
         & $copy -Zip $zip -EvidenceDir ${quote(evidenceRoot)}
       ` : '& $source -Zip $zip'}
     `;

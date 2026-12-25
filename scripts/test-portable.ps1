@@ -21,16 +21,27 @@ function Get-SmokePathPattern([string]$Path) {
     [regex]::Escape($Path).Replace('\\', '[\\/]+')
 }
 
-function Expand-Portable($archivePath, $destination) {
+$panelFiles = @(Get-Content -LiteralPath "$PSScriptRoot/../cmd/swd-vr/portable-files.json" -Raw | ConvertFrom-Json)
+function Expand-Portable($archivePath, $destination, [switch]$AllowPreviousLayout) {
     $checksum = [IO.File]::ReadAllText("$archivePath.sha256").Trim()
     $hash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($checksum -cne "$hash  $([IO.Path]::GetFileName($archivePath))") { throw 'Portable ZIP checksum mismatch.' }
     $expected = @(Get-Content -LiteralPath "$PSScriptRoot/portable-files.json" -Raw | ConvertFrom-Json | ForEach-Object { "SWD/$_" } | Sort-Object)
     $archive = [IO.Compression.ZipFile]::OpenRead($archivePath)
     try {
+        $directories = @('SWD/', 'SWD/licenses/')
+        if (!$AllowPreviousLayout -or $archive.GetEntry('SWD/runtime/steamvr/SWD-VR.exe')) {
+            $requiredPanelFiles = $panelFiles
+            # Earlier SteamVR development packages shipped Microsoft's static loader.
+            if ($AllowPreviousLayout -and !$archive.GetEntry('SWD/licenses/OpenWebView2Loader-LICENSE.md')) {
+                $requiredPanelFiles = @($panelFiles | Where-Object { $_ -cne 'licenses/OpenWebView2Loader-LICENSE.md' })
+            }
+            $expected = @(($expected + @($requiredPanelFiles | ForEach-Object { "SWD/$_" })) | Sort-Object)
+            $directories += @('SWD/runtime/', 'SWD/runtime/steamvr/')
+        }
         $files = @()
         foreach ($entry in $archive.Entries) {
-            if ($entry.FullName -cin @('SWD/', 'SWD/licenses/')) { continue }
+            if ($entry.FullName -cin $directories) { continue }
             if ($entry.Length -eq 0) { throw "Empty or unknown ZIP entry: $($entry.FullName)" }
             $files += $entry.FullName
         }
@@ -135,13 +146,15 @@ function Assert-Identity($child, $port, $executable, $config) {
     }
 }
 try {
-    Expand-Portable $previousZipPath $root
+    Expand-Portable $previousZipPath $root -AllowPreviousLayout:([bool]$PreviousZip)
     $exe = @(Get-Item -LiteralPath (Join-Path $root 'SWD/SWD.exe'))
     if ($exe.Count -ne 1) { throw 'Expected exactly one desktop executable.' }
     $folder = $exe[0].DirectoryName
     if ((Split-Path -Leaf $folder) -cne 'SWD') { throw 'ZIP installation directory must be stable: SWD.' }
     $shipped = @(Get-ChildItem -LiteralPath $folder | ForEach-Object Name | Sort-Object)
-    if (($shipped -join '|') -cne 'licenses|SWD.exe') { throw 'Unexpected delivered files or bundled user data.' }
+    $initialFiles = @('licenses', 'SWD.exe')
+    if (Test-Path -LiteralPath (Join-Path $folder 'runtime/steamvr/SWD-VR.exe')) { $initialFiles += 'runtime' }
+    if (($shipped -join '|') -cne (($initialFiles | Sort-Object) -join '|')) { throw 'Unexpected delivered files or bundled user data.' }
     $initialBuild = Read-Build $exe[0].FullName
     $initialExeHash = (Get-FileHash -LiteralPath $exe[0].FullName).Hash
     if (Test-Path -LiteralPath (Join-Path $folder 'data')) { throw 'Build diagnostic created runtime data.' }
@@ -222,7 +235,7 @@ try {
     $defaultWorkName = $workScopes[0].Name
     $workContents = @(Get-ChildItem -LiteralPath $workScopes[0].FullName -Force)
     if ($workContents.Count -ne 1 -or $workContents[0].Name -cne '.lock' -or $workContents[0].PSIsContainer) { throw 'Unused workspace contains more than its lock.' }
-    if (((Get-ChildItem -LiteralPath $folder | ForEach-Object Name | Sort-Object) -join '|') -cne 'config.json|config.lock|data|licenses|logs|SWD.exe|videos|work') { throw 'Unexpected default installation layout.' }
+    if (((Get-ChildItem -LiteralPath $folder | ForEach-Object Name | Sort-Object) -join '|') -cne ((($initialFiles + @('config.json','config.lock','data','logs','videos','work')) | Sort-Object) -join '|')) { throw 'Unexpected default installation layout.' }
     $page = Invoke-WebRequest $url -UseBasicParsing
     if ($page.Content -notmatch 'Still Wanna Dance') { throw 'Embedded UI missing.' }
     $records = @(Read-ApplicationLogs (Join-Path $folder 'logs') -RequireCurrent:(!$PreviousZip))

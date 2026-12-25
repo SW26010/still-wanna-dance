@@ -72,6 +72,33 @@ function currentFixture() {
   return {...old, schemaVersion: 3, repositoryId, assets};
 }
 
+function panelFixture() {
+  const current = currentFixture();
+  const panelSHA256 = 'd'.repeat(64);
+  const assets = current.assets.map(asset => asset.sourceRebuild ? {
+    ...asset, panelSHA256, sourceRebuild: { ...asset.sourceRebuild, panelSHA256: 'e'.repeat(64) },
+  } : asset);
+  return { ...current, schemaVersion: 4, assets };
+}
+
+test('v4 binds both portable packages to one panel and records its source rebuild', () => {
+  const manifest = panelFixture();
+  const { assets } = manifest;
+  assert.equal(releaseSubjects(manifest).split('runtime/steamvr/SWD-VR.exe').length, 3);
+  assert.throws(() => checkReleaseManifest({ ...manifest, assets: currentFixture().assets }), /panel evidence/);
+  assets[1].panelSHA256 = 'a'.repeat(64);
+  assert.throws(() => checkReleaseManifest(manifest), /panel evidence/);
+});
+
+test('v4 requires both variants to record the same panel source rebuild digest', () => {
+  const manifest = panelFixture();
+  const [standard, mihomo] = manifest.assets;
+  assert.notEqual(standard.panelSHA256, standard.sourceRebuild.panelSHA256);
+  assert.doesNotThrow(() => checkReleaseManifest(manifest));
+  mihomo.sourceRebuild.panelSHA256 = 'f'.repeat(64);
+  assert.throws(() => checkReleaseManifest(manifest), /panel evidence/);
+});
+
 test('v3 distinguishes source rebuilds from historical independent rebuild evidence', () => {
   const old = dualFixture(), current = currentFixture();
   const {assets} = current;
@@ -199,7 +226,7 @@ test('publish an RC once, then retry only public verification of the locked asse
   const destination = new (async () => {}).constructor('context', 'core', 'github', 'require', 'process', check);
   const script = workflow.split('Publish and verify public delivery')[1].split('script: |')[1];
   const publish = new (async () => {}).constructor('context', 'core', 'github', 'require', 'exec', 'process', script);
-  const manifest = currentFixture();
+  const manifest = panelFixture();
   const files = new Map([[releaseNames(manifest.tag).manifest, JSON.stringify(manifest)]]);
   for (const asset of manifest.assets) {
     files.set(asset.name, asset.withMihomo ? fullContent : content);

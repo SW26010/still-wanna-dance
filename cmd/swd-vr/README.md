@@ -37,25 +37,26 @@ VR 页面默认关闭 HTML 原生拖放，包括链接、图片和已选文字�
 
 ## 开发与验证
 
-面板静态链接 OpenVR 客户端与 WebView2 Loader。运行时仍由本机提供 SteamVR 和 Evergreen WebView2 Runtime。使用 Windows x64、Visual Studio 2022 的 C++ 桌面开发工具、Windows SDK 和 C++ CMake 工具（CMake 3.24 以上、Ninja）。在仓库根目录运行以下命令。
+面板从源码编译 OpenVR 客户端和 [OpenWebView2Loader](https://github.com/jchv/OpenWebView2Loader/tree/fb3a1687029b986b235dc64d98b395d0cd581494)。面板和 Loader 均使用同一版微软 SDK 的 WebView2 接口头文件。运行时仍由本机提供 SteamVR 和 Evergreen WebView2 Runtime。使用 Windows x64、Visual Studio 2022 的 C++ 桌面开发工具、Windows SDK 和 C++ CMake 工具（CMake 3.24 以上、Ninja）。在仓库根目录运行以下命令。
 
 ```powershell
 # 单独构建面板，默认安装到 artifacts/steamvr-panel/SWD
-./experiments/steamvr/build.cmd
+./cmd/swd-vr/build.cmd
 
 # 浏览器交互回归，需先安装 WebUI 的 Playwright 依赖和 Edge
-node experiments/steamvr/test-drag.cjs
+node cmd/swd-vr/test-drag.cjs
+node cmd/swd-vr/test-keyboard.cjs
 
 # 包含主程序的开发版，主程序构建依赖见开发说明
-./scripts/package-portable.ps1 -SteamVR -Suffix canary.steamvr.6
+./scripts/package-portable.ps1 -Version dev-local
 ```
 
-也可将全新暂存目录的路径作为 `build.cmd` 唯一参数。脚本按 MSVC 工具集版本复用 `artifacts/steamvr-build/` 中的构建目录，直接使用 Valve 的静态库目标，两端统一 Release /MT。构建后用 dumpbin 检查导入表，安装时只将 `SWD-VR.exe` 写入 `runtime/steamvr/`，OpenVR、JsonCpp 和 WebView2 的声明写入 `licenses/`。旧版测试包请解压到新目录，避免残留旧文件。
+也可将全新暂存目录的路径作为 `build.cmd` 唯一参数。脚本按 MSVC 工具集版本复用 `artifacts/swd-vr-build/` 中的构建目录，直接使用 Valve 的静态库目标，两端统一 Release /MT。构建后用 dumpbin 检查导入表，安装时只将 `SWD-VR.exe` 写入 `runtime/steamvr/`，OpenVR、JsonCpp、WebView2 SDK 和 OpenWebView2Loader 的声明写入 `licenses/`。旧版测试包请解压到新目录，避免残留旧文件。
 
 ## 依赖维护
 
-- [CMakeLists.txt](CMakeLists.txt) 统一指定 SDK 版本、下载地址及 SHA-256。首次构建下载两个原包到 `artifacts/steamvr-deps/`，以后的配置复核哈希。离线构建可提前复制这两份原包。校验失败时先核对来源，确认缓存损坏后仅移除受影响的原包。
+- [SDK 清单](sdk.json) 统一指定 SDK 版本、下载地址及 SHA-256。首次构建下载三个原包到 `artifacts/steamvr-deps/`，以后的配置复核哈希。离线构建可提前复制这三份原包。校验失败时先核对来源，确认缓存损坏后仅移除受影响的原包。
 - 升级时从上游核对版本、源码、校验值和许可。保留原包，在干净构建目录验证首次构建和缓存复用。SDK 解压到构建树，避免 Valve 将库写回共享原包目录。若上游变更目标名、静态选项或 JsonCpp 声明格式，需复核后同步调整。
 - 测试打包结果时，在未放置 `openvr_api.dll` 的新目录中启动 SWD，检查菜单注册、显隐、重连和退出。SteamVR 提供的 `vrclient_x64.dll` 仍会在运行时加载。真实手柄输入、最终画质及多显卡场景需要实机验证。
 
-`-SteamVR` 仅用于开发包。当前 [正式发行流程](../../docs/packaging.md) 和[源码归档](../../docs/corresponding-source.md)不含实验面板，正式接入前还需覆盖原生依赖归档、离线重建和旧版升级。主程序构建见[开发说明](../../docs/development.md)，原型数据及链接方案对比见[面板可行性研究](../../docs/research/steamvr-webview2.md)。
+默认版与内置 Mihomo 版均交付同一面板。正式发行从对应源码归档中的 SDK 离线重建面板，记录交付及重建哈希，并验证两个 ZIP 的布局和适用的升级路径。[发行流程](../../docs/packaging.md) · [对应源码](../../docs/corresponding-source.md) · [原型研究](../../docs/research/steamvr-webview2.md)

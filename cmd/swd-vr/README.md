@@ -4,7 +4,9 @@ Windows x64 桌面程序在托盘模式下，从 `SWD.exe` 所在目录查找 `r
 
 ## 面板显隐与画面更新
 
-注册时读取一次主面板可见性，之后从同一条 OpenVR 事件队列接收显隐和手柄输入。面板可见时，宿主通过 `WaitFrameSync` 跟随 SteamVR 合成帧处理消息和输入，捕获池有新帧才更新纹理。同步等待最长 50 ms，以便合成帧暂停时仍能处理隐藏和退出事件。
+注册时读取一次主面板可见性，之后从同一条 OpenVR 事件队列接收显隐和手柄输入。面板可见时，宿主通过 `WaitFrameSync` 跟随 SteamVR 的更新节奏。每轮先处理消息和输入，再从双缓冲捕获池取最新可用帧，有新帧才提交一次纹理。同步等待最长 50 ms，以便合成帧暂停时仍能处理隐藏和退出事件。
+
+每次开启捕获时，若 Windows 支持 `MinUpdateInterval`，宿主将最短更新间隔设为 1 ms，让连续滚动时的网页变化能及时进入捕获池。较早版本的 Windows 使用系统默认间隔。
 
 切回游戏或其他 Dashboard 标签时，SWD 保留网页 60 秒。期间重新选中 SWD 会恢复原页面，下次离开时重新计时。在其他标签间切换不会续期。连续隐藏满 60 秒后，宿主关闭网页并保留 SteamVR 菜单入口。下次打开会重新加载首页，仅留在原页面里的筛选和未保存输入会丢失。
 
@@ -37,7 +39,7 @@ VR 页面默认关闭 HTML 原生拖放，包括链接、图片和已选文字�
 
 ## 开发与验证
 
-面板从源码编译 OpenVR 客户端和 [OpenWebView2Loader](https://github.com/jchv/OpenWebView2Loader/tree/fb3a1687029b986b235dc64d98b395d0cd581494)。面板和 Loader 均使用同一版微软 SDK 的 WebView2 接口头文件。运行时仍由本机提供 SteamVR 和 Evergreen WebView2 Runtime。使用 Windows x64、Visual Studio 2022 的 C++ 桌面开发工具、Windows SDK 和 C++ CMake 工具（CMake 3.24 以上、Ninja）。在仓库根目录运行以下命令。
+面板从源码编译 OpenVR 客户端和 [OpenWebView2Loader](https://github.com/jchv/OpenWebView2Loader/tree/fb3a1687029b986b235dc64d98b395d0cd581494)。面板和 Loader 均使用同一版微软 SDK 的 WebView2 接口头文件。运行时仍由本机提供 SteamVR 和 Evergreen WebView2 Runtime。使用 Windows x64、Visual Studio 2022 的 C++ 桌面开发工具、Windows SDK 10.0.26100 或更高版本和 C++ CMake 工具（CMake 3.24 以上、Ninja）。在仓库根目录运行以下命令。
 
 ```powershell
 # 单独构建面板，默认安装到 artifacts/steamvr-panel/SWD

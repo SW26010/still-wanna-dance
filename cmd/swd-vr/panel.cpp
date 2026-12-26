@@ -11,8 +11,10 @@
 #include <winrt/Windows.System.h>
 #include <wrl.h>
 #include <WebView2.h>
+#include <chrono>
 #include <cstdio>
 #include <string>
+#include <utility>
 using namespace winrt;
 using namespace winrt::Windows::Graphics::Capture;
 using Microsoft::WRL::Callback;
@@ -170,11 +172,18 @@ PageResult runPage(Dashboard &dash, HWND h, const std::wstring &url, uint64_t &k
     stage = "capture";
     Pointer pointer{comp.get()};
     auto item = GraphicsCaptureItem::CreateFromVisual(root);
-    auto pool = Direct3D11CaptureFramePool::CreateFreeThreaded(
-        device, winrt::Windows::Graphics::DirectX::DirectXPixelFormat::B8G8R8A8UIntNormalized, 2,
-        item.Size());
-    auto session = pool.CreateCaptureSession(item);
-    session.StartCapture();
+    Direct3D11CaptureFramePool pool{nullptr};
+    GraphicsCaptureSession session{nullptr};
+    auto startCapture = [&]() {
+        pool = Direct3D11CaptureFramePool::CreateFreeThreaded(
+            device, winrt::Windows::Graphics::DirectX::DirectXPixelFormat::B8G8R8A8UIntNormalized, 2,
+            item.Size());
+        session = pool.CreateCaptureSession(item);
+        if (auto settings = session.try_as<IGraphicsCaptureSession5>())
+            settings.MinUpdateInterval(std::chrono::milliseconds(1));
+        session.StartCapture();
+    };
+    startCapture();
     EventRegistrationToken newWindow{};
     check_hresult(web->add_NewWindowRequested(
         Callback<ICoreWebView2NewWindowRequestedEventHandler>(
@@ -294,6 +303,11 @@ PageResult runPage(Dashboard &dash, HWND h, const std::wstring &url, uint64_t &k
         auto frame = pool.TryGetNextFrame();
         if (!frame)
             return;
+        // The pool has two buffers. Keep the newer frame if both are ready.
+        if (auto newer = pool.TryGetNextFrame()) {
+            frame.Close();
+            frame = std::move(newer);
+        }
         com_ptr<ID3D11Texture2D> src;
         check_hresult(frame.Surface()
                           .as<::Windows::Graphics::DirectX::Direct3D11::IDirect3DDxgiInterfaceAccess>()
@@ -367,11 +381,7 @@ PageResult runPage(Dashboard &dash, HWND h, const std::wstring &url, uint64_t &k
                 report("info steamvr_visible SteamVR面板重新显示");
                 check_hresult(ext->Resume());
                 check_hresult(ctl->put_IsVisible(TRUE));
-                pool = Direct3D11CaptureFramePool::CreateFreeThreaded(
-                    device, winrt::Windows::Graphics::DirectX::DirectXPixelFormat::B8G8R8A8UIntNormalized, 2,
-                    item.Size());
-                session = pool.CreateCaptureSession(item);
-                session.StartCapture();
+                startCapture();
             }
             else
             {

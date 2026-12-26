@@ -48,10 +48,38 @@ func TestStatusReadsMonitorOutsideConsoleLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.monitor = m
+	summary := httptest.NewRecorder()
+	c.ServeHTTP(summary, httptest.NewRequest("GET", "http://"+c.address+"/api/status?view=summary", nil))
+	var fields map[string]json.RawMessage
+	if summary.Code != http.StatusOK || json.Unmarshal(summary.Body.Bytes(), &fields) != nil ||
+		fields["settings"] == nil || fields["upstreamMonitor"] != nil || fields["downloadRoutes"] != nil || reads != 0 {
+		t.Fatalf("summary status=%d candidate reads=%d", summary.Code, reads)
+	}
 	w := httptest.NewRecorder()
 	c.ServeHTTP(w, httptest.NewRequest("GET", "http://"+c.address+"/api/status", nil))
 	if w.Code != http.StatusOK || reads == 0 {
 		t.Fatalf("status=%d candidate reads=%d", w.Code, reads)
+	}
+}
+
+func TestNetworkStatusGroupsSourcesByOperationAndRoute(t *testing.T) {
+	shared := []upstreamrequest.ResourceSource{{API: "first", ResourceURL: "private-url"}, {API: "second"}}
+	s := networkStatus{Status: upstreamstate.Status{Results: []upstreamstate.Result{
+		{Operation: upstreamstate.PlaybackURL, Route: "a", ChannelID: "one", Sources: shared},
+		{Operation: upstreamstate.PlaybackURL, Route: "a", ChannelID: "two", Sources: shared},
+		{Operation: upstreamstate.Resource, Route: "a", Sources: shared[:1]},
+		{Operation: upstreamstate.PlaybackURL, Route: "b", Sources: shared[1:]},
+		{Operation: upstreamstate.Catalog, Route: "a"},
+	}}}
+	s.groupSources()
+	data, err := json.Marshal(s)
+	if err != nil || strings.Contains(string(data), "private-url") || strings.Contains(string(data), `"sources":`) {
+		t.Fatal("unexpected inline source or signed URL", err)
+	}
+	if len(s.Results) != 5 || len(s.SourcesByRoute) != 3 ||
+		len(s.SourcesByRoute["playback_url/a"]) != 2 || s.SourcesByRoute["playback_url/a"][1].API != "second" ||
+		len(s.SourcesByRoute["resource/a"]) != 1 || s.SourcesByRoute["playback_url/b"][0].API != "second" {
+		t.Fatal("source groups changed across routes or operations")
 	}
 }
 
@@ -199,6 +227,30 @@ func TestMonitorLifecycleConsentAndStatus(t *testing.T) {
 	}
 	if len(status.Monitor.Results) != 4 || calls.Load() != before || strings.Contains(w.Body.String(), "upstreamHealth") {
 		t.Fatal("status not a pure canonical snapshot", w.Body.String())
+	}
+	w = httptest.NewRecorder()
+	c.ServeHTTP(w, httptest.NewRequest("GET", "http://"+c.address+"/api/status?view=network", nil))
+	var network consoleStatusResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &network); err != nil {
+		t.Fatal(err)
+	}
+	h := network.UpstreamMonitor
+	if h == nil || len(h.Results) != len(status.Monitor.Results) || calls.Load() != before {
+		t.Fatal("network view changed candidate count or triggered a probe")
+	}
+	groups := 0
+	for i, row := range h.Results {
+		full := status.Monitor.Results[i]
+		sources := h.SourcesByRoute[string(row.Operation)+"/"+row.Route]
+		if row.ChannelID != full.ChannelID || len(row.Sources) != 0 || len(sources) != len(full.Sources) {
+			t.Fatalf("network view lost source association for %s", row.ChannelID)
+		}
+		if len(sources) > 0 {
+			groups++
+		}
+	}
+	if groups < 2 || len(h.SourcesByRoute) != 1 {
+		t.Fatal("expected a single shared playback source group")
 	}
 	if err := c.requestMonitorCheck(); err == nil {
 		t.Fatal("missing cooldown")

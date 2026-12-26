@@ -8,6 +8,7 @@ import (
 	"still-wanna-dance/internal/applog"
 	"still-wanna-dance/internal/cacheproxy"
 	"still-wanna-dance/internal/desktop"
+	"still-wanna-dance/internal/upstreamrequest"
 	"still-wanna-dance/internal/upstreamstate"
 )
 
@@ -52,10 +53,31 @@ type consoleStatusResponse struct {
 	DefaultBlockCacheDir  string                       `json:"defaultBlockCacheDir"`
 	PortableDir           string                       `json:"portableDir"`
 	CatalogSync           catalogSyncStatus            `json:"catalogSync"`
-	UpstreamMonitor       upstreamstate.Status         `json:"upstreamMonitor"`
+	UpstreamMonitor       *networkStatus               `json:"upstreamMonitor,omitempty"`
 	Update                updateStatus                 `json:"update"`
 
 	DownloadRoutes []cacheproxy.RouteObservation `json:"downloadRoutes,omitempty"`
+}
+
+type networkStatus struct {
+	upstreamstate.Status
+	SourcesByRoute map[string][]upstreamrequest.ResourceSource `json:"sourcesByRoute,omitempty"`
+}
+
+// appendCandidateResultsLocked shares one source list per operation and route across
+// its channels. Move those lists out of the rows of this response only.
+func (s *networkStatus) groupSources() {
+	for i := range s.Results {
+		row := &s.Results[i]
+		if len(row.Sources) == 0 {
+			continue
+		}
+		if s.SourcesByRoute == nil {
+			s.SourcesByRoute = make(map[string][]upstreamrequest.ResourceSource)
+		}
+		s.SourcesByRoute[string(row.Operation)+"/"+row.Route] = row.Sources
+		row.Sources = nil
+	}
 }
 
 func (c *Console) serveStatus(w http.ResponseWriter, r *http.Request) {
@@ -110,11 +132,17 @@ func (c *Console) serveStatus(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	c.mu.Unlock()
-	result.UpstreamMonitor = monitorSnapshot(monitor, monitorManual)
+	// A plain /api/status retains the full response for existing clients.
+	if view := r.URL.Query().Get("view"); view != "summary" {
+		result.UpstreamMonitor = &networkStatus{Status: monitorSnapshot(monitor, monitorManual)}
+		if view == "network" {
+			result.UpstreamMonitor.groupSources()
+		}
+		result.DownloadRoutes = routes.Snapshot()
+	}
 	if c.fileLogStatus != nil {
 		result.FileLogError = c.fileLogStatus()
 	}
-	result.DownloadRoutes = routes.Snapshot()
 	if c.workOpenError != nil {
 		result.WorkError = applog.SafeError(c.workOpenError).Error()
 	}

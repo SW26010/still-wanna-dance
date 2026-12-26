@@ -44,7 +44,7 @@ jobs:
       product: ${{ steps.plan.outputs.product }}
       previous_tag: ${{ steps.plan.outputs.previous_tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Plan checks and select upgrade baseline
@@ -116,11 +116,11 @@ jobs:
     env:
       GOTOOLCHAIN: local
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: '.node-version'
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: 'go.mod'
           cache: false
@@ -128,7 +128,7 @@ jobs:
         run: ./scripts/release-preflight.ps1 -Scope tools
       - name: Retain tool diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: tool-failure-windows
           path: artifacts/release-preflight
@@ -144,19 +144,22 @@ jobs:
     env:
       GOTOOLCHAIN: local
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: '.node-version'
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: 'go.mod'
           cache: false
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: webui/package.json
+      - name: Install pinned pnpm
+        run: &install-pnpm |
+          $manager = (Get-Content -Raw webui/package.json | ConvertFrom-Json).packageManager
+          if ($manager -cnotmatch '^pnpm@\d+\.\d+\.\d+$') { throw 'Expected an exact pnpm version in webui/package.json.' }
+          npm install --global --ignore-scripts --prefix "$env:RUNNER_TEMP/pnpm" $manager
+          "$env:RUNNER_TEMP/pnpm" >> $env:GITHUB_PATH
       - name: Representative product checks
         if: github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/'))
         run: ./scripts/release-preflight.ps1 -Scope product -Representative
@@ -164,7 +167,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         run: ./scripts/release-preflight.ps1 -Scope product
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: webui-failure-windows
           path: |
@@ -190,13 +193,13 @@ jobs:
       - name: No race checks required
         if: needs.validation.outputs.product != 'true'
         run: Write-Host 'Product inputs are unchanged; race checks are not required.'
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: needs.validation.outputs.product == 'true'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: needs.validation.outputs.product == 'true'
         with:
           node-version-file: '.node-version'
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         if: needs.validation.outputs.product == 'true'
         with:
           go-version-file: 'go.mod'
@@ -221,7 +224,7 @@ jobs:
         run: ./scripts/release-preflight.ps1 -Scope race -Representative
       - name: Retain race diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: race-failure-${{ matrix.shard }}
           path: artifacts/release-preflight
@@ -248,7 +251,7 @@ jobs:
       SWD_RELEASE_KIND: ${{ needs.validation.outputs.release_kind }}
       PREVIOUS_TAG: ${{ needs.validation.outputs.previous_tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Prepare version tag for packaging
@@ -263,17 +266,16 @@ jobs:
             git tag $env:RELEASE_TAG HEAD
             if ($LASTEXITCODE -ne 0) { throw 'Cannot prepare release tag' }
           }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: '.node-version'
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: 'go.mod'
           cache: false
-      - uses: pnpm/action-setup@v4
+      - name: Install pinned pnpm
         if: needs.test.result != 'success'
-        with:
-          package_json_file: webui/package.json
+        run: *install-pnpm
       - name: Build and verify the final delivery once
         shell: pwsh
         env:
@@ -301,7 +303,7 @@ jobs:
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-checksums: ${{ runner.temp }}/swd-subjects.sha256
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: still-wanna-dance-windows-amd64-portable
           path: |
@@ -313,7 +315,7 @@ jobs:
           if-no-files-found: error
       - name: Retain packaging diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: portable-validation-logs
           path: |
@@ -331,14 +333,22 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: '.node-version'
       - uses: actions/download-artifact@v8
         with:
           name: still-wanna-dance-windows-amd64-portable
-          path: artifacts
+          path: ${{ runner.temp }}/swd-delivery
+          # The v8 extractor uses deprecated Buffer(). Keep the action's digest check.
+          skip-decompress: true
+      - name: Extract the verified delivery
+        shell: pwsh
+        run: |
+          $archives = @(Get-ChildItem -LiteralPath "$env:RUNNER_TEMP/swd-delivery" -File)
+          if ($archives.Count -ne 1) { throw 'Expected a single delivery archive.' }
+          [IO.Compression.ZipFile]::ExtractToDirectory($archives[0].FullName, "$env:GITHUB_WORKSPACE/artifacts")
       - name: Check release identity and existing destination
         id: destination
         uses: actions/github-script@v9

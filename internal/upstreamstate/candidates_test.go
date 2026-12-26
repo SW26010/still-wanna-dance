@@ -341,29 +341,6 @@ func TestResourceRecommendationRequiresFreshThroughput(t *testing.T) {
 	}
 }
 
-func TestNewCandidateWakesMonitorWithoutClearingOldSample(t *testing.T) {
-	m, f := candidateMonitor(t)
-	f.second = false
-	if err := m.Start(); err != nil {
-		t.Fatal(err)
-	}
-	awaitCondition(t, func() bool {
-		r := m.Results(Catalog)
-		return len(r) == 1 && r[0].State == "available" && !m.Snapshot().Checking
-	})
-	first := m.Results(Catalog)[0].ObservedAt
-	f.mu.Lock()
-	f.second = true
-	close(f.changed)
-	f.changed = make(chan struct{})
-	f.mu.Unlock()
-	r := m.Results(Catalog)
-	if r[0].ObservedAt.Before(first) {
-		t.Fatal("old sample discarded")
-	}
-	awaitCondition(t, func() bool { r := m.Results(Catalog); return len(r) == 2 && r[1].State == "available" })
-}
-
 func TestCandidateConfigChangeKeepsUnaffectedDirectObservations(t *testing.T) {
 	m, _ := candidateMonitor(t)
 	if err := m.Check(context.Background()); err != nil {
@@ -376,78 +353,6 @@ func TestCandidateConfigChangeKeepsUnaffectedDirectObservations(t *testing.T) {
 	if len(after) != 1 || after[0].State != "available" || !after[0].ObservedAt.Equal(before[0].ObservedAt) {
 		t.Fatal("unchanged direct path lost history", before, after)
 	}
-}
-
-type blockedCatalogCandidates struct {
-	*candidateFixture
-	entered, release chan struct{}
-	once             sync.Once
-}
-
-func (f *blockedCatalogCandidates) Candidates(_ context.Context, target string) ([]upstreamrequest.Candidate, error) {
-	return f.Current(target), nil
-}
-
-func (f *blockedCatalogCandidates) Current(target string) []upstreamrequest.Candidate {
-	cs := f.candidateFixture.Current(target)
-	for i := range cs {
-		transport := cs[i].Transport
-		cs[i].Transport = transportFunc(func(r *http.Request) (*http.Response, error) {
-			if r.URL.Path == "/Api/Songs/list" {
-				f.once.Do(func() {
-					close(f.entered)
-					select {
-					case <-f.release:
-					case <-r.Context().Done():
-					}
-				})
-			}
-			return transport.RoundTrip(r)
-		})
-	}
-	return cs
-}
-
-func TestCandidateChangeDuringCheckTriggersImmediateFollowup(t *testing.T) {
-	f := &blockedCatalogCandidates{
-		candidateFixture: &candidateFixture{expires: time.Now().Add(time.Hour), changed: make(chan struct{})},
-		entered:          make(chan struct{}), release: make(chan struct{}),
-	}
-	channel := upstreamrequest.NewChannel()
-	channel.Publish(f)
-	m, err := newMonitor(Options{Policy: Policy{Interval: time.Hour, Lifetime: 2 * time.Hour}}, channel)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(m.Close)
-	var releaseOnce sync.Once
-	release := func() { releaseOnce.Do(func() { close(f.release) }) }
-	t.Cleanup(release)
-	if err := m.Start(); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case <-f.entered:
-	case <-time.After(2 * time.Second):
-		t.Fatal("initial check did not enter catalog request")
-	}
-	// Catalog candidates have already been captured. Multiple DNS updates replace
-	// Changed while that check is blocked; the scheduler must retain its subscription.
-	f.mu.Lock()
-	f.second = true
-	for range 2 {
-		close(f.changed)
-		f.changed = make(chan struct{})
-	}
-	f.mu.Unlock()
-	if r := m.Results(Catalog); len(r) != 2 || r[1].State != "unknown" {
-		t.Fatal(r)
-	}
-	release()
-	awaitCondition(t, func() bool {
-		r := m.Results(Catalog)
-		return len(r) == 2 && r[1].State == "available" && !m.Snapshot().Checking
-	})
 }
 
 type slowBody struct{ io.Reader }

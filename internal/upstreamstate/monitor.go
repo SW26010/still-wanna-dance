@@ -215,22 +215,11 @@ func (m *Monitor) Start() error {
 	m.scheduleChanged = make(chan struct{}, 1)
 	go func() {
 		defer close(m.scheduler)
-		var candidatesChanged <-chan struct{}
-		var subscribedRevision uint64
 		for {
 			m.mu.Lock()
 			source := m.refreshChannelLocked()
 			delay := time.Until(m.nextCheck)
 			m.mu.Unlock()
-			// Retain the subscription until consumed, including across Check and
-			// timer wakeups. Re-reading Changed earlier can lose an event.
-			if subscribedRevision != source.Revision {
-				candidatesChanged = nil
-				if source.Candidates != nil {
-					candidatesChanged = source.Candidates.Changed()
-				}
-				subscribedRevision = source.Revision
-			}
 			if source.Candidates == nil {
 				select {
 				case <-m.ctx.Done():
@@ -243,16 +232,6 @@ func (m *Monitor) Start() error {
 				if err := m.checkRequest(m.ctx, false); err != nil && !errors.Is(err, upstreamrequest.ErrUnavailable) {
 					return
 				}
-				select {
-				case <-candidatesChanged:
-					candidatesChanged = source.Candidates.Changed()
-					m.mu.Lock()
-					if !m.closed {
-						m.nextCheck = time.Time{}
-					}
-					m.mu.Unlock()
-				default:
-				}
 				continue
 			}
 			timer := time.NewTimer(delay)
@@ -264,12 +243,6 @@ func (m *Monitor) Start() error {
 				timer.Stop()
 			case <-m.scheduleChanged:
 				timer.Stop()
-			case <-candidatesChanged:
-				timer.Stop()
-				candidatesChanged = source.Candidates.Changed()
-				m.mu.Lock()
-				m.nextCheck = time.Time{}
-				m.mu.Unlock()
 			case <-timer.C:
 			}
 		}

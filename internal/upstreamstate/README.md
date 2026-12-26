@@ -91,7 +91,7 @@ Catalog 和 PlaybackURL 的稳定推荐按成功取得完整有效结果的平�
 
 策略通过 Options.Policy 在创建时复制、规范化并校验，Monitor 存续期间固定不变；零值采用默认值，无效值拒绝。有效期基于原始观测时间。应用设置的保存与重启规则统一见[配置生命周期](../../docs/settings-lifecycle.md)。序列化的 time.Duration 单位为纳秒。
 
-Interval 是候选检查的最大常规间隔；新 DNS 候选事件提前唤醒，接近成功观测到期时也提前检查，留出请求余量。歌曲清单大池已有推荐时，提前复测只看当前推荐的观测到期时间，详见[上游通道](../../docs/upstream-channels.md#请求与连接)。最短重新调度间隔为 1 秒，避免极短 TTL 导致忙循环。DNS 的新旧地址在原 TTL 内重叠，相同 IP 的 TTL 刷新不清空测量。纯 DNS 候选的推荐有效期取测量有效期与当前 DNS 租期的较早者；租约到期后，预制地址仍可在适用端口凭有效观测获得推荐。刷新失败不能延长 TTL；启动、全体失败或过短 TTL 仍可能没有可用推荐。
+Interval 是候选检查的最大常规间隔。Monitor 根据成功观测的到期时间提前复测，给请求留出余量。DNS 租约和成员变化影响候选资格，不触发整轮复测。大池的复测范围、业务按需抽样和租约规则见[刷新与交接](../../docs/upstream-channels.md#刷新与交接)。
 
 ## 探测边界
 
@@ -105,7 +105,7 @@ Interval 是候选检查的最大常规间隔；新 DNS 候选事件提前唤醒
 
 ## 验证
 
-`go test ./internal/upstreamrequest ./internal/upstreamstate ./internal/console`；`go vet` 同上。测试覆盖候选固定 IP、Host/SNI、SOCKS5 远端 DNS、两种模式隔离、TTL 交接、配置退休、无 I/O 读取、逐候选失败隔离、推荐迟滞、动态候选唤醒、旧配置迟到结果丢弃，以及既有正文与重定向边界。
+运行 `go test ./internal/upstreamrequest ./internal/upstreamstate ./internal/console` 并对相同包执行 `go vet`。测试覆盖候选固定 IP、Host/SNI、SOCKS5 远端 DNS、两种模式隔离、TTL 交接、配置退休、无 I/O 读取、逐候选失败隔离、推荐迟滞、候选变化后按期复测、旧配置迟到结果丢弃，以及既有正文与重定向边界。
 
 CheckSelected(ctx, kind) 支持 catalog、playback、latency、throughput 四类手动检查，取消 Monitor 自动轮次并优先执行，Monitor 自动调度等待手动轮次结束。依赖请求仅用于取得合法样本，不替换无关操作的观测。手动资源检查串行执行，延迟检测只读取一个字节。
 

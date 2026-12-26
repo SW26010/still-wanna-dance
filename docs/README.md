@@ -43,7 +43,7 @@
 | 首页块观察成本 | [快照优化验证](validation/block-observation-20261115.md)记录 256／1024／4096 块、共享来源的分配与持锁对照，以及按需详情、快照不可变性、race 和真实双窗口首页验证；现行规则见[按需块观测](block-scheduler-design.md#按需块观测2026-10-20) |
 | 批量失败观测成本 | [批量结果验证](validation/batch-results-20261115.md)记录增量进度、摘要状态、完整失败快照和按需分页的复制量及真实 Console／Edge 检查；现行规则见[下载结果边界](download-resource-design.md#5-容量接入准备回补与保留取舍)及[曲库读取](webui-design.md#曲库读取与刷新) |
 | 库存维护与决策互斥 | [扫描临界区与增量保留验证](validation/retention-scan-20261112.md)记录扫描锁范围与库存一致性，以及播放消费按资源检查、策略快照失效及性能对照 |
-| 临时块读取句柄 | [复用验证](validation/block-read-reuse-20261113.md)记录流读取／合并快照的重复开关复现、当前块句柄与文件引用生命周期、热缓存对照及基线已有的 Range 用例失败 |
+| 临时块读写与内存 | [复用验证](validation/block-read-reuse-20261113.md)记录流读取／合并快照的重复开关复现、当前块句柄与文件引用生命周期、热缓存对照及基线已有的 Range 用例失败。[Windows 临时块对照](research/issue-37-windows-block-cache-20261226.md)记录文件句柄、临时属性与关闭删除的设备写请求和并发读取耗时，以及匿名映射、Go 切片、VirtualAlloc 的工作集与提交量 |
 | HEAD 元数据与下载解耦 | [HEAD 验证](validation/head-metadata-20261115.md)记录冷 HEAD 多余回源、容量 503 的复现及元数据路径修复，包含普通／预览响应头和条件请求回归；[瞬态拒绝回退验证](validation/head-transient-refusal-20261213.md)记录 2026-11-15 整包 HEAD 502 的归因与修复（受控复现确认发布重命名窗口机制，与历史失败高度吻合），保留修复前复现 |
 | Range 实体条件与测试同步 | [时序验证](validation/range-entity-timing-20261113.md)记录偶发 If-Match 断言的受控复现、冷启动与已建立实体的测试修正，以及整包和 race 通过结果 |
 | 视频导入进度保存 | [按项持久化验证](validation/video-import-progress-20261112.md)记录独立状态 SQLite、旧 JSON 迁移、回执和暂停恢复及线性写入检查；现行规则见[视频导入](video-import.md) |

@@ -2,6 +2,8 @@
 
 当前实现、构建方式与 VR 拖放规则见 [SteamVR Dashboard 面板](../../cmd/swd-vr/README.md)。下文保留原型阶段的测量与判断。
 
+后续[连续滚动验证与取舍](../validation/steamvr-scroll-20261226.md)分别测量了网页变化、Windows 捕获、纹理提交和 SteamVR 合成镜像，并对照了 CEF 共享纹理。下文的动画探针和静态取帧次数仅适用于当时的负载。
+
 本记录覆盖公开接口与本机 Windows 原型。范围仅限打开 SteamVR 菜单后查看 SWD，游戏中常驻的悬浮窗需要另行评估。
 
 **本机已验证同一个原生客户端从 WebView2 取得 D3D11 纹理、提交 SteamVR Dashboard，并随菜单显隐暂停与恢复。** 采用虚拟头显和模拟业务数据，未验证头显最终合成画面。微软的 [WPF WebView2CompositionControl](https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.wpf.webview2compositioncontrol) 也使用 `GraphicsCaptureSession` 取得浏览器画面，并提示帧率可能下降。

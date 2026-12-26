@@ -1,6 +1,7 @@
 package cacheproxy
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"path/filepath"
@@ -101,4 +102,25 @@ func BenchmarkSyncCatalogFavoriteWait(b *testing.B) {
 		cancel()
 	}
 	b.ReportMetric(float64(waited.Nanoseconds())/float64(b.N), "favorite_wait_ns/op")
+}
+
+// Exercise the full validation path, including both empty and populated arrays.
+func BenchmarkParseCatalog(b *testing.B) {
+	var buf bytes.Buffer
+	buf.WriteString(`{"time":"20261201000000","groups":{"contents":[{"songInfos":[`)
+	for id := 1; id <= 12000; id++ {
+		if id > 1 {
+			buf.WriteByte(',')
+		}
+		fmt.Fprintf(&buf, `{"id":%d,"name":"Song","artist":"Artist","volume":0.8,"skip_random":0,"tag":["dance",1],"shader_motion":[]}`, id)
+	}
+	buf.WriteString(`]}]}}`)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		c, err := ParseCatalog(buf.Bytes())
+		if err != nil || len(c.Songs) != 12000 {
+			b.Fatal(err)
+		}
+	}
 }

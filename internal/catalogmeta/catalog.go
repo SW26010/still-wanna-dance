@@ -53,7 +53,12 @@ func Parse(body []byte) (Catalog, error) {
 	if err != nil {
 		return c, fmt.Errorf("清单格式无效: %w", err)
 	}
-	seen := make(map[int64]bool)
+	count := 0
+	for _, group := range envelope.Groups.Contents {
+		count += len(group.SongInfos)
+	}
+	c.Entries = make([]Entry, 0, count)
+	seen := make(map[int64]bool, count)
 	for _, group := range envelope.Groups.Contents {
 		if group.SongInfos == nil {
 			return c, fmt.Errorf("清单缺少歌曲数组")

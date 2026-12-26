@@ -73,7 +73,7 @@ func ParseCatalog(body []byte) (Catalog, error) {
 		}
 		c.Songs = append(c.Songs, song)
 	}
-	return normalizeCatalog(c)
+	return normalizeOwnedCatalog(c)
 }
 
 // Udon also encodes skip_random and disable_public as zero or one.
@@ -90,13 +90,18 @@ func (f *catalogFlag) UnmarshalJSON(raw []byte) error {
 }
 
 func normalizeCatalog(c Catalog) (Catalog, error) {
+	// Store callers retain their input. The parser already owns its song slice.
+	c.Songs = append([]CatalogSong(nil), c.Songs...)
+	return normalizeOwnedCatalog(c)
+}
+
+func normalizeOwnedCatalog(c Catalog) (Catalog, error) {
 	if len(c.Songs) == 0 {
 		return c, fmt.Errorf("清单为空")
 	}
 	if _, err := ParseCatalogTime(c.Revision); err != nil {
 		return c, err
 	}
-	c.Songs = append([]CatalogSong(nil), c.Songs...)
 	sort.Slice(c.Songs, func(i, j int) bool { return c.Songs[i].ID < c.Songs[j].ID })
 	for i := range c.Songs {
 		s := &c.Songs[i]
@@ -112,6 +117,9 @@ func normalizeCatalog(c Catalog) (Catalog, error) {
 			s.Volume = &v
 		}
 		for _, raw := range []*json.RawMessage{&s.Tags, &s.ShaderMotion} {
+			if bytes.Equal(*raw, []byte("[]")) {
+				continue
+			}
 			if len(*raw) == 0 || string(bytes.TrimSpace(*raw)) == "null" {
 				*raw = nil
 				continue

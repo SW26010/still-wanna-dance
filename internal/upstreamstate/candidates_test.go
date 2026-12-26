@@ -2,6 +2,7 @@ package upstreamstate
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -456,3 +457,37 @@ func (b slowBody) Read(p []byte) (int, error) {
 	return b.Reader.Read(p)
 }
 func (slowBody) Close() error { return nil }
+
+type snapshotDNS []upstreamrequest.Address
+
+func (d snapshotDNS) CurrentAddresses(string) []upstreamrequest.Address { return d }
+func (d snapshotDNS) DNSChanged() <-chan struct{}                       { return nil }
+func (d snapshotDNS) Addresses(context.Context, string) ([]upstreamrequest.Address, error) {
+	panic("snapshot attempted DNS lookup")
+}
+
+func BenchmarkMonitorSnapshot(b *testing.B) {
+	dns := make(snapshotDNS, 1020)
+	for i := range dns {
+		dns[i].IP = fmt.Sprintf("2001:db8::%x", i+1)
+	}
+	pool, err := upstreamrequest.NewPool(dns)
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer pool.Close()
+	ch := upstreamrequest.NewChannel()
+	ch.Publish(pool)
+	m, err := NewMonitor(Options{Channel: ch})
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer m.Close()
+	if n := len(m.Snapshot().Results); n != 2*len(dns) {
+		b.Fatalf("unexpected rows: %d", n)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		m.Snapshot()
+	}
+}

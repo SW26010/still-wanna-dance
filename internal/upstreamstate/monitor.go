@@ -175,7 +175,7 @@ func (m *Monitor) Results(op Operation) []Result {
 	defer m.mu.Unlock()
 	source := m.refreshChannelLocked()
 	now := time.Now()
-	return m.candidateResultsLocked(op, m.candidateViewLocked(source.Candidates, now), now)
+	return m.appendCandidateResultsLocked(nil, op, m.candidateViewLocked(source.Candidates, now), now)
 }
 func (m *Monitor) Snapshot() Status {
 	m.mu.Lock()
@@ -197,7 +197,7 @@ func (m *Monitor) Snapshot() Status {
 	view := m.candidateViewLocked(source.Candidates, now)
 	for _, op := range operations {
 		if op != Resource || m.experimentProbe != nil {
-			s.Results = append(s.Results, m.candidateResultsLocked(op, view, now)...)
+			s.Results = m.appendCandidateResultsLocked(s.Results, op, view, now)
 		}
 	}
 	return s

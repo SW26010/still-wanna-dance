@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"testing"
 	"time"
 )
@@ -26,6 +27,32 @@ func (d *testDNS) Addresses(context.Context, string) ([]Address, error) {
 }
 func (d *testDNS) CurrentAddresses(string) []Address { return d.addresses }
 func (d *testDNS) DNSChanged() <-chan struct{}       { return d.changed }
+
+func TestOrderByFamilyPreservesPeers(t *testing.T) {
+	a := Candidate{IP: "192.0.2.1"}
+	b := Candidate{IP: "::ffff:192.0.2.2"}
+	c := Candidate{IP: "192.0.2.3"}
+	x := Candidate{IP: "2001:db8::1"}
+	y := Candidate{IP: "2001:db8::2"}
+	for _, tc := range []struct{ input, want []Candidate }{
+		{[]Candidate{a, b, x, c, y}, []Candidate{x, a, y, b, c}},
+		{[]Candidate{x, y, a}, []Candidate{x, a, y}},
+		{[]Candidate{a, b, c}, []Candidate{a, b, c}},
+		{[]Candidate{x, y}, []Candidate{x, y}},
+	} {
+		ordered := slices.Clone(tc.input)
+		OrderByFamily(ordered, false)
+		if !slices.Equal(ordered, tc.want) {
+			t.Fatalf("got %v, want %v", ordered, tc.want)
+		}
+		OrderByFamily(ordered, true)
+		for i, peer := range tc.want {
+			if !slices.Contains(ordered, peer) || (net.ParseIP(ordered[i].IP).To4() == nil) != (net.ParseIP(peer.IP).To4() == nil) {
+				t.Fatalf("shuffle lost a peer or changed family order: %v", ordered)
+			}
+		}
+	}
+}
 
 func TestDirectDiscoveryPreservesCachedPathsAndReportsFailure(t *testing.T) {
 	d := &testDNS{addresses: []Address{{IP: "203.0.113.1", Expires: time.Now().Add(time.Minute)}}, err: errors.New("DNS unavailable")}

@@ -3,6 +3,7 @@ package upstreamstate
 import (
 	"math/rand/v2"
 	"net/url"
+	"slices"
 	"sort"
 	"time"
 
@@ -21,8 +22,7 @@ type preference struct {
 
 func resultID(r Result) string { return r.Route + "/" + r.ChannelID }
 
-func (m *Monitor) candidateResultsLocked(op Operation, view *upstreamrequest.CandidateView, now time.Time) []Result {
-	var out []Result
+func (m *Monitor) appendCandidateResultsLocked(out []Result, op Operation, view *upstreamrequest.CandidateView, now time.Time) []Result {
 	for _, route := range m.routeIDsLocked(op) {
 		cs := view.Current(entry(op, route))
 		sources := m.sourcesLocked(op, route)
@@ -34,6 +34,7 @@ func (m *Monitor) candidateResultsLocked(op Operation, view *upstreamrequest.Can
 			out = append(out, r)
 			continue
 		}
+		out = slices.Grow(out, len(cs))
 		for _, c := range cs {
 			r := m.resultKeyLocked(op, route, string(op)+"/"+route+"/"+c.ID, now)
 			r.Sources = sources
@@ -176,7 +177,7 @@ func (m *Monitor) selectionsLocked(source upstreamrequest.Snapshot, op Operation
 		return nil
 	}
 	view := m.candidateViewLocked(source.Candidates, now)
-	results := m.candidateResultsLocked(op, view, now)
+	results := m.appendCandidateResultsLocked(nil, op, view, now)
 	return m.selectResultsLocked(op, q, results, view, len(results))
 }
 
@@ -225,7 +226,7 @@ func (m *Monitor) updatePreferencesLocked(provider upstreamrequest.Candidates, s
 			continue
 		}
 		var available []Result
-		for _, r := range m.candidateResultsLocked(op, view, now) {
+		for _, r := range m.appendCandidateResultsLocked(nil, op, view, now) {
 			if r.Mode == "direct" && recommendable(r) {
 				available = append(available, r)
 			}
@@ -280,7 +281,7 @@ func (m *Monitor) scheduleCandidatesLocked(provider upstreamrequest.Candidates) 
 	// Refresh measurements before their own expiry. DNS leases only govern
 	// candidate eligibility; the resolver refreshes them and signals changes.
 	for _, op := range []Operation{Catalog, PlaybackURL} {
-		results := m.candidateResultsLocked(op, view, now)
+		results := m.appendCandidateResultsLocked(nil, op, view, now)
 		// A sampled pool can intentionally leave healthy alternatives untouched.
 		// Scheduling each of their expirations would repeatedly wake the monitor.
 		if len(results) > probeParallel && m.experimentProbe == nil {

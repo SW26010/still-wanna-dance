@@ -4,6 +4,7 @@ import (
 	"context"
 	"math/rand/v2"
 	"net/url"
+	"slices"
 	"sort"
 	"time"
 
@@ -67,6 +68,7 @@ func (d *Resolver) CurrentAddresses(host string) []upstreamrequest.Address {
 }
 
 func addPresets(result []upstreamrequest.Address, ips []string, allows func(*url.URL) bool) []upstreamrequest.Address {
+	result = slices.Grow(result, len(ips))
 	seen := make(map[string]bool, len(result)+len(ips))
 	for _, a := range result {
 		seen[a.IP] = true

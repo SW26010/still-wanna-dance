@@ -117,14 +117,23 @@ func (p *Pool) Current(target string) []Candidate {
 // OrderByFamily interleaves candidates in place, starting with IPv6.
 // When sampling a subset, shuffle peers within each family first.
 func OrderByFamily(cs []Candidate, shuffle bool) {
-	var v6, v4 []Candidate
+	if len(cs) < 2 {
+		return
+	}
+	// Fill one buffer from both ends, then restore IPv6 peer order.
+	buf := make([]Candidate, len(cs))
+	left, right := 0, len(buf)
 	for _, c := range cs {
 		if net.ParseIP(c.IP).To4() != nil {
-			v4 = append(v4, c)
+			buf[left] = c
+			left++
 		} else {
-			v6 = append(v6, c)
+			right--
+			buf[right] = c
 		}
 	}
+	v4, v6 := buf[:left], buf[right:]
+	slices.Reverse(v6)
 	if shuffle {
 		for _, family := range [][]Candidate{v6, v4} {
 			rand.Shuffle(len(family), func(i, j int) { family[i], family[j] = family[j], family[i] })
@@ -155,6 +164,9 @@ func (p *Pool) current(u *url.URL) []Candidate {
 		id := prefix + a.IP
 		live[id] = true // An address for another endpoint still owns its transport.
 		if a.allowsTarget(u) {
+			if cs == nil {
+				cs = make([]Candidate, 0, len(addresses))
+			}
 			cs = append(cs, Candidate{ID: id, Host: host, Mode: "direct", IP: a.IP, ValidUntil: a.Expires})
 		}
 	}

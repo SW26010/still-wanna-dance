@@ -75,7 +75,7 @@ test('pause stays unavailable until the accepted request is reflected in status'
   let release!:()=>void, arrived!:()=>void, pauses=0;
   const hold=new Promise<void>(resolve=>{release=resolve;});
   const started=new Promise<void>(resolve=>{arrived=resolve;});
-  await page.route('**/api/status',async route=>{
+  await page.route('**/api/status*',async route=>{
     arrived();
     await hold;
     try { await route.fulfill({json:api.state}); } catch { /* A stale read may be aborted. */ }

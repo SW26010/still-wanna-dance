@@ -121,7 +121,7 @@ test('fresh status corrects a delayed theme save after another client restores t
     await held;await route.fulfill({json:{ok:true}});
   });
   // Keep the intermediate dark value out of this page's status snapshots.
-  await page.route('**/api/status',async route=>{if(saved)await held;await route.fallback();});
+  await page.route('**/api/status*',async route=>{if(saved)await held;await route.fallback();});
   await page.goto('/#/settings');
   const theme=page.getByLabel('主题',{exact:true});
   await expect(theme).toHaveValue('system');

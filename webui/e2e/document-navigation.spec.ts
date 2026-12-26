@@ -88,7 +88,7 @@ for(const width of [390,1280])test(`library buttons locate persistent modules wi
 test('direct document URLs load content before status, normalize once, and survive refresh',async({page})=>{
   const api=await mockAPI(page);
   // A slow/unavailable status read must not turn static documents into loading pages.
-  await page.route('**/api/status',route=>route.fulfill({status:503,body:'status unavailable'}));
+  await page.route('**/api/status*',route=>route.fulfill({status:503,body:'status unavailable'}));
   const documents:string[]=[];
   page.on('request',request=>{if(request.resourceType()==='document')documents.push(request.url());});
   for(const [path,title] of [['help','启动与退出'],['about','Load failed? But I still wanna dance!'],['terms','使用条款']]){

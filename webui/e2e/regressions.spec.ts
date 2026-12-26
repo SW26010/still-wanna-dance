@@ -4,7 +4,7 @@ import {mockAPI} from './api';
 test('saved settings stay locked until a fresh status arrives, including failed refreshes',async({page})=>{
   const api=await mockAPI(page);let hold=false,fail=true,release=()=>{};
   const waiting=new Promise<void>(resolve=>{release=resolve;});
-  await page.route('**/api/status',async r=>{if(hold)await waiting;if(fail)return r.fulfill({status:503,json:{error:'temporarily offline'}});await r.fulfill({json:api.state});});
+  await page.route('**/api/status*',async r=>{if(hold)await waiting;if(fail)return r.fulfill({status:503,json:{error:'temporarily offline'}});await r.fulfill({json:api.state});});
   await page.clock.install();await page.goto('/#prepareAheadSeconds');
   const connection=page.getByRole('status',{name:'后台程序',exact:true});
   await expect(connection).toHaveText('后台程序：读取失败');

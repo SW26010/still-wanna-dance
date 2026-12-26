@@ -1,4 +1,4 @@
-import { Button, Subtitle2, Table, TableHeader, TableRow, TableHeaderCell, TableBody, TableCell, TableCellLayout } from '@fluentui/react-components';
+import { Button, Spinner, Subtitle2, Table, TableHeader, TableRow, TableHeaderCell, TableBody, TableCell, TableCellLayout } from '@fluentui/react-components';
 import { useState } from 'react';
 import { APIError, request, unconfirmedAction } from './api';
 import { useApp } from './hooks';
@@ -35,12 +35,15 @@ function compareObservations(a:HealthResult,b:HealthResult) {
   const rank=(r:HealthResult)=>r.state==='available'?0:r.state==='unavailable'?2:1;
   return rank(a)-rank(b) || (observationDurationMS(a)??Infinity)-(observationDurationMS(b)??Infinity) || 0;
 }
-function HealthRow({row:r,minutes,wait='等待手动检测',context}: {row:HealthResult;minutes:number;wait?:string;context?:string}) {
+function formatIssuers(sources:HealthResult['sources']) {
+  return [...new Set((sources || []).map(x=>x.api+' · node='+(x.node || '(默认)')+(x.apiChannelID?' · API 通道 '+x.apiChannelID:'')))].join('；');
+}
+function HealthRow({row:r,minutes,issuers,wait='等待手动检测',context}: {row:HealthResult;minutes:number;issuers:string;wait?:string;context?:string}) {
   const durationMS=observationDurationMS(r);
   const speed = r.estimatedSpeedBPS, at = r.throughputObservedAt;
   const song=r.sampleSongID, duration=r.transferDurationMS, bytes=r.transferredBytes;
   const expired = dated(at) && Date.now() >= new Date(at!).getTime()+minutes*60000;
-  const issuers=[...new Set((r.sources || []).map(x=>x.api+' · node='+(x.node || '(默认)')+(x.apiChannelID?' · API 通道 '+x.apiChannelID:'')))];
+
   const noData=r.state==='unavailable'?'尚无成功样本 · 当前资源检查失败：'+(reasons[r.reason || ''] || r.reason || '未知原因'):['no_sample','resolution_unavailable'].includes(r.reason || '')?'尚无成功样本 · 未取得该域名的有效资源地址':'尚无成功样本 · '+wait;
   const technical=r.entry+(r.operation==='catalog'?' · 清单版本：'+(r.catalogTime || '未获取'):'')+(r.channelID?' · 通道 '+r.channelID:'');
   const observation=(r.sampleSongID?' · 歌曲 #'+r.sampleSongID:'')+(r.http?' · HTTP '+r.http:'')+' · 观测 '+date(r.observedAt)+' · 有效至 '+date(r.validUntil);
@@ -49,7 +52,7 @@ function HealthRow({row:r,minutes,wait='等待手动检测',context}: {row:Healt
     <TableCell>{({available:'可用',unavailable:'不可用',unknown:'待测',stale:'已过期',closed:'已关闭'}[r.state] || r.state)}{r.localDiagnostic&&<span className="secondary"> · {localReasons[r.localDiagnostic]||'本次未完成'}</span>}</TableCell>
     <TableCell>{durationMS==null?'—':durationMS.toFixed(1)+' ms'}</TableCell>
     <TableCell>{speed==null?'—':(speed/1024).toFixed(1)+' KiB/s'}{expired&&<span className="secondary">（已过期）</span>}</TableCell>
-    <TableCell><RecordDetails title="线路技术详情" openOnHover><p className="wrap">{technical}{issuers.length?' · 地址来源：'+issuers.join('；'):''}</p><p>{r.reason&&(reasons[r.reason]||r.reason)}{observation}</p>
+    <TableCell><RecordDetails title="线路技术详情" openOnHover><p className="wrap">{technical}{issuers?' · 地址来源：'+issuers:''}</p><p>{r.reason&&(reasons[r.reason]||r.reason)}{observation}</p>
       {r.operation==='catalog' && r.estimatedLatencyMS!=null && <p>平均首字节延迟：{r.estimatedLatencyMS.toFixed(1)} ms</p>}
       <p>吞吐样本：{speed!=null?(speed/1024).toFixed(1)+' KiB/s'+(song?' · 歌曲 #'+song:'')+' · 测速时间 '+date(at)+(duration!=null?' · 下载 '+(duration/1000).toFixed(2)+' s / '+((bytes || 0)/1048576).toFixed(2)+' MiB':'')+(expired?' · 历史样本（已过期）':''):noData}</p>
       {r.localDiagnostic&&<p>{localReasons[r.localDiagnostic]||'本次检测未完成'} · {date(r.localObservedAt)}</p>}
@@ -57,9 +60,14 @@ function HealthRow({row:r,minutes,wait='等待手动检测',context}: {row:Healt
   </TableRow>;
 }
 function HealthTable({rows,minutes,operation}:{rows:HealthResult[];minutes:number;operation:string}) {
+  const groups=useApp().status.data?.upstreamMonitor?.sourcesByRoute;
+  const issuers=new Map<string,string>();
+  for(const r of rows) {
+    if(!issuers.has(r.route)) issuers.set(r.route,formatIssuers(groups?.[operation+'/'+r.route]));
+  }
   const label='线路检测：'+operation;
   const columns=['线路','状态',operation==='catalog'?'完整清单耗时':'首字节延迟','速度','详情'];
-  return <TableRegion label={label}><Table size="small" className="health-table" aria-label={label}><TableHeader><TableRow>{columns.map(name=><TableHeaderCell key={name}>{name}</TableHeaderCell>)}</TableRow></TableHeader><TableBody>{rows.map(r=><HealthRow key={`${r.route}:${r.entry}:${r.channelID}:${r.ip}`} row={r} minutes={minutes}/>)}</TableBody></Table></TableRegion>;
+  return <TableRegion label={label}><Table size="small" className="health-table" aria-label={label}><TableHeader><TableRow>{columns.map(name=><TableHeaderCell key={name}>{name}</TableHeaderCell>)}</TableRow></TableHeader><TableBody>{rows.map(r=><HealthRow key={`${r.route}:${r.entry}:${r.channelID}:${r.ip}`} row={r} minutes={minutes} issuers={r.sources ? formatIssuers(r.sources) : issuers.get(r.route) || ''}/>)}</TableBody></Table></TableRegion>;
 
 }
 
@@ -79,10 +87,11 @@ export function ResourceRoutes({rows,onSample,samplingDisabled}:{rows:DownloadRo
 }
 
 export function NetworkMonitor() {
-  const app = useApp(), s = app.status.data!, h = s.upstreamMonitor || {};
+  const app = useApp(), s = app.status.data!, h = s.upstreamMonitor;
+  const [sampling,setSampling]=useState(false), [sampleStatus,setSampleStatus]=useState('');
+  if (!h) return <Panel id="network" title="当前连接">{!app.stopped && !app.status.error && <Spinner size="tiny" label="正在读取程序状态…"/>}</Panel>;
   const results = h.results || [];
   const observed = results.filter(r=>dated(r.observedAt) || dated(r.localObservedAt));
-  const [sampling,setSampling]=useState(false), [sampleStatus,setSampleStatus]=useState('');
   async function sample(row?:DownloadRoute) {
     if (sampling || app.unavailable) return;
     setSampling(true);

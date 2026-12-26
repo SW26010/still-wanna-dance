@@ -18,7 +18,7 @@ try {
   };
   const initial=await status();let stale=true,submitted;
   // Hold only the second page's polling snapshot; both saves reach the real Console.
-  await second.route('**/api/status',route=>stale?route.fulfill({json:initial}):route.continue());
+  await second.route('**/api/status*',route=>stale?route.fulfill({json:initial}):route.continue());
   second.on('request',request=>{
     if(new URL(request.url()).pathname==='/api/settings'&&request.method()==='POST'){
       submitted=request.postDataJSON();stale=false;

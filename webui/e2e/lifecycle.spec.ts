@@ -38,7 +38,7 @@ test('external exit reaches every page, including a hidden page, and survives fa
   await pages[1].evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));});
   for(const [index,page] of pages.entries()){
     for(const socket of connections[index])socket.send(JSON.stringify({action:'exit'}));
-    await page.route('**/api/status',route=>route.abort('connectionrefused'));
+    await page.route('**/api/status*',route=>route.abort('connectionrefused'));
     await page.clock.fastForward(5100);
     await expect(badge(page)).toHaveText('后台程序：未连接');
     await expect(page.getByRole('button',{name:'退出程序',exact:true})).toBeDisabled();
@@ -51,9 +51,9 @@ test('unexpected notification disconnect keeps polling and reconnects on its nex
   await expect.poll(()=>sockets.length).toBe(1);
   await sockets[0].close();
   await expect(badge(page)).toHaveText('后台程序：已连接');
-  await page.route('**/api/status',route=>route.abort('connectionrefused'));await page.clock.fastForward(5100);
+  await page.route('**/api/status*',route=>route.abort('connectionrefused'));await page.clock.fastForward(5100);
   await expect(badge(page)).toHaveText('后台程序：更新失败');expect(sockets).toHaveLength(1);
-  await page.unroute('**/api/status');await page.clock.fastForward(5100);
+  await page.unroute('**/api/status*');await page.clock.fastForward(5100);
   await expect(badge(page)).toHaveText('后台程序：已连接');await expect.poll(()=>sockets.length).toBe(2);
   expect(api.calls.some(call=>call.path==='exit'||call.path==='restart')).toBe(false);
 });
@@ -73,7 +73,7 @@ test('late status and action responses cannot overwrite an accepted external exi
   const held=new Promise<void>(resolve=>{release=resolve;});
   await page.clock.install();await page.goto('/#/home');await expect(badge(page)).toHaveText('后台程序：已连接');
   await expect.poll(()=>sockets.length).toBe(1);
-  await page.route('**/api/status',async route=>{await held;await route.fulfill({json:api.state}).catch(()=>{});});
+  await page.route('**/api/status*',async route=>{await held;await route.fulfill({json:api.state}).catch(()=>{});});
   await page.route('**/api/exit',async route=>{await held;await route.abort('connectionreset').catch(()=>{});});
   await page.clock.fastForward(5100);await page.getByRole('button',{name:'退出程序',exact:true}).click();
   sockets[0].send(JSON.stringify({action:'exit'}));

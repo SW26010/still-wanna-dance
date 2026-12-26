@@ -70,7 +70,7 @@ test('invalid fields stay visible and receive validation focus without a native 
 
 test('help sections and direct anchors work without requiring a status connection',async({page})=>{
   await mockAPI(page);
-  await page.route('**/api/status',r=>r.fulfill({status:503,body:'offline'}));
+  await page.route('**/api/status*',r=>r.fulfill({status:503,body:'offline'}));
   await page.goto('/help');
   for(const name of ['启动与退出','视频加载不出来，先做什么？','留多少空间，哪些视频会保存？','备份与升级','反馈问题']){
     await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();

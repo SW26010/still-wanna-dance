@@ -155,7 +155,7 @@ export function useConsole(enabled: boolean, page: string) {
     const next=new Set(previous);if(dirty)next.add(section);else next.delete(section);return next;
   }),[]);
   const lock = useRef(false);
-  const status = useResource<Status>('status', enabled && !stopped, revision, 5000, true);
+  const status = useResource<Status>(page === 'network' ? 'status?view=network' : 'status?view=summary', enabled && !stopped, revision, 5000, true);
   const shutdown=useRef<ShutdownAction|null>(null),restartWait=useRef<{controller:AbortController;done:Promise<void>}|null>(null);
   useEffect(()=>()=>restartWait.current?.controller.abort(),[]);
   function waitForRestart() {

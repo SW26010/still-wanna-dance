@@ -56,13 +56,13 @@ test('the browser remembers the suggestion across reloads and tabs, independentl
 
 for(const condition of ['unavailable','recovery'] as const)test(`a ${condition} startup preserves the first-use suggestion for a normal page`,async({page})=>{
   await mockAPI(page,{firstUse:true});
-  if(condition==='unavailable')await page.route('**/api/status',route=>route.fulfill({status:503,body:'暂时无法读取程序状态'}));
+  if(condition==='unavailable')await page.route('**/api/status*',route=>route.fulfill({status:503,body:'暂时无法读取程序状态'}));
   await page.goto(condition==='recovery'?'/?recovery=1':'/');
   if(condition==='recovery')await expect(page.getByText('SWD 启动失败',{exact:true})).toBeVisible();
   else await expect(page.getByRole('button',{name:'后台程序：读取失败，查看详情',exact:true})).toBeVisible();
   await expect(page.getByRole('listitem',{name:title,exact:true})).toHaveCount(0);
   expect(await page.evaluate(key=>localStorage.getItem(key),storageKey)).toBeNull();
-  if(condition==='unavailable')await page.unroute('**/api/status');
+  if(condition==='unavailable')await page.unroute('**/api/status*');
   await page.goto('/');
   await expect(page.getByRole('listitem',{name:title,exact:true})).toBeVisible();
 });

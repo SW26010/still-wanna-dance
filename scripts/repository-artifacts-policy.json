@@ -2593,6 +2593,13 @@
       "bytes": 1328736,
       "sha256": "6eb6efdf70c70aa7d68b9ba00d6aeb355158ed7a8dd017457558e87bfc32cc9b",
       "reason": "离线 WebUI 由独立组件呈现后台程序状态、故障详情和存储确认入口。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1329192,
+      "sha256": "8e6bf626c0a56fc0df8c7100212f0a2ae036b512435bb5298de0db72f97186fd",
+      "reason": "离线 WebUI 按页面读取状态，网络页按操作和线路共享地址来源明细。"
     }
   ]
 }

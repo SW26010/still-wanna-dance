@@ -14,7 +14,7 @@ for(const [width,theme,cause] of [[1280,'light','polling'],[390,'dark','storage'
   await page.setViewportSize({width,height:850});await page.emulateMedia({colorScheme:theme});await page.clock.install();await page.goto('/#/home');
   await expect(badge(page,'后台程序')).toHaveText('后台程序：已连接');
   const header=page.locator('header').first(),headerBefore=(await header.boundingBox())!;
-  if(cause==='polling')await page.route('**/api/status',route=>route.fulfill({status:503,json:{error:'offline'}}));
+  if(cause==='polling')await page.route('**/api/status*',route=>route.fulfill({status:503,json:{error:'offline'}}));
   else if(cause==='storage')api.state.storageError='fixture database unavailable';
   else api.state.workError='fixture cache directory unavailable';
   await page.clock.fastForward(5100);
@@ -74,7 +74,7 @@ test('failed polling invalidates running badges and recovery restores them',asyn
   const api=await mockAPI(page);api.state.running=true;api.state.hosts.ready=true;api.state.queue={running:true,desired:true};
   await page.clock.install();await page.goto('/#/home');await healthy(page);
   const green=await background(badge(page,'后台程序'));
-  await page.route('**/api/status',route=>route.fulfill({status:503,json:{error:'offline'}}));await page.clock.fastForward(5100);
+  await page.route('**/api/status*',route=>route.fulfill({status:503,json:{error:'offline'}}));await page.clock.fastForward(5100);
   await expect(badge(page,'后台程序')).toHaveText('后台程序：更新失败');
   for(const label of labels.slice(1))await expect(badge(page,label)).toHaveText(label+'：待确认');
   await badge(page,'视频服务').focus();
@@ -82,7 +82,7 @@ test('failed polling invalidates running badges and recovery restores them',asyn
   await expect(page.getByRole('tooltip')).not.toContainText('正在监听');
   await page.keyboard.press('Escape');
   expect(await background(badge(page,'游戏连接'))).not.toBe(green);expect(await background(badge(page,'后台程序'))).not.toBe(green);
-  await page.unroute('**/api/status');await page.clock.fastForward(5100);await healthy(page);
+  await page.unroute('**/api/status*');await page.clock.fastForward(5100);await healthy(page);
   await page.getByRole('button',{name:'退出程序',exact:true}).click();
   await expect(badge(page,'后台程序')).toHaveText('后台程序：未连接');
   for(const label of labels.slice(1))await expect(badge(page,label)).toHaveText(label+'：待确认');
@@ -212,12 +212,12 @@ test('connection retry clears its reason and unknown status does not expose stal
   await page.clock.install();await page.goto('/');
   const connection=badge(page,'游戏连接');await expect(connection).toHaveText('游戏连接：接入失败');
   const failedColor=await background(connection);
-  await page.route('**/api/status',route=>route.fulfill({status:503,json:{error:'offline'}}));await page.clock.fastForward(5100);
+  await page.route('**/api/status*',route=>route.fulfill({status:503,json:{error:'offline'}}));await page.clock.fastForward(5100);
   await expect(connection).toHaveText('游戏连接：待确认');await connection.focus();
   await expect(page.getByRole('tooltip')).toContainText('当前无法确认程序状态');
   await expect(page.getByRole('tooltip')).not.toContainText('授权已取消');
   await expect(page.getByRole('tooltip')).not.toContainText('hosts：');
-  await page.unroute('**/api/status');await page.clock.fastForward(5100);
+  await page.unroute('**/api/status*');await page.clock.fastForward(5100);
   api.state.hosts.message='播放 API 已接入本地；资源域名由 API 返回。';
   await page.getByRole('button',{name:'开始加速',exact:true}).click();
   await expect(connection).toHaveText('游戏连接：已接入');expect(await background(connection)).not.toBe(failedColor);

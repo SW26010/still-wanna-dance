@@ -35,6 +35,7 @@ export interface DownloadRoute {
 }
 export interface Health {
   closed?: boolean; checking?: boolean; manual?: boolean; checkKind?: string;
+  sourcesByRoute?: Record<string, HealthResult['sources']>;
   results?: HealthResult[]; finished?: string; nextCheck?: string;
   policy?: { throughputInterval?: number };
 }

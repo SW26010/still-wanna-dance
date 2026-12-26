@@ -58,7 +58,8 @@ export async function mockAPI(page: Page,{libraryView,firstUse=false}:{libraryVi
       return !invalidJSON;
     };
     let data: unknown = {ok:true};
-    if (match('GET status')) data = state;
+    if (match('GET status')) data = url.searchParams.get('view') === 'summary'
+      ? {...state, upstreamMonitor:undefined, downloadRoutes:undefined} : state;
     if (match('POST library/scan')) data = {ok:true};
     if (match('POST update/check')) data=state.update||{checking:false,result:'unknown',reason:'failed'};
     if (match('POST update/notice')) {

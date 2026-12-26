@@ -1,6 +1,48 @@
 import {test,expect} from '@playwright/test';
 import {mockAPI} from './api';
+import {navigate} from './navigation';
 import type {HealthResult} from '../src/types';
+
+test('only the network page requests route details and switching back drops them',async({page})=>{
+  const {state}=await mockAPI(page);
+  state.downloadRoutes=[{host:'media.example',source:'download',observedAt:new Date().toISOString()}];
+  const waitForView=(view:string)=>page.waitForResponse(response=>{
+    const url=new URL(response.url());
+    return url.pathname==='/api/status' && url.searchParams.get('view')===view;
+  });
+  const home=waitForView('summary');
+  await page.goto('/#/home');
+  expect(await (await home).json()).not.toHaveProperty('upstreamMonitor');
+  let release!:()=>void;
+  const held=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/status?view=network',async route=>{await held;await route.fallback();},{times:1});
+  const network=waitForView('network');
+  await navigate(page,'网络');
+  await expect(page.locator('#network')).toContainText('正在读取程序状态…');
+  release();
+  expect(await (await network).json()).toHaveProperty('upstreamMonitor');
+  await expect(page.locator('#network')).toContainText('media.example');
+  await expect(page.locator('#network')).not.toContainText('正在读取程序状态…');
+  const back=waitForView('summary');
+  await page.evaluate(()=>{ location.hash='#/home'; });
+  expect(await (await back).json()).not.toHaveProperty('downloadRoutes');
+  await expect(page.locator('#network')).not.toContainText('media.example');
+});
+
+test('opening the network page after exiting from home does not show a pending status read',async({page})=>{
+  const {calls}=await mockAPI(page);
+  await page.clock.install();
+  await page.goto('/#/home');
+  await page.getByRole('button',{name:'退出程序',exact:true}).click();
+  await expect(page.getByRole('status',{name:'后台程序',exact:true})).toHaveText('后台程序：未连接');
+  const reads=()=>calls.filter(call=>call.path==='status').length;
+  const before=reads();
+  await navigate(page,'网络');
+  await expect(page.locator('#network')).toBeVisible();
+  await page.clock.fastForward(5100);
+  expect(reads()).toBe(before);
+  await expect(page.locator('#network')).not.toContainText('正在读取程序状态…');
+});
 
 test('connection tables have no horizontal scroll range when their columns fit',async({page},info)=>{
   const {state}=await mockAPI(page);
@@ -33,7 +75,7 @@ test('catalog and playback retain their diagnostics while resource rows use shar
   const catalog:HealthResult={operation:'catalog',route:'api',entry:'catalog.example',mode:'direct',state:'available',channelID:'direct/catalog',ip:'192.0.2.1',
     catalogTime:'fixture-v1',observedAt:'2026-10-16T00:00:00Z',estimatedLatencyMS:12.5,estimatedSpeedBPS:524288,throughputObservedAt:'2026-10-16T00:00:00Z',transferDurationMS:2000,transferredBytes:1048576,sampleSongID:42,http:200};
   const resource=(route:string,patch:Partial<HealthResult>):HealthResult=>({operation:'resource',route,entry:route,mode:'direct',state:'unknown',...patch});
-  api.state.upstreamMonitor={results:[catalog,
+  api.state.upstreamMonitor={sourcesByRoute:{'playback_url/cf':[{api:'api',node:'cf',apiChannelID:'source-1'}]},results:[catalog,
     {...catalog,operation:'playback_url',route:'cf',entry:'playback.example',estimatedSpeedBPS:0,transferredBytes:0},
     resource('failed.example',{state:'unavailable',reason:'timeout'}),
     resource('missing.example',{reason:'resolution_unavailable'}),
@@ -55,6 +97,7 @@ test('catalog and playback retain their diagnostics while resource rows use shar
     await rows.nth(i).getByRole('button',{name:'线路技术详情',exact:true}).hover();
     const detail=page.locator('.fui-PopoverSurface:visible');await expect(detail).toContainText(expected[i]);
     if(i===0){await expect(detail).toContainText('平均首字节延迟：12.5 ms');await expect(detail).toContainText('512.0 KiB/s');await expect(detail).toContainText('2.00 s / 1.00 MiB');await expect(detail).toContainText('HTTP 200');}
+    if(i===1) await expect(detail).toContainText('地址来源：api · node=cf · API 通道 source-1');
     await detail.hover();await expect(detail).toBeVisible();
     await page.mouse.move(0,0);await expect(detail).toBeHidden();
   }

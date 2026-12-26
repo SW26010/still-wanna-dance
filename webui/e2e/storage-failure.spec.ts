@@ -24,13 +24,13 @@ test('persistent faults keep the layout stable and retain their cause across pag
     await navigate(page,name);await expect(heading).toBeVisible();await showCause();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
-  await page.route('**/api/status',r=>r.fulfill({status:503,body:'offline'}));
+  await page.route('**/api/status*',r=>r.fulfill({status:503,body:'offline'}));
   await page.clock.fastForward(5100);
   await page.getByRole('button',{name:/后台程序：.*，查看详情/}).focus();await page.keyboard.press('Enter');
   await expect(page.getByText('无法读取程序状态，请检查 SWD 是否仍在运行。',{exact:true})).toBeVisible();
   await expect(page.getByText('首个错误：'+cause,{exact:true})).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.unroute('**/api/status');delete api.state.storageError;
+  await page.unroute('**/api/status*');delete api.state.storageError;
   await page.clock.fastForward(5100);await expect(heading).toHaveCount(0);
 });
 

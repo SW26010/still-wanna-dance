@@ -89,8 +89,8 @@ func TestBlockDemandFollowsActualWaitAndIndependentReaders(t *testing.T) {
 	cancel()
 	plan, _, _ = w.plan(time.Now())
 	for _, p := range plan {
-		if p.need.LeaseUntil.After(time.Now().Add(handoffGrace)) {
-			t.Fatal("canceled context renewed itself", p)
+		if p.need.ActiveAt(time.Now().Add(handoffGrace)) {
+			t.Fatal("canceled context funded downloads beyond handoff", p)
 		}
 	}
 }
@@ -157,7 +157,7 @@ func TestRemovingGETPreservesQueueDemand(t *testing.T) {
 	now := time.Now()
 	read := blockSource{"get", "a"}
 	queue := blockSource{"queue", "b"}
-	need := blocksched.Need{ReadyBy: now, LeaseUntil: now.Add(sourceLease)}
+	need := blocksched.Need{ReadyBy: now}
 	sources := map[blockSource]plannedNeed{read: {need: need}, queue: {need: need}}
 	plan := map[int64]blockUse{0: aggregateUse(sources, now)}
 	w.reconcile(plan, now, nil, false)
@@ -188,7 +188,7 @@ func TestCompletedRangeLeavesOtherBlocksPlanned(t *testing.T) {
 	_, release := addTestDemand(t, s, context.Background(), w.v, false)
 	defer release()
 	plan, _, _ := w.plan(time.Now())
-	if len(plan) != 19 || plan[1].need.LeaseUntil.IsZero() {
+	if len(plan) != 19 || !plan[1].need.ActiveAt(time.Now()) {
 		t.Fatal("completion of one range hid other missing blocks", len(plan))
 	}
 }

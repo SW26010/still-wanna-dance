@@ -79,22 +79,29 @@ func TestClosedQueueWindowDoesNotOverrideIndependentSources(t *testing.T) {
 	now := time.Now()
 	for _, source := range []string{"get", "batch", "queue"} {
 		closed := plannedNeed{need: blocksched.Need{
-			LeaseUntil: now.Add(sourceLease), WindowClosed: true,
-			Rolling: blocksched.RollingDeadline{Base: now.Add(-time.Hour), Offset: blocksched.DefaultPrepareAhead + 5*time.Second},
+			WindowClosed: true,
+			Rolling:      blocksched.RollingDeadline{Base: now.Add(-time.Hour), Offset: blocksched.DefaultPrepareAhead + 5*time.Second},
 		}}
 		independent := plannedNeed{
 			need: blocksched.Need{ReadyBy: now.Add(145 * time.Second), LeaseUntil: now.Add(20 * time.Second)}}
 		if source == "batch" {
 			independent.need.ReadyBy = time.Time{}
 		}
+		sources := map[blockSource]plannedNeed{{"queue", 1}: closed, {"other", 2}: independent}
 		for range 20 { // Map iteration must not change which source qualifies.
-			use := aggregateUse(map[blockSource]plannedNeed{{"queue", 1}: closed, {"other", 2}: independent}, now)
+			use := aggregateUse(sources, now)
 			if use.need.WindowClosed || use.need.ReadyAt(now) != independent.need.ReadyBy || use.protectAt != independent.need.WindowAt(blocksched.DefaultPrepareAhead) {
 				t.Fatal("closed queue changed independent source timing", source, use)
 			}
 			if use.need.Opportunistic != (source == "batch") {
 				t.Fatal("closed queue changed independent opportunistic qualification", source, use)
 			}
+			if !use.need.LeaseUntil.IsZero() || use.nextExpiry != independent.need.LeaseUntil {
+				t.Fatal("shared need must outlive the independent contributor's expiry", source, use)
+			}
+		}
+		if remaining := aggregateUse(sources, independent.need.LeaseUntil); remaining.need != closed.need || !remaining.nextExpiry.IsZero() {
+			t.Fatal("expired source kept its admission or displaced the continuing queue", source, remaining)
 		}
 	}
 }
@@ -109,7 +116,7 @@ func TestQueuePromotionDemotionDoesNotCreateHandoff(t *testing.T) {
 	now := time.Now()
 	key := blockSource{"queue", "song"}
 	for i := range 3 {
-		p := plannedNeed{need: blocksched.Need{ReadyBy: now.Add(time.Duration(i+1) * time.Second), LeaseUntil: now.Add(sourceLease)}}
+		p := plannedNeed{need: blocksched.Need{ReadyBy: now.Add(time.Duration(i+1) * time.Second)}}
 		if _, _, err := w.reconcile(map[int64]blockUse{0: aggregateUse(map[blockSource]plannedNeed{key: p}, now)}, now, nil, false); err != nil {
 			t.Fatal(err)
 		}
@@ -169,7 +176,7 @@ func TestManySharedSourcesUseOneDownloadSummary(t *testing.T) {
 		t.Fatal("shared identities multiplied block quota", len(plan), useCount(s))
 	}
 	for _, p := range plan {
-		if !p.need.Opportunistic || p.need.LeaseUntil.IsZero() {
+		if !p.need.Opportunistic || !p.need.LeaseUntil.IsZero() || !p.nextExpiry.IsZero() {
 			t.Fatal("invalid source-free summary", p)
 		}
 	}

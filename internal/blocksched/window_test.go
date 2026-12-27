@@ -47,7 +47,7 @@ func TestClosedWindowNeedsSourceUpdateAndKeepsRunningLifecycle(t *testing.T) {
 	})
 }
 
-func TestLeaseExtensionDoesNotRequeueClosedWindow(t *testing.T) {
+func TestSettingCutoffDoesNotRequeueClosedWindow(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		queued := 0
 		s := New(Config{Observe: func(e Event) {
@@ -56,18 +56,17 @@ func TestLeaseExtensionDoesNotRequeueClosedWindow(t *testing.T) {
 			}
 		}})
 		defer s.Close()
-		n := need(time.Minute, 10*time.Second)
-		n.WindowClosed = true
+		n := Need{ReadyBy: time.Now().Add(time.Minute), WindowClosed: true}
 		task, d, err := s.Schedule("closed", 1, nil, n)
 		if err != nil {
 			t.Fatal(err)
 		}
-		n.LeaseUntil = n.LeaseUntil.Add(10 * time.Second)
+		n.LeaseUntil = time.Now().Add(2 * time.Second)
 		if !d.Update(n) {
-			t.Fatal("live lease rejected")
+			t.Fatal("live demand rejected a fixed cutoff")
 		}
 		if err := task.Err(); err != context.Canceled || time.Now() != n.LeaseUntil {
-			t.Fatal("task did not expire at the extended deadline", err, time.Now())
+			t.Fatal("task did not expire at the fixed cutoff", err, time.Now())
 		}
 		if queued != 1 {
 			t.Fatalf("queued %d times for one closed window", queued)

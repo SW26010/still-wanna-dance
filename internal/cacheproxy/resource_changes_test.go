@@ -82,144 +82,112 @@ func demandPublicationLog(count *atomic.Int32) *slog.Logger {
 	})
 }
 
-func TestDownloadLeaseRenewalIgnoresOrdinaryReplans(t *testing.T) {
+func TestWaitingQueueNeedsOnlySourceEvents(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := testSessionServer(t, blocksched.Config{SoftLimit: 1})
-		// Span multiple renewal batches and a final individual update.
-		w, _ := futureGET(t, s, "content", 257)
-		start := time.Now()
-		plan, _, _ := w.plan(start)
-		var publications atomic.Int32
-		w.f.log = demandPublicationLog(&publications)
-		for block, use := range plan {
-			task, demand, err := s.scheduler.Schedule(fmt.Sprint("future-", block), rangeBlockSize,
-				func(context.Context, *blocksched.Progress) blocksched.Result { panic("future task executed") }, use.need)
-			if err != nil {
-				t.Fatal(err)
-			}
-			w.jobs[block] = &scheduledBlock{task: task, merged: demand, published: use.need}
+		if err := s.UpdatePrefetchQueue([]int64{1, 2, 3, 4}, false); err != nil {
+			t.Fatal(err)
 		}
-		for second := 1; second <= 35; second++ {
-			time.Sleep(time.Second)
-			plan, changed, active := w.plan(time.Now())
-			publications.Store(0)
-			if _, _, err := w.reconcile(plan, time.Now(), changed, active); err != nil {
-				t.Fatal(err)
-			}
-			want := 0
-			if second%10 == 0 {
-				want = len(plan)
-			}
-			if got := int(publications.Load()); got != want {
-				t.Errorf("at %ds published %d blocks, want %d", second, got, want)
-			}
-			for _, j := range w.jobs {
-				if j.published.LeaseUntil != start.Add(time.Duration(30+second/10*10)*time.Second) {
-					t.Fatalf("lease drifted between renewals at %ds: %v", second, j.published.LeaseUntil)
-				}
-			}
+		v := video{key: "queued", size: s.cfg.BlockSize, songID: "4"}
+		_, release := addTestDemand(t, s, s.queueDemandContext(context.Background(), "4"), v, false)
+		release() // The queue member owns the need after preparation returns.
+		w := testResourceSession(t, s, v)
+		now := time.Now()
+		plan, changed, active := w.plan(now)
+		recheck, retry, err := w.reconcile(plan, now, changed, active)
+		if err != nil || retry || !active || !recheck.IsZero() || w.jobs[0] == nil {
+			t.Fatal("stable queue should wait for a change", recheck, retry, active, err)
+		}
+		job := w.jobs[0]
+		if !job.published.WindowClosed || !job.published.LeaseUntil.IsZero() {
+			t.Fatal("unexpected waiting demand", job.published)
+		}
+		timer := time.NewTimer(time.Hour)
+		defer timer.Stop()
+		woke := make(chan struct{})
+		go func() {
+			w.waitForChanges(timer, changed, recheck)
+			close(woke)
+		}()
+		synctest.Wait()
+		time.Sleep(2 * time.Hour)
+		synctest.Wait()
+		assertNotification(t, woke, false)
+		assertNotification(t, job.task.Done(), false)
+
+		if err := s.UpdatePrefetchQueue(nil, true); err != nil {
+			t.Fatal(err)
+		}
+		<-woke
+		reconcileSession(t, w)
+		if err := job.task.Err(); !errors.Is(err, context.Canceled) {
+			t.Fatal("queue withdrawal did not release the waiting block", err)
 		}
 	})
 }
 
-func TestSessionRenewalKeepsIndependentChangesAndRecoversLostHandles(t *testing.T) {
+func TestSessionAppliesSourceChangesAndRecoversLostHandles(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := testSessionServer(t, blocksched.Config{SoftLimit: 1})
-		w, _ := futureGET(t, s, "content", 5)
-		start := time.Now()
-		plan, changed, active := w.plan(start)
-		if _, _, err := w.reconcile(plan, start, changed, active); err != nil {
-			t.Fatal(err)
-		}
-
-		time.Sleep(sourceRenewInterval)
+		w, _ := futureGET(t, s, "content", 4)
+		reconcileSession(t, w)
 		now := time.Now()
-		plan, changed, active = w.plan(now)
-		// One task survives the loss of its ordinary handle, another has
-		// already retired by the time the renewal reaches the scheduler.
-		shared := w.jobs[1].task
-		hold := shared.Add(blocksched.Need{ReadyBy: start.Add(2 * time.Hour), LeaseUntil: start.Add(time.Hour)})
-		w.jobs[1].merged.Close()
-		w.jobs[2].task.Close()
-		// A new rolling clock has the same displayed need-by at publication.
-		use := plan[3]
-		offset := use.need.ReadyBy.Sub(now)
-		use.need.ReadyBy = time.Time{}
-		use.need.Rolling = blocksched.RollingDeadline{Base: now, Offset: offset}
-		plan[3] = use
-		delete(plan, 4)
+		plan, changed, active := w.plan(now)
+		// One task survives the loss of its ordinary handle. Another has
+		// already retired when the new source clock is published.
+		shared := w.jobs[0].task
+		hold := shared.Add(blocksched.Need{ReadyBy: now.Add(2 * time.Hour)})
+		w.jobs[0].merged.Close()
+		w.jobs[1].task.Close()
+		for block := range plan {
+			use := plan[block]
+			use.need.Rolling = blocksched.RollingDeadline{Base: now, Offset: use.need.ReadyBy.Sub(now)}
+			use.need.ReadyBy = time.Time{}
+			plan[block] = use
+		}
+		delete(plan, 3)
 		if _, _, err := w.reconcile(plan, now, changed, active); err != nil {
 			t.Fatal(err)
 		}
 		hold.Close()
-		if w.capacity == nil || w.jobs[2].merged != nil {
-			t.Fatal("retired task reported a successful renewal")
+		if w.capacity == nil || w.jobs[1].merged != nil {
+			t.Fatal("retired task accepted a late update")
 		}
-		if err := w.jobs[4].task.Err(); err != context.Canceled || time.Now() != now {
-			t.Fatal("withdrawal delayed by renewal", err)
+		if err := w.jobs[3].task.Err(); err != context.Canceled {
+			t.Fatal("withdrawal did not end the task", err)
 		}
 		time.Sleep(time.Second)
-		if got := s.scheduler.TaskNeedBy(w.reads.Key(3)); got != time.Now().Add(offset) {
-			t.Fatal("changed clock treated as a lease extension", got)
-		}
-		// Waiting on one task's Err can advance the clock past the other's exit.
-		tasks := []*blocksched.Task{w.jobs[0].task, shared}
-		deadline := start.Add(40 * time.Second)
-		time.Sleep(time.Until(deadline) - time.Nanosecond)
-		synctest.Wait()
-		for block, task := range tasks {
-			select {
-			case <-task.Done():
-				t.Fatalf("block %d ended before lease expiry: %v", block, task.Err())
-			default:
-			}
-		}
-		time.Sleep(time.Nanosecond)
-		synctest.Wait()
-		for block, task := range tasks {
-			select {
-			case <-task.Done():
-				if err := task.Err(); err != context.Canceled {
-					t.Fatalf("block %d ended with %v at lease expiry", block, err)
-				}
-			default:
-				t.Fatalf("block %d still active at lease expiry", block)
+		for _, block := range []int64{0, 2} {
+			if got := s.scheduler.TaskNeedBy(w.reads.Key(block)); got != plan[block].need.ReadyAt(time.Now()) {
+				t.Fatal("source clock update was lost", block, got)
 			}
 		}
 	})
 }
 
-// Measure one confirmation of a stable rolling queue outside the window,
-// including projection and scheduler calls but excluding initial registration.
-func BenchmarkSessionLeaseRenewal(b *testing.B) {
-	for _, blocks := range []int64{64, 1024} {
-		b.Run(fmt.Sprint(blocks), func(b *testing.B) {
-			s := testSessionServer(b, blocksched.Config{SoftLimit: 16, GrowInterval: 250 * time.Millisecond})
-			v := video{key: "queued", size: blocks * s.cfg.BlockSize}
-			now := time.Now()
-			s.queueStart = now
-			s.prefetchSources = map[string]*queueSource{"1": {
-				startAt: now.Add(time.Hour), timing: estimateMediaTiming(v.size, 0),
-				use: useSpan{v.key, 0, blocks},
-			}}
-			w := testResourceSession(b, s, v)
-			confirm := func() {
-				if err := w.reapCompleted(); err != nil {
-					b.Fatal(err)
-				}
-				plan, changed, active := w.plan(now)
-				if _, retry, err := w.reconcile(plan, now, changed, active); err != nil || retry || len(w.jobs) != int(blocks) {
-					b.Fatal("unexpected session state", err, retry, len(w.jobs))
-				}
-			}
-			confirm()
-			b.ReportAllocs()
-			for b.Loop() {
-				now = now.Add(sourceRenewInterval)
-				confirm()
-			}
-		})
-	}
+func TestElapsedHandoffUpdateWithdrawsOpenEndedDemand(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := testSessionServer(t, blocksched.Config{SoftLimit: 1})
+		w, _ := futureGET(t, s, "content", 1)
+		reconcileSession(t, w)
+		task := w.jobs[0].task
+		at := time.Now()
+		plan, changed, active := w.plan(at)
+		use := plan[0]
+		use.need.WindowClosed = true
+		use.need.LeaseUntil = at.Add(handoffGrace)
+		use.nextExpiry = use.need.LeaseUntil
+		plan[0] = use
+
+		// The coordinator captured the handoff before its cutoff, but the
+		// scheduler processes the update after the entire handoff has elapsed.
+		time.Sleep(handoffGrace)
+		if _, _, err := w.reconcile(plan, at, changed, active); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		assertNotification(t, task.Done(), true)
+	})
 }
 
 func TestResourceSnapshotRejectsOnlyRelevantChanges(t *testing.T) {
@@ -353,7 +321,7 @@ func TestQueueResourceReplacementNotifiesBothIdentities(t *testing.T) {
 	})
 }
 
-func TestScheduledRenewalTimerSurvivesFrequentResourceEvents(t *testing.T) {
+func TestScheduledDemandIgnoresUnchangedResourceEvents(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := testSessionServer(t, blocksched.Config{SoftLimit: 1})
 		w, _ := futureGET(t, s, "content", 2)
@@ -367,21 +335,17 @@ func TestScheduledRenewalTimerSurvivesFrequentResourceEvents(t *testing.T) {
 		result := make(chan error, 1)
 		go func() { result <- s.publishScheduled(ctx, "", w.v, f) }()
 		synctest.Wait()
-		for second := 1; second <= 35; second++ {
-			time.Sleep(time.Second)
-			if second < 9 || second > 11 {
-				s.notifyResourceAvailability(w.v.key)
-			}
+		for range 3 {
+			time.Sleep(time.Minute)
+			s.notifyResourceAvailability(w.v.key)
 			synctest.Wait()
-			// Includes a quiet interval around the first renewal, then a
-			// continuous stream of events through the next two renewals.
-			if got, want := int(publications.Load()), 2*(1+second/10); got != want {
-				t.Fatalf("at %ds publications=%d, want %d", second, got, want)
+			if got := publications.Load(); got != 2 {
+				t.Fatalf("expected only the two initial block publications, got %d", got)
 			}
 		}
 		cancel()
 		if err := <-result; !errors.Is(err, context.Canceled) {
-			t.Fatal("coordinator failed during lease renewal", err)
+			t.Fatal("coordinator failed to stop on cancellation", err)
 		}
 	})
 }

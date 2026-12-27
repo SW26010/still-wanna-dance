@@ -32,7 +32,7 @@ func TestResourceDemandsExposeAllMissingBlocks(t *testing.T) {
 				defer release()
 			}
 			plan, _, _ := w.plan(now)
-			if len(plan) != 64 || plan[0].need.LeaseUntil.IsZero() {
+			if len(plan) != 64 || !plan[0].need.ActiveAt(now) {
 				t.Fatal("cold resource did not expose all missing blocks", len(plan))
 			}
 			w.f.ranges.done = map[int64]bool{0: true, 2: true, 63: true}
@@ -43,12 +43,12 @@ func TestResourceDemandsExposeAllMissingBlocks(t *testing.T) {
 			for block := int64(0); block < 64; block++ {
 				needs := plan[block]
 				if w.f.ranges.done[block] {
-					if !needs.need.LeaseUntil.IsZero() {
+					if needs.need != (blocksched.Need{}) {
 						t.Fatal("completed block retained", block)
 					}
 					continue
 				}
-				if needs.need.LeaseUntil.IsZero() {
+				if !needs.need.ActiveAt(now) {
 					t.Fatal("missing or duplicated source", block, needs)
 				}
 				if need := needs.need; need.ReadyBy.IsZero() != (kind == "batch") {

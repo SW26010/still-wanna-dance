@@ -83,7 +83,7 @@ func TestBlockingPromotionTracksOnlyLiveReadsAfterAdmission(t *testing.T) {
 	}
 }
 
-func TestRenewalRechecksCanceledReadBeforeCleanup(t *testing.T) {
+func TestDemandUpdateRechecksCanceledReadBeforeCleanup(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := New(Config{})
 		defer s.Close()
@@ -103,16 +103,16 @@ func TestRenewalRechecksCanceledReadBeforeCleanup(t *testing.T) {
 		end := reads.Wait(ctx, 0)
 		since, _ := p.BlockingPromotion()
 		cancel()
-		until := time.Now().Add(2 * time.Minute)
-		if since.IsZero() || !s.Renew([]*Demand{d}, until)[0] {
-			t.Fatal("missing promotion or rejected lease")
+		until := time.Now().Add(2 * time.Second)
+		if since.IsZero() || !d.Update(Need{LeaseUntil: until, WindowClosed: true}) {
+			t.Fatal("missing promotion or rejected handoff")
 		}
 		if since, _ := p.BlockingPromotion(); !since.IsZero() {
 			t.Fatal("canceled reader kept its promotion until cleanup")
 		}
 		end()
 		if err := task.Err(); err != context.Canceled || time.Now() != until {
-			t.Fatal("read cleanup disturbed the renewed lease", err, time.Now())
+			t.Fatal("read cleanup disturbed the handoff cutoff", err, time.Now())
 		}
 	})
 }

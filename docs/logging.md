@@ -155,7 +155,7 @@ WebUI、托盘、自动加速和退出清理沿用 `console_action_failed`、`tr
 | `network_calibration_finished` | 手动测速结束摘要：上游、阶段与原因、已准备视频数／总大小及实际下载字节；区分样本准备不足、取消和下载阶段结果，不记录签名地址或凭据 |
 | `network_calibration_local_songs_failed` | 测速未能读取本地歌曲或已有 URL 的原因；该轮只利用已取得的候选，不触发清单同步、不修复或重建本地数据库 |
 | `block_schedule`（Debug） | 块排队、开始、结束、期限退出、采样与开放数量变化；`event` / `reason` 说明事件和原因，`block_key` 标识块，附带活动数、开放量及期限等调度信息 |
-| `block_demand` / `block_demand_handoff`（Debug） | 单块有效需求及 GET／队列来源退出后的交接期限，用于核对需求、租约和本地保护边界 |
+| `block_demand` / `block_demand_handoff`（Debug） | 单块需求登记或变更时记录摘要，`lease_until` 为零值表示没有固定截止。GET／队首退出交接另记录块范围、退出时刻和固定到期时刻 |
 | `playback_timing` / `queue_playback_timing`（Debug） | GET 与队列使用媒体信息推算的播放时间；游戏起止时间由播放器事件记录 |
 
 上游失败沿用 `catalog_source_failed`、`playback_check_failed`、`cache_task_failed`，逐次尝试和转发细节见 Debug 的 `resource_route_attempt`、`block_retry`、`https_forward_failed`。有上游错误证据时补充以下字段，多条错误合并时取其中首个带阶段的错误。单次尝试结束后仍可能重试成功。

@@ -54,37 +54,51 @@ func TestIndependentLeasesAndLateUpdates(t *testing.T) {
 	})
 }
 
-func TestRenewOnlyExtendsLiveDemands(t *testing.T) {
+func TestDemandWithOptionalCutoff(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		s := New(Config{})
+		s := New(Config{MaxDemands: 2})
 		defer s.Close()
-		start := time.Now()
-		original := need(time.Hour, time.Second)
-		task, expired, err := s.Schedule("shared", 1, nil, original)
+		future := Need{ReadyBy: time.Now().Add(time.Hour)}
+		task, owner, err := s.Schedule("shared", 1, nil, future)
 		if err != nil {
 			t.Fatal(err)
 		}
-		closed := task.Add(need(2*time.Hour, time.Minute))
-		closed.Close()
-		live := task.Add(need(3*time.Hour, 2*time.Second))
-		other, longer, err := s.Schedule("other", 1, nil, need(time.Hour, 5*time.Second))
-		if err != nil {
-			t.Fatal(err)
+		time.Sleep(time.Minute)
+		if at := s.TaskNeedBy("shared"); at != future.ReadyBy {
+			t.Fatal("lost the open-ended demand while idle", at)
 		}
+		other := task.Add(future)
+		if !other.Accepted() || task.Add(future).Accepted() {
+			t.Fatal("open-ended demands must count toward capacity")
+		}
+		finite := future
+		finite.LeaseUntil = time.Now().Add(time.Second)
+		if !other.Update(finite) || !other.Update(future) {
+			t.Fatal("could not change the optional cutoff")
+		}
+		time.Sleep(2 * time.Second)
+		s.call(func(st *state) {
+			if len(st.expiry) != 0 || st.demandCount != 2 {
+				t.Error("removing the cutoff left an expiry entry or lost a demand")
+			}
+		})
+		finite.LeaseUntil = time.Now().Add(time.Second)
+		if !other.Update(finite) {
+			t.Fatal("open-ended demand lost at its former cutoff")
+		}
+		capacity := s.CapacityChanged()
 		time.Sleep(time.Second)
-		until := start.Add(4 * time.Second)
-		got := s.Renew([]*Demand{expired, live, closed, longer}, until)
-		if len(got) != 4 || got[0] || !got[1] || got[2] || got[3] {
-			t.Fatalf("renewed %v, want only the live shorter lease", got)
+		synctest.Wait()
+		select {
+		case <-capacity:
+		default:
+			t.Fatal("expiry did not notify demand capacity waiters while the shared task stayed live")
 		}
-		if at := s.TaskNeedBy("shared"); at != start.Add(3*time.Hour) {
-			t.Fatal("expired or withdrawn priority restored", at)
+		if other.Update(future) || !task.Add(future).Accepted() {
+			t.Fatal("expired handle was reused or capacity was not returned")
 		}
-		if err := task.Err(); err != context.Canceled || time.Now() != until {
-			t.Fatal("live demand did not expire independently", err, time.Now())
-		}
-		if err := other.Err(); err != context.Canceled || time.Now() != start.Add(5*time.Second) {
-			t.Fatal("longer lease was shortened", err, time.Now())
+		if owner.Update(Need{}) || task.Add(Need{}).Accepted() {
+			t.Fatal("empty demand passed through ordinary handles")
 		}
 	})
 }

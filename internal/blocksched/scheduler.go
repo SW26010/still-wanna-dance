@@ -1,5 +1,5 @@
 // Package blocksched schedules opaque pieces of work. Callers own
-// content identity and storage; the scheduler owns demand leases and execution.
+// content identity and storage; the scheduler owns demand handles and execution.
 package blocksched
 
 import (
@@ -17,6 +17,8 @@ var (
 )
 
 // ReadyBy and Rolling independently contribute to the earliest source need-by.
+// LeaseUntil is an optional source cutoff. Without it the demand lasts until
+// withdrawal or task completion. An empty Need denotes no ordinary demand.
 type Need struct {
 	ReadyBy, LeaseUntil time.Time
 	Rolling             RollingDeadline
@@ -29,22 +31,17 @@ type Need struct {
 	// WindowClosed keeps a valid source without admitting new work from it.
 	// Only a source update can reopen it; elapsed time cannot. Independent
 	// open contributions and actual reads still qualify, and running work
-	// keeps its normal lease lifecycle.
+	// can continue while a demand remains.
 	WindowClosed bool
 }
 
-// IsRenewalOf compares the published clocks, including both rolling fields.
-// Their evaluated deadlines can coincide now and diverge later.
-func (n Need) IsRenewalOf(previous Need) bool {
-	if !n.LeaseUntil.After(previous.LeaseUntil) {
-		return false
-	}
-	previous.LeaseUntil = n.LeaseUntil
-	return n == previous
+// ActiveAt reports whether this ordinary demand still contributes at now.
+func (n Need) ActiveAt(now time.Time) bool {
+	return n != (Need{}) && (n.LeaseUntil.IsZero() || n.LeaseUntil.After(now))
 }
 
 // priority is scheduler-owned. Callers can publish ordinary usage only;
-// actual local read waits supply Blocking independently of those leases.
+// actual local read waits supply Blocking independently of ordinary demand.
 type priority struct {
 	Need
 	Blocking  bool
@@ -228,22 +225,22 @@ func (d *Demand) Accepted() bool { return d.id != 0 }
 
 func (t *Task) Add(n Need) *Demand {
 	d := &Demand{task: t}
-	t.s.call(func(s *state) { d = s.add(t, n) })
+	t.s.call(func(s *state) { d = s.add(t, n, time.Now()) })
 	return d
 }
 
-func (s *state) add(t *Task, n Need) *Demand {
+func (s *state) add(t *Task, n Need, now time.Time) *Demand {
 	d := &Demand{task: t}
 	j := s.jobs[t.key]
-	if j == nil || j.task != t || j.retiring || s.demandCount >= s.cfg.MaxDemands || !n.LeaseUntil.After(time.Now()) {
+	if j == nil || j.task != t || j.retiring || s.demandCount >= s.cfg.MaxDemands || !n.ActiveAt(now) {
 		return d
 	}
 	s.sequence++
 	d.id = s.sequence
-	v := &lease{id: d.id, job: j, need: n, index: -1}
+	v := &lease{id: d.id, job: j, index: -1}
 	j.needs[d.id] = v
 	s.demandCount++
-	heap.Push(&s.expiry, v)
+	s.setNeed(v, n)
 	s.refresh(j)
 	return d
 }
@@ -252,45 +249,29 @@ func (s *state) add(t *Task, n Need) *Demand {
 func (d *Demand) Update(n Need) bool {
 	ok := false
 	d.task.s.call(func(s *state) {
-		if v := s.lookup(d); v != nil && n.LeaseUntil.After(time.Now()) {
-			s.update(v, n)
+		if v := s.lookup(d); v != nil && n.ActiveAt(time.Now()) {
+			s.setNeed(v, n)
+			s.refresh(v.job)
 			ok = true
 		}
 	})
 	return ok
 }
 
-func (s *state) update(v *lease, n Need) {
-	renewal := n.IsRenewalOf(v.need)
+func (s *state) setNeed(v *lease, n Need) {
+	previous := v.need.LeaseUntil
 	v.need = n
-	heap.Fix(&s.expiry, v.index)
-	// A reader's context can be canceled before its cleanup command arrives.
-	if !renewal || len(s.reads[v.job.task.key]) != 0 {
-		s.refresh(v.job)
+	if n.LeaseUntil.Equal(previous) {
+		return
 	}
-}
-
-// Renew extends live demands to a common horizon. Each result corresponds to
-// one handle; a rejected handle leaves the other renewals unaffected.
-func (s *Scheduler) Renew(demands []*Demand, until time.Time) []bool {
-	renewed := make([]bool, len(demands))
-	s.call(func(st *state) {
-		for i, d := range demands {
-			if d == nil || d.task == nil || d.task.s != s {
-				continue
-			}
-			// Check expiry at each handle, even if it was live at batch start.
-			v := st.lookup(d)
-			if v == nil || !until.After(v.need.LeaseUntil) {
-				continue
-			}
-			n := v.need
-			n.LeaseUntil = until
-			st.update(v, n)
-			renewed[i] = true
-		}
-	})
-	return renewed
+	switch {
+	case n.LeaseUntil.IsZero():
+		heap.Remove(&s.expiry, v.index)
+	case v.index < 0:
+		heap.Push(&s.expiry, v)
+	default:
+		heap.Fix(&s.expiry, v.index)
+	}
 }
 
 // Close withdraws this contribution. A late Update cannot recreate it.
@@ -420,13 +401,15 @@ func (s *state) lookup(d *Demand) *lease {
 		return nil
 	}
 	v := j.needs[d.id]
-	if v == nil || !v.need.LeaseUntil.After(time.Now()) {
+	if v == nil || !v.need.ActiveAt(time.Now()) {
 		return nil
 	}
 	return v
 }
 func (s *state) removeLease(v *lease) {
-	heap.Remove(&s.expiry, v.index)
+	if v.index >= 0 {
+		heap.Remove(&s.expiry, v.index)
+	}
 	delete(v.job.needs, v.id)
 	s.demandCount--
 	s.capacityAvailable()
@@ -434,20 +417,20 @@ func (s *state) removeLease(v *lease) {
 func (s *state) refresh(j *job) {
 	previous := j.need
 	n := Need{}
-	hasLease := false
+	hasDemand := false
 	var rolling map[time.Time]time.Duration
 	now := time.Now()
 	for _, v := range j.needs {
-		if !v.need.LeaseUntil.After(now) {
+		if !v.need.ActiveAt(now) {
 			continue
 		}
-		if hasLease && !n.WindowClosed && v.need.WindowClosed {
+		if hasDemand && !n.WindowClosed && v.need.WindowClosed {
 			continue
 		}
 		if n.WindowClosed && !v.need.WindowClosed {
 			n.ReadyBy, rolling = time.Time{}, nil
 		}
-		hasLease = true
+		hasDemand = true
 		n.WindowClosed = v.need.WindowClosed
 		if !v.need.WindowClosed && (v.need.Opportunistic || v.need.EarliestReady().IsZero()) {
 			if !n.Opportunistic || v.need.OpportunisticOrder < n.OpportunisticOrder {
@@ -485,7 +468,7 @@ func (s *state) refresh(j *job) {
 		}
 		return
 	}
-	if !hasLease && !p.Blocking {
+	if !hasDemand && !p.Blocking {
 		s.emit("retired", "no_demand", j)
 		s.retire(j, context.Canceled)
 		return
@@ -495,7 +478,7 @@ func (s *state) refresh(j *job) {
 	}
 	s.ready.set(j, p.Blocking || !p.WindowClosed && !p.ReadyBy.IsZero())
 	s.untimed.set(j, !p.Blocking && p.Opportunistic)
-	if !wasQueued {
+	if !wasQueued && (previous != p || rollingChanged) {
 		s.emit("queued", "demand", j)
 	}
 }
@@ -594,9 +577,8 @@ func (s *state) dispatch(now time.Time) {
 
 func (s *state) expireLeases(now time.Time) {
 	for len(s.expiry) > 0 && !s.expiry[0].need.LeaseUntil.After(now) {
-		v := heap.Pop(&s.expiry).(*lease)
-		delete(v.job.needs, v.id)
-		s.demandCount--
+		v := s.expiry[0]
+		s.removeLease(v)
 		s.emit("expired", "lease", v.job)
 		s.refresh(v.job)
 	}

@@ -8,6 +8,8 @@
 
 第 72 节的 `E + 2 秒 / N + 2 秒` 是当时策略，已被文件末尾 2026-11-13 的统一交接取代：原 N 不变、关闭普通启动资格，创建事件选定范围与有效期。更早队首 20 秒／N+5 秒及各次游戏结果保留其历史适用范围。
 
+历史版本曾每 10 秒续签普通下载需求的 30 秒租约，相关测试与性能记录只适用于当时的实现。现行[来源生命周期](../download-resource-design.md#1-实时块需求的整合与动态维护)由主动撤销和业务截止控制。
+
 下文根据 GET 估算队首时刻以及队列准备按 `need-by + 30 秒` 到期的记录属于旧实现。现行队列使用[正式播放时钟和滚动准备窗口](../download-resource-design.md#队列预计使用时间)。
 
 ## 1. 独立调度核心
@@ -1181,3 +1183,9 @@ Go 1.27.3、Windows amd64；全部 Go 检查沿用临时目录及依赖补丁入
 临时日志文件验证开播、同步校准和日志截断会更新队首时刻。虚拟时钟验证正式播放自然结束后队首随当前时间滚动，并在旧 GET 保持活跃时让同一次预下载等待正文 75 秒后完成。已准备歌曲的缺块重取沿用原队列成员和使用范围。定向测试及六项竞态检查通过，覆盖调度和保护通知、固定队首交接与退出。验证使用受控日志和 HTTP，未运行 VRC。[日志回归](../../internal/cacheproxy/formal_playback_test.go) · [队列计时回归](../../internal/cacheproxy/queue_timing_test.go) · [自动重取回归](../../internal/cacheproxy/queue_reentry_test.go)
 
 普通 Windows 用户环境下，cacheproxy、blocksched、Console 和 vrclog 整包通过。沙箱首轮的 junction 创建及配置文件重命名失败，在普通用户环境复跑通过。
+
+## 2026-12-27 普通块需求随来源撤销
+
+虚拟时钟推进两小时后，远期队列块仍持有原需求，协调器一直等到离队通知才醒来并释放任务。另一个用例让交接在发布途中到期，确认迟到的更新也会撤销此前没有固定截止的需求。共享块上的短期贡献到期时，即使任务仍由另一份需求持有，等待方也会收到需求名额释放通知。这些时序通过了 Windows 竞态检查。[队列等待与交接](../../internal/cacheproxy/resource_changes_test.go) · [共享需求与容量](../../internal/blocksched/scheduler_test.go)
+
+Windows 的 `cacheproxy` 与 `blocksched` 整包通过。缓存包在可创建测试数据库的独立临时目录运行，首轮在 `TestCompleteDownloadKeepsSnapshotWhileWaitingToPublish` 中看到一个尚未删除的完整临时块，第二轮整包通过。该用例在正式文件发布后立即检查目录，后台回收可仍在执行。改动前的 `fa35b45c` 单独复跑 50 次有 3 次在同一断言失败，另一批 200 次均通过。两个真实存储用例的单独竞态复测受 Windows 临时目录权限限制。[发布快照用例](../../internal/cacheproxy/publication_admission_test.go)

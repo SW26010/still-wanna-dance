@@ -10,10 +10,10 @@ import (
 	"still-wanna-dance/internal/blocksched"
 )
 
-func assertUsageWithdrawn(t *testing.T, j *scheduledBlock) {
+func assertUsageWithdrawn(t *testing.T, j *scheduledBlock, nextCheck time.Time) {
 	t.Helper()
-	if j.merged != nil || !j.nextExpiry.IsZero() {
-		t.Fatal("expired source retained its ordinary contribution", j.nextExpiry)
+	if j.merged != nil || !nextCheck.IsZero() {
+		t.Fatal("withdrawn source kept a demand or scheduled another check", nextCheck)
 	}
 	synctest.Wait()
 	select {
@@ -47,17 +47,17 @@ func registerQueueResource(t *testing.T, s *Server, song, key string) {
 	t.Cleanup(release)
 }
 
-func reconcileSession(t *testing.T, w *downloadSession) {
+func reconcileSession(t *testing.T, w *downloadSession) time.Time {
 	t.Helper()
 	for {
 		now := time.Now()
 		plan, changed, active := w.plan(now)
-		_, retry, err := w.reconcile(plan, now, changed, active)
+		nextCheck, retry, err := w.reconcile(plan, now, changed, active)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if !retry {
-			return
+			return nextCheck
 		}
 	}
 }
@@ -72,14 +72,14 @@ func TestQueueReorderUsesOneTimeBase(t *testing.T) {
 		registerQueueResource(t, s, "2", w.v.key)
 		registerQueueResource(t, s, "3", w.v.key)
 		reconcileSession(t, w)
-		for i := 0; i < 7; i++ {
-			time.Sleep(10 * time.Second)
-			reconcileSession(t, w) // Keep the live sources' leases renewed.
-		}
-		time.Sleep(5 * time.Second)
+		original := w.jobs[0].merged
+		time.Sleep(75 * time.Second)
 		s.UpdatePrefetchQueue([]int64{2, 1, 3}, false)
 		reconcileSession(t, w)
 		j := w.jobs[0]
+		if j.merged != original {
+			t.Fatal("unchanged membership lost its handle while waiting")
+		}
 		if got := j.published.ReadyAt(time.Now()); got != base {
 			t.Fatalf("new head lost priority: earliest=%v want=%v", got, base)
 		}
@@ -126,22 +126,22 @@ func TestCoalescedQueueChangesPreserveWithdrawalSource(t *testing.T) {
 				s.UpdatePrefetchQueue([]int64{1}, false)
 				removedAt := time.Now()
 				time.Sleep(tc.delay) // No coordinator observation of the intermediate state.
-				reconcileSession(t, w)
+				nextCheck := reconcileSession(t, w)
 				j := w.jobs[0]
 				if tc.handoff {
-					if j.retiring || !j.nextExpiry.Equal(removedAt.Add(2*time.Second)) {
-						t.Fatalf("missing/freshened handoff: retiring=%v expiry=%v", j.retiring, j.nextExpiry)
+					until := removedAt.Add(handoffGrace)
+					if j.retiring || !nextCheck.Equal(until) || !j.published.LeaseUntil.Equal(until) {
+						t.Fatalf("missing/freshened handoff: retiring=%v next=%v expiry=%v want=%v", j.retiring, nextCheck, j.published.LeaseUntil, until)
 					}
 					// Preserve the removed head's actual deadline, even if past.
 					if !j.published.WindowClosed || !j.published.ReadyBy.Equal(source.readyBy(0, rangeBlockSize)) {
 						t.Fatal("handoff used the stale ordinary-queue deadline", j.published.ReadyBy)
 					}
-					reconcileSession(t, w)
-					if !j.nextExpiry.Equal(removedAt.Add(2 * time.Second)) {
+					if nextCheck = reconcileSession(t, w); !nextCheck.Equal(until) || !j.published.LeaseUntil.Equal(until) {
 						t.Fatal("withdrawal was replayed or renewed")
 					}
 				} else {
-					assertUsageWithdrawn(t, j)
+					assertUsageWithdrawn(t, j, nextCheck)
 				}
 			})
 		})

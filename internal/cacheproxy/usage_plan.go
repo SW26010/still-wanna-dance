@@ -28,13 +28,16 @@ func (s *Server) visitUseLocked(scope useSpan, now time.Time, visit func(useBloc
 			if clock != nil {
 				ready = clock.ready(block * s.cfg.BlockSize)
 			}
-			lease := until
+			expires := until
 			if source.kind == "formal" {
-				lease = earlier(lease, ready.Add(time.Nanosecond))
+				expires = ready.Add(time.Nanosecond)
 			} else if source.kind == "queue" && rollingBase.IsZero() {
-				lease = earlier(lease, sourceDeadline(ready))
+				expires = sourceDeadline(ready)
 			}
-			p := plannedNeed{need: blocksched.Need{ReadyBy: ready, LeaseUntil: lease, WindowClosed: closed, OpportunisticOrder: order}}
+			p := plannedNeed{need: blocksched.Need{
+				ReadyBy: ready, LeaseUntil: expires, WindowClosed: closed,
+				Opportunistic: clock == nil && !closed, OpportunisticOrder: order,
+			}}
 			if !rollingBase.IsZero() {
 				offset := ready.Sub(rollingBase)
 				p.need.ReadyBy = time.Time{}
@@ -49,21 +52,21 @@ func (s *Server) visitUseLocked(scope useSpan, now time.Time, visit func(useBloc
 			continue // Queue ownership outlives its preparation waiter.
 		}
 		kind := "batch"
-		until := now.Add(sourceLease)
+		var until time.Time
 		if d.playback {
 			kind = "get"
 			// Until attachment, an expired missing prefix disqualifies this
 			// GET's whole span from downloads, while local delivery stays live.
 			if d.flight == nil && d.clock != nil && sourceExpired(d.clock.ready(d.firstBlock*s.cfg.BlockSize), now) {
 				if at := s.missingDeadline(d.useSpan(), *d.clock, s.firstMissingLocal); !at.IsZero() && !at.After(now) {
-					until = time.Time{}
+					until = at
 				}
 			}
 		}
 		add(d.useSpan(), blockSource{kind, d}, d.clock, until, false, time.Time{}, d.preparationOrder)
 	}
 	if p := s.formal; p != nil && p.use.first < p.use.last {
-		add(p.use, blockSource{"formal", p}, &p.clock, now.Add(sourceLease), false, time.Time{}, 0)
+		add(p.use, blockSource{"formal", p}, &p.clock, time.Time{}, false, time.Time{}, 0)
 	}
 	rollingBase := s.queueStart
 	if s.queueSchedule == queueFixed {
@@ -74,7 +77,7 @@ func (s *Server) visitUseLocked(scope useSpan, now time.Time, visit func(useBloc
 			continue
 		}
 		clock := q.clock()
-		add(q.use, blockSource{"queue", q}, &clock, now.Add(sourceLease), now.Before(s.queueWaitUntil), rollingBase, 0)
+		add(q.use, blockSource{"queue", q}, &clock, time.Time{}, now.Before(s.queueWaitUntil), rollingBase, 0)
 	}
 	for _, h := range s.useHandoffs {
 		add(h.span, blockSource{"handoff", h}, &h.clock, h.until, true, time.Time{}, 0)

@@ -44,13 +44,13 @@ VRChat 日志目录默认按当前 Windows 用户自动读取 `AppData/LocalLow/
 
 通常按队首时钟滚动，切歌等待新正式时钟时留队成员可沿用旧的绝对排期。成员变化立即生效，下载与本地保护共用同一排期。规则见[队列预计使用时间](download-resource-design.md#队列预计使用时间)，元数据缺失和版本匹配见[并发说明](download-concurrency.md)。
 
-2026-10-15 起使用[全局块调度](download-concurrency.md)。队列控制器按完整队列顺序和块需求容量有序接入。资源层按房间播放时钟和队列位置推导 ReadyBy，调度器按实际 Blocking、期限和独立租约分配执行能力；不再使用视频 P0～P4 或后台视频席位抢占。Blocking 绕过启动窗口、缓增与普通额度，但计入总在途数。普通有限期限块按[准备窗口的入窗规则](download-resource-design.md#准备窗口的入窗规则)取得资格，再在总在途数低于开放额度时按实际 need-by 启动。有可启动积压且额度满才逐路增开；可启动积压包括已入窗任务和允许提前执行的独立补齐需求，不再反推目标并发；期限、来源或 Blocking 变化不暂停仍有有效需求的在途下载。
+2026-10-15 起使用[全局块调度](download-concurrency.md)。队列控制器按完整队列顺序和块需求容量有序接入。资源层按房间播放时钟和队列位置推导 ReadyBy，调度器按实际 Blocking、期限和来源的有效需求分配执行能力；不再使用视频 P0～P4 或后台视频席位抢占。Blocking 绕过启动窗口、缓增与普通额度，但计入总在途数。普通有限期限块按[准备窗口的入窗规则](download-resource-design.md#准备窗口的入窗规则)取得资格，再在总在途数低于开放额度时按实际 need-by 启动。有可启动积压且额度满才逐路增开；可启动积压包括已入窗任务和允许提前执行的独立补齐需求，不再反推目标并发；期限、来源或 Blocking 变化不暂停仍有有效需求的在途下载。
 
 队首消失会在来源管理内原子转移尚未结束的完整使用范围，包含已下载块，交接至真实退出 E+2 秒，原 ReadyBy 不变，并关闭普通启动资格；普通队列删除直接撤销。队首与普通队列互换只更新原来源的属性，不创建交接。队列删除后重加或重置会换用新标识，旧的地址解析结果不能重新登记为新队列来源。
 
 **播放器能直接接手还没下完的歌。** 播放 GET 按自己的范围登记，复用队列已准备的块和仍在途的下载。[1 Mbps 限速实测](acceptance/live-acceptance-20261028-01.md#逐项结果)中，从 SWD 撤销队首来源到收到正式播放的 Range 请求只隔了 **125 毫秒**。预加载和两个前台读者共享同一个下载任务，切歌时音画正常。
 
-文件保留层不再维护队列专属保护；完整文件回收与手动删除均检查统一的块保护。关闭引擎立即取消所有执行和租约，等待正文/写盘清理；不提供跨重启断点续传。旧等级日志按原版本解释，新调度可通过 block_schedule 事件检查块身份、Blocking、ReadyBy、放行/结束原因、active/open、block_time_ms/prepare_ahead_ms，以及 started 的 overdue（start_urgent 已移除）；不再输出 target/supply。通过 block_demand 与 block_demand_handoff 检查来源汇总和交接转换；常规任务日志继续区分完成、失败与取消。
+文件保留层不再维护队列专属保护；完整文件回收与手动删除均检查统一的块保护。关闭引擎立即撤销需求并取消所有执行，等待正文/写盘清理；不提供跨重启断点续传。旧等级日志按原版本解释，新调度可通过 block_schedule 事件检查块身份、Blocking、ReadyBy、放行/结束原因、active/open、block_time_ms/prepare_ahead_ms，以及 started 的 overdue（start_urgent 已移除）；不再输出 target/supply。通过 block_demand 与 block_demand_handoff 检查来源汇总和交接转换；常规任务日志继续区分完成、失败与取消。
 
 队列使用同一个「提前准备时间」确定本地保护和普通下载的入窗边界。详见[交接规则](download-resource-design.md#常规播放交接与同块需求重新接入)、[两秒交接覆盖的请求](validation/architecture-ablation.md#两秒交接覆盖了哪些请求)和[块调度验证记录](validation/block-scheduler-validation.md)。
 

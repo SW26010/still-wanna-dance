@@ -70,18 +70,25 @@ func earlier(a, b time.Time) time.Time {
 }
 
 func mergeUse(a, b blockUse) blockUse {
-	if b.need != (blocksched.Need{}) {
-		// Closed sources contribute their clock only until an open source exists.
-		if a.need == (blocksched.Need{}) || a.need.WindowClosed && !b.need.WindowClosed {
-			a.need.ReadyBy = b.need.ReadyBy
-			a.need.Rolling = b.need.Rolling
-			a.need.WindowClosed = b.need.WindowClosed
-		} else if a.need.WindowClosed == b.need.WindowClosed {
-			a.need.ReadyBy = earlier(a.need.ReadyBy, b.need.ReadyBy)
-			// Queue contributions share the same origin within this plan.
-			if d := b.need.Rolling; !d.Base.IsZero() && (a.need.Rolling.Base.IsZero() || d.Offset < a.need.Rolling.Offset) {
-				a.need.Rolling = d
-			}
+	a.nextExpiry = earlier(a.nextExpiry, b.nextExpiry)
+	a.protectAt = earlier(a.protectAt, b.protectAt)
+	if b.need == (blocksched.Need{}) {
+		return a
+	}
+	if a.need == (blocksched.Need{}) {
+		a.need = b.need
+		return a
+	}
+	// Closed sources contribute their clock only until an open source exists.
+	if a.need.WindowClosed && !b.need.WindowClosed {
+		a.need.ReadyBy = b.need.ReadyBy
+		a.need.Rolling = b.need.Rolling
+		a.need.WindowClosed = false
+	} else if a.need.WindowClosed == b.need.WindowClosed {
+		a.need.ReadyBy = earlier(a.need.ReadyBy, b.need.ReadyBy)
+		// Queue contributions share the same origin within this plan.
+		if d := b.need.Rolling; !d.Base.IsZero() && (a.need.Rolling.Base.IsZero() || d.Offset < a.need.Rolling.Offset) {
+			a.need.Rolling = d
 		}
 	}
 	// Early admission and its order are independent of the finite deadline.
@@ -92,9 +99,12 @@ func mergeUse(a, b blockUse) blockUse {
 		}
 		a.need.Opportunistic = true
 	}
-	a.need.LeaseUntil = maxTime(a.need.LeaseUntil, b.need.LeaseUntil)
-	a.nextExpiry = earlier(a.nextExpiry, b.nextExpiry)
-	a.protectAt = earlier(a.protectAt, b.protectAt)
+	// The merged handle can expire only when every contributing need expires.
+	if b.need.LeaseUntil.IsZero() {
+		a.need.LeaseUntil = time.Time{}
+	} else if !a.need.LeaseUntil.IsZero() {
+		a.need.LeaseUntil = maxTime(a.need.LeaseUntil, b.need.LeaseUntil)
+	}
 	return a
 }
 
@@ -102,26 +112,23 @@ func (p plannedNeed) use(now time.Time, ahead time.Duration) blockUse {
 	// The registry retains local protection until it processes withdrawal,
 	// including a fixed handoff whose ordinary download window is closed.
 	result := blockUse{protectAt: p.need.WindowAt(ahead)}
-	if !p.need.LeaseUntil.After(now) || sourceExpired(p.need.ReadyBy, now) {
+	if !p.need.ActiveAt(now) || sourceExpired(p.need.ReadyBy, now) {
 		return result // Registered usage can still protect local data.
 	}
 	result.need = p.need
 	result.need.Opportunistic = !p.need.WindowClosed && (p.need.Opportunistic || p.need.EarliestReady().IsZero())
-	result.nextExpiry = p.need.LeaseUntil
-	if p.need.WindowClosed {
-		result.nextExpiry = earlier(result.nextExpiry, sourceDeadline(p.need.ReadyBy))
-	}
+	result.nextExpiry = earlier(p.need.LeaseUntil, sourceDeadline(p.need.ReadyBy))
 	return result
 }
 
-func (w *downloadSession) logDemand(block int64, j *scheduledBlock) {
+func (w *downloadSession) logDemand(block int64, use blockUse) {
 	if w.f.log == nil || !w.f.log.Enabled(w.ctx, slog.LevelDebug) {
 		return
 	}
 	w.f.log.Debug("块需求已更新", "event_name", "block_demand", "block", block,
-		"opportunistic", j.published.Opportunistic, "opportunistic_order", j.published.OpportunisticOrder,
-		"window_closed", j.published.WindowClosed, "ready_by", j.published.ReadyAt(time.Now()),
-		"lease_until", j.published.LeaseUntil, "next_expiry", j.nextExpiry)
+		"opportunistic", use.need.Opportunistic, "opportunistic_order", use.need.OpportunisticOrder,
+		"window_closed", use.need.WindowClosed, "ready_by", use.need.ReadyAt(time.Now()),
+		"lease_until", use.need.LeaseUntil, "next_expiry", use.nextExpiry)
 }
 
 func (s demandSource) String() string {

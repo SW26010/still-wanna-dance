@@ -19,7 +19,7 @@ func TestAggregatePreservesIndependentUntimedDemand(t *testing.T) {
 	get, batch := blockSource{"get", 1}, blockSource{"batch", 2}
 	ready := now.Add(time.Hour)
 	sources := map[blockSource]plannedNeed{
-		get:   {need: blocksched.Need{ReadyBy: ready, LeaseUntil: now.Add(time.Hour)}},
+		get:   {need: blocksched.Need{ReadyBy: ready}},
 		batch: {need: blocksched.Need{LeaseUntil: now.Add(time.Second)}},
 	}
 	summary := aggregateUse(sources, now)
@@ -27,14 +27,17 @@ func TestAggregatePreservesIndependentUntimedDemand(t *testing.T) {
 	if !n.Opportunistic || n.ReadyBy != ready || summary.nextExpiry != now.Add(time.Second) {
 		t.Fatal("mixed summary", n, summary.nextExpiry)
 	}
-	if n = aggregateUse(sources, now.Add(time.Second)).need; n.Opportunistic || n.ReadyBy != ready {
-		t.Fatal("expired batch retained early admission", n)
+	summary = aggregateUse(sources, now.Add(time.Second))
+	if summary.need.Opportunistic || summary.need.ReadyBy != ready || !summary.need.LeaseUntil.IsZero() || summary.nextExpiry != sourceDeadline(ready) {
+		t.Fatal("remaining GET lost its clock or kept early admission", summary)
+	}
+	if atDeadline := aggregateUse(sources, summary.nextExpiry); atDeadline.need != (blocksched.Need{}) || !atDeadline.nextExpiry.IsZero() {
+		t.Fatal("expired GET still contributed download work", atDeadline)
 	}
 	delete(sources, batch)
 	if n = aggregateUse(sources, now).need; n.Opportunistic || n.ReadyBy != ready {
 		t.Fatal("withdrawn batch retained early admission", n)
 	}
-
 }
 
 func TestBatchCompletesFutureTailSharedWithGET(t *testing.T) {

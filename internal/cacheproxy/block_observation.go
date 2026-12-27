@@ -49,7 +49,7 @@ type BlockSourceView struct {
 	Position int    `json:"position"`
 	NeedBy   int64  `json:"needBy"`
 	BlockRollingTime
-	ExpiresAt    int64 `json:"expiresAt"` // fixed handoff expiry only, not a synthetic lease renewal
+	ExpiresAt    int64 `json:"expiresAt"` // Fixed handoff expiry.
 	WindowClosed bool  `json:"windowClosed"`
 }
 
@@ -435,10 +435,10 @@ type observedSource struct {
 	gameSongID string
 }
 type observedNeed struct {
-	block, source int
-	ready, lease  time.Time
-	rollingOffset time.Duration
-	windowClosed  bool
+	block, source  int
+	ready, expires time.Time
+	rollingOffset  time.Duration
+	windowClosed   bool
 }
 type observedBlock struct {
 	id               useBlockID
@@ -730,7 +730,7 @@ func (o *blockObserver) capture(previous *BlockSnapshot) (*BlockSnapshot, time.T
 				need := input.needs[i]
 				source := &input.sources[need.source]
 				p := source.plan
-				p.need.ReadyBy, p.need.LeaseUntil = need.ready, need.lease
+				p.need.ReadyBy, p.need.LeaseUntil = need.ready, need.expires
 				p.need.Rolling.Offset, p.need.WindowClosed = need.rollingOffset, need.windowClosed
 				contribution := p.use(now, ahead)
 				use = mergeUse(use, contribution)

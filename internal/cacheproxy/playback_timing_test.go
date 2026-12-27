@@ -127,7 +127,7 @@ func TestPlaybackDeadlinesStayAtRequestArrival(t *testing.T) {
 		check := func(block int64, want time.Time) {
 			t.Helper()
 			plan, _, _ := w.plan(time.Now())
-			if plan[block].need.LeaseUntil.IsZero() {
+			if !plan[block].need.ActiveAt(time.Now()) {
 				t.Fatal("missing block", block)
 			}
 			if p := plan[block]; p.need.ReadyBy != want {
@@ -135,7 +135,7 @@ func TestPlaybackDeadlinesStayAtRequestArrival(t *testing.T) {
 			}
 		}
 		plan, _, _ := w.plan(time.Now())
-		if !plan[0].need.LeaseUntil.IsZero() {
+		if plan[0].need.ActiveAt(time.Now()) {
 			t.Fatal("GET created a deadline before its range")
 		}
 		check(8, at)

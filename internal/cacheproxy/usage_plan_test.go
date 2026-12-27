@@ -127,7 +127,7 @@ func TestUsageHandoffIncludesReadableRemainderWithoutDownloadPlanning(t *testing
 				}
 			}
 			plan, _, _ := w.plan(now)
-			if len(plan) != 17 || !plan[1].need.LeaseUntil.IsZero() || !plan[2].need.LeaseUntil.IsZero() {
+			if len(plan) != 17 || plan[1].need != (blocksched.Need{}) || plan[2].need != (blocksched.Need{}) {
 				t.Fatal("download adapter scheduled already readable handoff blocks", len(plan))
 			}
 			synctest.Wait()

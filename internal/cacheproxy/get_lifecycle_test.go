@@ -32,27 +32,26 @@ func TestGETWithdrawalTimeSurvivesDelayedReconciliation(t *testing.T) {
 					cancel()
 					release() // Repeated cleanup must not reset the withdrawal time.
 					synctest.Wait()
-					reconcileSession(t, w)
+					nextCheck := reconcileSession(t, w)
 					j := w.jobs[0]
 					if delay >= handoffGrace {
-						assertUsageWithdrawn(t, j)
+						assertUsageWithdrawn(t, j, nextCheck)
 						return
 					}
 					until := removedAt.Add(handoffGrace)
-					if j.retiring || !j.nextExpiry.Equal(until) {
-						t.Fatalf("GET handoff slid with processing: retiring=%v expiry=%v want=%v", j.retiring, j.nextExpiry, until)
+					if j.retiring || !nextCheck.Equal(until) || !j.published.LeaseUntil.Equal(until) {
+						t.Fatalf("GET handoff slid with processing: retiring=%v next=%v expiry=%v want=%v", j.retiring, nextCheck, j.published.LeaseUntil, until)
 					}
 					h := j.published
 					if !h.WindowClosed || !h.ReadyBy.Equal(ready) {
 						t.Fatal("handoff used processing time instead of the original clock", h)
 					}
-					reconcileSession(t, w)
-					if j.published != h {
+					if nextCheck = reconcileSession(t, w); !nextCheck.Equal(until) || j.published != h {
 						t.Fatal("withdrawal replayed or renewed its handoff")
 					}
 					time.Sleep(time.Until(until))
-					reconcileSession(t, w)
-					assertUsageWithdrawn(t, j)
+					nextCheck = reconcileSession(t, w)
+					assertUsageWithdrawn(t, j, nextCheck)
 				})
 			})
 		}

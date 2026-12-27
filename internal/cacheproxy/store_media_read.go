@@ -107,5 +107,8 @@ func (s *Store) resourceLabels(ctx context.Context, missing []resourceLabelLooku
 			result[key] = v
 		}
 	}
+	if rows.Err() != nil {
+		return nil
+	}
 	return result
 }

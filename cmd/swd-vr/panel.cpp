@@ -287,6 +287,7 @@ PageResult runPage(Dashboard &dash, HWND h, const std::wstring &url, uint64_t &k
     check_hresult(web->Navigate(url.c_str()));
     auto ext = web.as<ICoreWebView2_3>();
     com_ptr<ID3D11Texture2D> target;
+    HANDLE sharedHandle{}; // Borrowed from the texture. Do not call CloseHandle.
     auto summary = [&]() {
         report("info steamvr_summary SteamVR面板本次显示统计 elapsed_ms=%llu frames=%d clicks=%u wheels=%u",
                GetTickCount64()-shown, dash.submits, pointer.clicks, pointer.wheels);
@@ -318,13 +319,17 @@ PageResult runPage(Dashboard &dash, HWND h, const std::wstring &url, uint64_t &k
             src->GetDesc(&desc);
             if (desc.Width != 1280 || desc.Height != 800 || desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM)
                 throw std::runtime_error("unexpected capture format");
-            desc.MiscFlags = 0;
+            desc.MiscFlags = D3D11_RESOURCE_MISC_SHARED;
             desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
             check_hresult(dev->CreateTexture2D(&desc, nullptr, target.put()));
+            check_hresult(target.as<IDXGIResource>()->GetSharedHandle(&sharedHandle));
+            if (!sharedHandle)
+                throw std::runtime_error("missing shared texture handle");
         }
         ctx->CopyResource(target.get(), src.get());
+        ctx->Flush();
         stage = "submit";
-        dash.submit(target.get());
+        dash.submit(target.get(), sharedHandle);
         if (dash.submits == 1)
             report("info steamvr_first_frame SteamVR首帧已提交 width=1280 height=800 elapsed_ms=%llu", GetTickCount64()-shown);
         frame.Close();

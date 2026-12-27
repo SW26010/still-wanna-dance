@@ -78,9 +78,9 @@ struct Dashboard
             visible = false;
         return true;
     }
-    void submit(ID3D11Texture2D *gpu)
+    void submit(ID3D11Texture2D *gpu, HANDLE sharedHandle)
     {
-        vr::Texture_t tex{gpu, vr::TextureType_DirectX, vr::ColorSpace_Gamma};
+        vr::Texture_t tex{sharedHandle, vr::TextureType_DXGISharedHandle, vr::ColorSpace_Gamma};
         check(o->SetOverlayTexture(panel, &tex));
         boundTexture.copy_from(gpu);
         submits++;

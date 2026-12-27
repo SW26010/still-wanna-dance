@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"still-wanna-dance/internal/catalogmeta"
@@ -40,25 +41,50 @@ func (s *Store) SyncCatalog(ctx context.Context, c Catalog) (resultErr error) {
 		if _, err = tx.ExecContext(ctx, "DELETE FROM catalog_members"); err != nil {
 			return err
 		}
-		columns := strings.Split(songColumns, ",")
-		assignments := make([]string, 0, len(columns)-1)
-		for _, col := range columns[1:] {
-			assignments = append(assignments, col+"=excluded."+col)
-		}
-		query := "INSERT INTO songs(" + songColumns + ") VALUES (" + strings.TrimSuffix(strings.Repeat("?,", len(columns)), ",") + ") ON CONFLICT(id) DO UPDATE SET " + strings.Join(assignments, ",")
-		for _, song := range c.Songs {
-			_, err = tx.ExecContext(ctx, query, song.ID, song.Name, song.Artist, song.Dancer, song.PlayerCount, song.Volume, song.Start, song.End, song.Flip, song.DoubleWidth, song.SkipRandom, song.DisablePublic, song.RPE, song.Major, song.GroupName, nullableJSON(song.Tags), nullableJSON(song.ShaderMotion))
-			if err != nil {
-				return err
-			}
-			if _, err = tx.ExecContext(ctx, "INSERT INTO catalog_members(song_id) VALUES (?)", song.ID); err != nil {
-				return err
-			}
+		if err := writeCatalogSongs(ctx, tx, c.Songs); err != nil {
+			return err
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO catalog_state(catalog_key,revision,source) VALUES ('songs_list',?,?)
  ON CONFLICT(catalog_key) DO UPDATE SET revision=excluded.revision,source=excluded.source`, c.Revision, UdonCatalogURL)
 		return err
 	})
+}
+
+// Batch the statements, keeping all songs and memberships in the caller's transaction.
+func writeCatalogSongs(ctx context.Context, tx *sql.Tx, songs []CatalogSong) error {
+	const batchSize = 32
+	columns := strings.Split(songColumns, ",")
+	assignments := make([]string, 0, len(columns)-1)
+	for _, col := range columns[1:] {
+		assignments = append(assignments, col+"=excluded."+col)
+	}
+	row := "(" + strings.Repeat("?,", len(columns)-1) + "?)"
+	var upsert, members string
+	ids := make([]any, 0, min(batchSize, len(songs)))
+	args := make([]any, 0, cap(ids)*len(columns))
+	for batch := range slices.Chunk(songs, batchSize) {
+		// Only the last batch can need a different number of placeholders.
+		if len(batch) != len(ids) {
+			ids = ids[:len(batch)]
+			upsert = "INSERT INTO songs(" + songColumns + ") VALUES " + strings.TrimSuffix(strings.Repeat(row+",", len(batch)), ",") +
+				" ON CONFLICT(id) DO UPDATE SET " + strings.Join(assignments, ",")
+			members = "INSERT INTO catalog_members(song_id) VALUES " + strings.TrimSuffix(strings.Repeat("(?),", len(batch)), ",")
+		}
+		args = args[:0]
+		for i, song := range batch {
+			ids[i] = song.ID
+			args = append(args, ids[i], song.Name, song.Artist, song.Dancer, song.PlayerCount,
+				song.Volume, song.Start, song.End, song.Flip, song.DoubleWidth, song.SkipRandom,
+				song.DisablePublic, song.RPE, song.Major, song.GroupName, nullableJSON(song.Tags), nullableJSON(song.ShaderMotion))
+		}
+		if _, err := tx.ExecContext(ctx, upsert, args...); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, members, ids...); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func catalogAlreadyCurrent(ctx context.Context, tx *sql.Tx, revision string) (bool, error) {

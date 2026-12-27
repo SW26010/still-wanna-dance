@@ -49,6 +49,22 @@ func BenchmarkSyncCatalogComplete(b *testing.B) {
 	}
 }
 
+func BenchmarkSyncCatalogNewRevision(b *testing.B) {
+	store, c := completeCatalogStore(b)
+	revision, err := ParseCatalogTime(c.Revision)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		revision = revision.Add(time.Second)
+		c.Revision = revision.Format("20060102150405")
+		if err := store.SyncCatalog(b.Context(), c); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
 // Pause SyncCatalog at connection acquisition, after it holds the mapping and
 // retention locks. A real favorite write then competes for that same exclusion.
 // Normalization and fixture setup are excluded from favorite_wait_ns/op.

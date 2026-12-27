@@ -4,13 +4,19 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"modernc.org/sqlite"
 )
 
 func TestCatalogProtocolSampleAndAtomicRoundTrip(t *testing.T) {
@@ -102,36 +108,71 @@ func TestCatalogUpdatesPreserveUsageResourcesAndAbsentSongs(t *testing.T) {
 	}
 }
 
+var catalogCancelSequence atomic.Uint64
+
 func TestCatalogRollbackAndWatermark(t *testing.T) {
+	writeCtx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	cancelFunc := fmt.Sprintf("swd_test_cancel_catalog_%d", catalogCancelSequence.Add(1))
+	if err := sqlite.RegisterScalarFunction(cancelFunc, 0, func(*sqlite.FunctionContext, []driver.Value) (driver.Value, error) {
+		cancel()
+		return int64(1), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 	s, _ := setup(t, nil)
-	ctx := context.Background()
+	ctx := t.Context()
 	md5 := strings.Repeat("a", 32)
 	before, after := "original", "updated"
 	first := testCandidate("20261001000000", CatalogSong{ID: 1, MD5: md5, Name: &before})
-	next := testCandidate("20261002000000", CatalogSong{ID: 1, Name: &after}, CatalogSong{ID: 2})
+	next := testCandidate("20261002000000", CatalogSong{ID: 1, Name: &after})
+	// Exercise full batches and a short final batch in the same transaction.
+	for id := int64(2); id <= 65; id++ {
+		name := fmt.Sprintf("song %d", id)
+		next.Songs = append(next.Songs, CatalogSong{ID: id, Name: &name})
+	}
 	if err := s.Store.seedTestCatalog(ctx, first); err != nil {
 		t.Fatal(err)
 	}
 	db := s.Store.usage.db
 	check := func(want Catalog) {
 		t.Helper()
-		var name, revision string
-		var members int
-		err := db.QueryRow(`SELECT name, (SELECT revision FROM catalog_state WHERE catalog_key='songs_list'),
-			(SELECT count(*) FROM catalog_members) FROM songs WHERE id=1`).Scan(&name, &revision, &members)
-		if err != nil || name != *want.Songs[0].Name || revision != want.Revision || members != len(want.Songs) {
-			t.Fatalf("name=%q revision=%q members=%d err=%v", name, revision, members, err)
+		got, release, err := s.ReadLocalCatalog(ctx)
+		defer release()
+		if err != nil || got.Status.Revision != want.Revision || len(got.Songs) != len(want.Songs) {
+			t.Fatalf("revision=%q members=%d err=%v", got.Status.Revision, len(got.Songs), err)
 		}
-		assertSongResource(t, s, "1", md5)
+		for i, song := range got.Songs {
+			if song.ID != want.Songs[i].ID || song.Name == nil || *song.Name != *want.Songs[i].Name {
+				t.Fatalf("unexpected catalog entry at %d: %+v", i, song)
+			}
+		}
+		if got.Songs[0].MD5 != md5 {
+			t.Fatal("lost existing media mapping")
+		}
 	}
-	if _, err := db.Exec("CREATE TRIGGER reject_second BEFORE INSERT ON songs WHEN NEW.id=2 BEGIN SELECT RAISE(ABORT,'injected failure'); END"); err != nil {
+	updated := s.Store.MetadataUpdatedAt()
+	if _, err := db.Exec("CREATE TRIGGER reject_song BEFORE INSERT ON songs WHEN NEW.id=65 BEGIN SELECT RAISE(ABORT,'injected failure'); END"); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Store.SyncCatalog(ctx, next); err == nil || !strings.Contains(err.Error(), "injected failure") {
-		t.Fatalf("expected second song to abort the transaction, got %v", err)
+		t.Fatalf("expected final song to abort the transaction, got %v", err)
 	}
 	check(first)
-	if _, err := db.Exec("DROP TRIGGER reject_second"); err != nil {
+	if _, err := db.Exec("DROP TRIGGER reject_song"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("CREATE TRIGGER cancel_members AFTER INSERT ON catalog_members WHEN NEW.song_id=64 BEGIN SELECT " + cancelFunc + "(); END"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Store.SyncCatalog(writeCtx, next); !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected canceled catalog write, got %v", err)
+	}
+	check(first)
+	if !s.Store.MetadataUpdatedAt().Equal(updated) {
+		t.Fatal("rolled-back writes published a metadata update")
+	}
+	if _, err := db.Exec("DROP TRIGGER cancel_members"); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Store.SyncCatalog(ctx, next); err != nil {

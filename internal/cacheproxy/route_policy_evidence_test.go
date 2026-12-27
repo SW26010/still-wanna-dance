@@ -127,7 +127,8 @@ func TestRoutePolicyEvidenceEvictionDropsContributions(t *testing.T) {
 
 func TestRoutePolicyRestoresOneAgedSuccessfulResult(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "history.json")
-	at := time.Now().Add(-time.Hour)
+	// JSON drops the monotonic reading. Use wall time for both ages.
+	at := time.Now().Round(0).Add(-time.Hour)
 	r := RouteObservation{Host: "video.example", IP: "192.0.2.1", Source: "download",
 		BlockAt: at, ObservedAt: at.Add(time.Minute), BlockDuration: 4 * time.Second}
 	raw, err := json.Marshal(routeFile{Version: 1, Successes: []RouteObservation{r}})

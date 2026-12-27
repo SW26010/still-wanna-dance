@@ -77,41 +77,71 @@ func TestPlaybackUsesDNSAlongsideUnreachablePresets(t *testing.T) {
 }
 
 func TestColdCatalogUpdateCanUseAnotherMeasuredPath(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		const body = `{"time":"20261123000000","groups":{"contents":[{"songInfos":[{"id":42}]}]}}`
-		var calls [2]int
-		p := &coldBusinessChannels{}
-		for i := range calls {
-			p.channels = append(p.channels, upstreamrequest.Candidate{ID: fmt.Sprint(i), Mode: "direct", Transport: catalogTransport(func(*http.Request) (*http.Response, error) {
-				calls[i]++
-				data := body
-				if calls[i] == 1 {
-					time.Sleep(time.Duration(i+1) * time.Second)
-				} else if i == 0 {
-					// The other path becomes healthy during the second read.
-					time.Sleep(2 * time.Second)
-					data = strings.Replace(body, `"id":42`, `"id":0`, 1)
+	for _, tc := range []struct {
+		name      string
+		firstErr  error
+		republish bool
+		wantState string
+	}{
+		{"invalid metadata", nil, false, "available"},
+		{"expired DNS path", upstreamrequest.ErrUnavailable, false, "available"},
+		{"replaced channel", upstreamrequest.ErrUnavailable, true, "channel_unavailable"},
+		{"retired runtime", upstreamrequest.ErrRetired, false, "runtime_retired"},
+		{"local capacity", upstreamrequest.ErrCapacity, false, "local_capacity"},
+		{"canceled", context.Canceled, false, "canceled"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				const body = `{"time":"20261123000000","groups":{"contents":[{"songInfos":[{"id":42}]}]}}`
+				var calls [2]int
+				p := &coldBusinessChannels{}
+				channel := upstreamrequest.NewChannel()
+				for i := range calls {
+					p.channels = append(p.channels, upstreamrequest.Candidate{ID: fmt.Sprint(i), Mode: "direct", Transport: catalogTransport(func(*http.Request) (*http.Response, error) {
+						calls[i]++
+						data := body
+						if calls[i] == 1 {
+							time.Sleep(time.Duration(i+1) * time.Second)
+						} else if i == 0 {
+							// The other path becomes healthy during the second read.
+							time.Sleep(2 * time.Second)
+							if tc.republish {
+								// Same candidates, but the old read no longer owns the channel.
+								channel.Publish(p)
+							}
+							if tc.firstErr != nil {
+								return nil, tc.firstErr
+							}
+							data = strings.Replace(body, `"id":42`, `"id":0`, 1)
+						}
+						return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(data))}, nil
+					})})
 				}
-				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(data))}, nil
-			})})
-		}
-		channel := upstreamrequest.NewChannel()
-		channel.Publish(p)
-		m, err := upstreamstate.NewMonitor(upstreamstate.Options{Channel: channel})
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer m.Close()
-		c := &Console{client: &http.Client{Transport: p}, monitor: m}
-		c.settings.UpstreamMode = "direct"
-		r, id, update := c.connectivityAccess().Catalog(t.Context())
-		if r.State != "available" || update.Err != nil || id != 42 || calls != [2]int{2, 2} {
-			t.Fatalf("cold update did not use measured fallback: calls=%v state=%s id=%d err=%v", calls, r.State, id, update.Err)
-		}
-		if r.Latency != 3*time.Second || r.Duration != 3*time.Second {
-			t.Fatalf("business observation lost earlier attempts: latency %v, duration %v", r.Latency, r.Duration)
-		}
-	})
+				channel.Publish(p)
+				m, err := upstreamstate.NewMonitor(upstreamstate.Options{Channel: channel})
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer m.Close()
+				c := &Console{client: &http.Client{Transport: p}, monitor: m}
+				c.settings.UpstreamMode = "direct"
+				r, id, update := c.connectivityAccess().Catalog(t.Context())
+				synctest.Wait() // A stopped read need not join the other probe.
+				if tc.wantState != "available" {
+					if r.State != tc.wantState || !errors.Is(r.Err, tc.firstErr) || calls != [2]int{2, 1} {
+						t.Fatalf("unexpected fallback: calls=%v state=%s err=%v", calls, r.State, r.Err)
+					}
+					return
+				}
+				if r.State != "available" || update.Err != nil || id != 42 || calls != [2]int{2, 2} {
+					t.Fatalf("cold update did not use measured fallback: calls=%v state=%s id=%d err=%v", calls, r.State, id, update.Err)
+				}
+				if r.Latency != 3*time.Second || r.Duration != 3*time.Second {
+					t.Fatalf("business observation lost earlier attempts: latency %v, duration %v", r.Latency, r.Duration)
+				}
+			})
+		})
+	}
 }
 
 func TestPrimaryCatalogSharesFirstMeasuredPath(t *testing.T) {

@@ -200,7 +200,10 @@ func readCatalogData(parent context.Context, paths CatalogPaths, p Policy, targe
 		return current
 	}
 	o = probeRequests(parent, paths.Clients, p.RequestTimeout, target, attempt)
-	if paths.Fallbacks != nil && o.state != "available" && parent.Err() == nil && !localObservation(o.state) {
+	// An expired DNS lease can invalidate just the first IP. Fallbacks checks
+	// that the original channel is still active before returning other paths.
+	if paths.Fallbacks != nil && o.state != "available" && parent.Err() == nil &&
+		(o.state == "channel_unavailable" || !localObservation(o.state)) {
 		if more := paths.Fallbacks(); len(more) != 0 {
 			elapsed += o.duration
 			o = probeRequests(parent, more, p.RequestTimeout, target, attempt)

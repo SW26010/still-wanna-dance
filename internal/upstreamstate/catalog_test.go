@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -14,9 +15,9 @@ import (
 	"still-wanna-dance/internal/upstreamrequest"
 )
 
-func TestColdCatalogKeepsValidationErrorForSync(t *testing.T) {
+func TestColdCatalogKeepsStructuralErrorAfterTransportFailure(t *testing.T) {
 	for _, tc := range []struct{ name, body, want string }{
-		{"field", strings.Replace(catalogFixture, `"id":42`, `"id":42,"volume":"bad"`, 1), "volume"},
+		{"structure", strings.Replace(catalogFixture, `"songInfos"`, `"notSongs"`, 1), "缺少歌曲数组"},
 		{"oversize", strings.Repeat("x", int(upstreamcheck.MaxCatalogBytes)+1), upstreamcheck.ErrCatalogTooLarge.Error()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -36,18 +37,10 @@ func TestColdCatalogKeepsValidationErrorForSync(t *testing.T) {
 					t.Fatal(err)
 				}
 				defer m.Close()
-				synced := 0
-				upstreamcheck.CheckConnectivity(t.Context(), upstreamcheck.ConnectivityAccess{
-					Catalog: m.ReadCatalog,
-				}, upstreamcheck.ConnectivityBusiness{OnCatalog: func(_ context.Context, response CatalogResponse) (bool, error) {
-					synced++
-					if err := response.Err; err == nil || !strings.Contains(err.Error(), tc.want) {
-						t.Fatalf("missing validation error %q: %v", tc.want, err)
-					}
-					return false, nil
-				}}, upstreamcheck.Catalog, func(upstreamcheck.Result) {})
-				if synced != 1 {
-					t.Fatalf("got %d sync feedback calls", synced)
+				paths := m.CatalogPaths(t.Context())
+				result := paths.Check
+				if len(paths.Clients) != 0 || result.State != "invalid" || result.Err == nil || !strings.Contains(result.Err.Error(), tc.want) {
+					t.Fatalf("missing validation error %q: %+v", tc.want, result)
 				}
 			})
 		})
@@ -81,8 +74,9 @@ func TestColdCatalogReaderFollowsSelectedCheck(t *testing.T) {
 				go func() {
 					ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 					defer cancel()
-					result, id, body := m.ReadCatalog(ctx)
-					if result.State == "available" && (id != 42 || len(body.Catalog.Songs) != 1 || body.Catalog.Songs[0].ID != 42) {
+					paths := m.CatalogPaths(ctx)
+					result := paths.Check
+					if result.State == "available" && (len(paths.Clients) != 1 || result.CatalogTime != "20261004235822") {
 						t.Error("reader lost the replacement response")
 					}
 					read <- result.State
@@ -99,7 +93,54 @@ func TestColdCatalogReaderFollowsSelectedCheck(t *testing.T) {
 	}
 }
 
-func TestColdCatalogReaderUsesPlaybackPrerequisite(t *testing.T) {
+func TestPlaybackCheckDoesNotWaitForInterruptedCatalogRead(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ch := upstreamrequest.NewChannel()
+		entered := make(chan struct{})
+		var phases []Operation
+		var catalogs, playback int
+		ch.Publish(transportFunc(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Path == "/Api/Songs/list" {
+				catalogs++
+				if catalogs == 1 {
+					close(entered)
+					<-r.Context().Done()
+					return nil, r.Context().Err()
+				}
+				time.Sleep(2 * time.Second)
+			} else {
+				playback++
+			}
+			return fixture(r)
+		}))
+		m, err := NewMonitor(Options{
+			Channel: ch, PlaybackSong: func(context.Context, int64) int64 { return 42 },
+			OnProgress: func(_ context.Context, p CheckProgress) { phases = append(phases, p.Operation) },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer m.Close()
+		read := make(chan upstreamcheck.Result, 1)
+		go func() { read <- m.CatalogPaths(t.Context()).Check }()
+		<-entered
+		start := time.Now()
+		if err := m.CheckSelected(t.Context(), CheckPlayback); err != nil {
+			t.Fatal(err)
+		}
+		elapsed := time.Since(start)
+		result := <-read
+		synctest.Wait()
+		if elapsed >= time.Second || playback != 1 || catalogs != 2 || result.State != "available" {
+			t.Fatalf("playback took %v, playback=%d catalogs=%d result=%+v", elapsed, playback, catalogs, result)
+		}
+		if !slices.Equal(phases, []Operation{Catalog, PlaybackURL, "", Catalog, ""}) {
+			t.Fatal("incorrect phase order", phases)
+		}
+	})
+}
+
+func TestExperimentReaderUsesPlaybackPrerequisite(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		playing := make(chan struct{})
 		catalogs := 0
@@ -119,11 +160,12 @@ func TestColdCatalogReaderUsesPlaybackPrerequisite(t *testing.T) {
 		<-playing
 		reader, cancel := context.WithTimeout(t.Context(), time.Second)
 		defer cancel()
-		result, id, body := m.ReadCatalog(reader)
+		paths := m.CatalogPaths(reader)
+		result := paths.Check
 		stop()
 		<-playback
-		if result.State != "available" || id != 42 || len(body.Catalog.Songs) != 1 || body.Catalog.Songs[0].ID != 42 || catalogs != 1 {
-			t.Fatalf("prerequisite returned %s, song %d, %d requests", result.State, id, catalogs)
+		if result.State != "available" || len(paths.Clients) != 1 || result.CatalogTime != "20261004235822" || catalogs != 1 {
+			t.Fatalf("prerequisite returned %+v, %d requests", result, catalogs)
 		}
 		if _, ok := m.Recommended(Catalog); ok {
 			t.Fatal("playback check changed catalog recommendations")
@@ -164,7 +206,7 @@ func TestColdCatalogReadJoinsScheduledProbeAndRejectsRetiredChannel(t *testing.T
 		}
 		<-entered
 		finished := make(chan error, 1)
-		go func() { result, _, _ := m.ReadCatalog(t.Context()); finished <- result.Err }()
+		go func() { finished <- m.CatalogPaths(t.Context()).Check.Err }()
 		synctest.Wait()
 		m.channel.Release(m.channel.Snapshot().Revision)
 		if err := <-finished; !errors.Is(err, upstreamrequest.ErrRetired) {
@@ -174,62 +216,20 @@ func TestColdCatalogReadJoinsScheduledProbeAndRejectsRetiredChannel(t *testing.T
 	})
 }
 
-func TestCatalogDeliveryReusesOneValidatedResponse(t *testing.T) {
-	for _, mode := range []string{"ordinary", "candidates"} {
-		t.Run(mode, func(t *testing.T) {
-			var m *Monitor
-			var requests int
-			var f *candidateFixture
-			wantRequests := 1
-			if mode == "candidates" {
-				m, f = candidateMonitor(t)
-				wantRequests = 2
-			} else {
-				m = testMonitor(t, func(r *http.Request) (*http.Response, error) { requests++; return fixture(r) })
-			}
-			calls := 0
-			m.onCatalog = func(ctx context.Context, response CatalogResponse) {
-				calls++
-				m.Snapshot() // Callback cannot hold the monitor lock.
-				if ctx.Err() != nil || len(response.Catalog.Songs) != 1 {
-					t.Errorf("catalog=%+v, error=%v", response, ctx.Err())
-				}
-			}
-			if err := m.CheckSelected(context.Background(), CheckCatalog); err != nil {
-				t.Fatal(err)
-			}
-			if f != nil {
-				f.mu.Lock()
-				requests = f.calls
-				f.mu.Unlock()
-			}
-			if calls != 1 || requests != wantRequests {
-				t.Fatalf("deliveries=%d, requests=%d, want %d", calls, requests, wantRequests)
-			}
-		})
-	}
-}
-
-func TestCatalogDeliveryKeepsNewestValidRevisionAndItsSample(t *testing.T) {
+func TestCatalogRoutingKeepsEachPathVersion(t *testing.T) {
 	ch := upstreamrequest.NewChannel()
 	candidate := func(name, body string) upstreamrequest.Candidate {
 		return upstreamrequest.Candidate{ID: name, Mode: "direct", Transport: transportFunc(func(*http.Request) (*http.Response, error) {
 			return response(200, body), nil
 		})}
 	}
-	newer := strings.NewReplacer("20261004", "20261005", `"id":42`, `"id":43`).Replace(catalogFixture)
+	newer := strings.NewReplacer("20261004", "20261005", `"id":42`, `"id":0`).Replace(catalogFixture)
 	ch.Publish(samplingTestPool{entry(Catalog, "api"): {
 		candidate("old", catalogFixture),
 		candidate("new", newer),
 		candidate("invalid", `{"time":"20261006000000"}`),
-		candidate("oversize", strings.Repeat("x", int(upstreamcheck.MaxCatalogBytes)+1)),
 	}})
-	var delivered CatalogResponse
-	var calls int
-	m, err := NewMonitor(Options{Channel: ch, OnCatalog: func(_ context.Context, r CatalogResponse) {
-		calls++
-		delivered = r
-	}})
+	m, err := NewMonitor(Options{Channel: ch})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,51 +237,37 @@ func TestCatalogDeliveryKeepsNewestValidRevisionAndItsSample(t *testing.T) {
 	if err := m.CheckSelected(t.Context(), CheckCatalog); err != nil {
 		t.Fatal(err)
 	}
-	if calls != 1 || delivered.Err != nil || delivered.Catalog.Revision != "20261005235822" || m.songID != 43 {
-		t.Fatalf("deliveries=%d, catalog=%+v, sample=%d", calls, delivered, m.songID)
+	got := map[string]string{}
+	for _, path := range m.RequestSelections(Catalog, Constraints{}) {
+		got[path.Channel.ID] = path.Result.CatalogTime
+	}
+	if len(got) != 2 || got["old"] != "20261004235822" || got["new"] != "20261005235822" {
+		t.Fatal("expected both structurally valid routes", got)
 	}
 }
 
-func TestCatalogDeliveryRejectsCanceledAndRetiredBatches(t *testing.T) {
-	m := testMonitor(t, fixture)
-	m.onCatalog = func(context.Context, CatalogResponse) { t.Error("invalid batch delivered") }
-	r, _ := upstreamcheck.ParseCatalogResponse([]byte(catalogFixture))
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	m.deliverCatalog(ctx, m.channel.Snapshot().Revision, r)
-	m.deliverCatalog(context.Background(), m.channel.Snapshot().Revision+1, r)
-}
-
 func TestInvalidProbeReportsValidationFailure(t *testing.T) {
-	badField := strings.Replace(catalogFixture, `"id":42`, `"id":42,"volume":"bad"`, 1)
 	for _, tc := range []struct{ name, body, wantTime string }{
 		{"missing", `{}`, ""},
-		{"bad field", badField, "20261004235822"},
-		{"bad group", strings.Replace(catalogFixture, `"songInfos"`, `"groupName":42,"songInfos"`, 1), "20261004235822"},
-		{"bad group before time", `{"groups":{"contents":[{"major":false,"songInfos":[{"id":42}]}]},"time":"20261004235822"}`, "20261004235822"},
+		{"no array", `{"time":"20261004235822","groups":{"contents":[{}]}}`, "20261004235822"},
+		{"empty", `{"groups":{"contents":[{"songInfos":[]}]},"time":"20261004235822"}`, "20261004235822"},
 		{"bad time", strings.Replace(catalogFixture, "20261004", "20261304", 1), ""},
 		{"oversize", strings.Repeat("x", int(upstreamcheck.MaxCatalogBytes)+1), ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			m := testMonitor(t, func(*http.Request) (*http.Response, error) { return response(200, tc.body), nil })
-			var calls int
-			var got CatalogResponse
-			m.onCatalog = func(_ context.Context, r CatalogResponse) {
-				calls++
-				got = r
+			ch := upstreamrequest.NewChannel()
+			ch.Publish(transportFunc(func(*http.Request) (*http.Response, error) { return response(200, tc.body), nil }))
+			m, err := NewMonitor(Options{Channel: ch})
+			if err != nil {
+				t.Fatal(err)
 			}
+			defer m.Close()
 			if err := m.CheckSelected(t.Context(), CheckCatalog); err != nil {
 				t.Fatal(err)
 			}
 			result := resultFor(t, m, Catalog, "api")
 			if result.HTTP != 200 || result.State != "unavailable" || result.Reason != "invalid" || result.CatalogTime != tc.wantTime {
 				t.Fatalf("unexpected diagnostics: %+v", result)
-			}
-			if calls != 1 || got.Err == nil || got.Catalog.Revision != "" || len(got.Catalog.Songs) != 0 {
-				t.Fatalf("deliveries=%d catalog=%+v", calls, got)
-			}
-			if tc.name == "oversize" && !errors.Is(got.Err, upstreamcheck.ErrCatalogTooLarge) {
-				t.Fatal(got.Err)
 			}
 			if _, ok := m.Recommended(Catalog); ok {
 				t.Fatal("invalid catalog was recommended")
@@ -324,7 +310,7 @@ func TestCatalogRecommendationRanksCompleteReadTime(t *testing.T) {
 	}
 }
 
-func TestPlaybackUdonPrerequisiteDeliveredOnce(t *testing.T) {
+func TestStandaloneExperimentReusesRemoteSong(t *testing.T) {
 	requests := 0
 	m := testMonitor(t, func(r *http.Request) (*http.Response, error) {
 		if r.URL.Path == "/Api/Songs/list" {
@@ -332,19 +318,12 @@ func TestPlaybackUdonPrerequisiteDeliveredOnce(t *testing.T) {
 		}
 		return fixture(r)
 	})
-	deliveries := 0
-	m.onCatalog = func(_ context.Context, r CatalogResponse) {
-		deliveries++
-		if !r.Received() {
-			t.Fatal(r)
-		}
-	}
 	for i := 0; i < 2; i++ {
 		if err := m.CheckSelected(context.Background(), CheckPlayback); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if requests != 1 || deliveries != 1 {
+	if requests != 1 {
 		t.Fatal("monitor did not fetch/reuse Udon sample", requests)
 	}
 }

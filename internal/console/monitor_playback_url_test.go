@@ -205,16 +205,16 @@ func TestMetadataBackfillIncludesUnmappedUdonSong(t *testing.T) {
 		t.Fatal("proxy metadata started monitor")
 	}
 	previousCalls := 0
-	assertRequests := func(want int64, wantResources int) {
+	assertRequests := func(want int64, wantCalls, wantResources int) {
 		t.Helper()
 		roundCalls := calls - previousCalls
 		previousCalls = calls
-		if !slices.Equal(requested, []int64{want}) || roundCalls != 3 || resourceCalls != wantResources {
+		if !slices.Equal(requested, []int64{want}) || roundCalls != wantCalls || resourceCalls != wantResources {
 			t.Fatalf("requested=%v calls=%d resources=%d", requested, calls, resourceCalls)
 		}
 	}
-	// Each round fetches one catalog, one playback URL and one resource.
-	assertRequests(1981, 1)
+	// Only the first round sees a new version and downloads a full update.
+	assertRequests(1981, 4, 1)
 	if pending := c.metadataSongCandidates(context.Background()); !slices.Equal(pending, []int64{5404, 42}) {
 		t.Fatal("completed song stayed pending", pending)
 	}
@@ -223,7 +223,7 @@ func TestMetadataBackfillIncludesUnmappedUdonSong(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-connectivityDoneForTest(c.networkDiagnostics)
-	assertRequests(42, 2)
+	assertRequests(42, 3, 2)
 	if pending := c.metadataSongCandidates(context.Background()); !slices.Equal(pending, []int64{5404}) {
 		t.Fatal("Udon-only song should be completed ahead of the historical song", pending)
 	}
@@ -232,7 +232,7 @@ func TestMetadataBackfillIncludesUnmappedUdonSong(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-connectivityDoneForTest(c.networkDiagnostics)
-	assertRequests(42, 3)
+	assertRequests(42, 3, 3)
 	if pending := c.metadataSongCandidates(context.Background()); !slices.Equal(pending, []int64{5404}) {
 		t.Fatal("historical song should remain eligible outside connectivity checks", pending)
 	}

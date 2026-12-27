@@ -47,7 +47,7 @@ func TestBusinessRetryDoesNotResetBudgetOrRewriteMonitor(t *testing.T) {
 				return resp, nil
 			})
 			c.requestRevision = c.requestChannel.Publish(monitorTestChannels{measured})
-			m, err := upstreamstate.NewMonitor(upstreamstate.Options{Channel: c.requestChannel})
+			m, err := upstreamstate.NewMonitor(upstreamstate.Options{Channel: c.requestChannel, PlaybackSong: fixedPlaybackSong(42)})
 			if err != nil {
 				t.Fatal(err)
 			}

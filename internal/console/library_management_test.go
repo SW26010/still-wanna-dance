@@ -122,7 +122,7 @@ func TestCatalogRefreshUpdatesMetadataWhenVideoDirectoryLost(t *testing.T) {
 	}
 	c.startInventoryScan()
 	after := waitInventory(t, c)
-	if requests.Load() != 2 || after.Catalog.Revision != "20261029000001" {
+	if requests.Load() != 3 || after.Catalog.Revision != "20261029000001" {
 		t.Errorf("video directory loss blocked metadata update: requests=%d, %+v", requests.Load(), after)
 	}
 	if after.CoverageKnown || !strings.Contains(after.Error, videoDir) || after.Updated != before.Updated {

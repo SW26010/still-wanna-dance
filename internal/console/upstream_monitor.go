@@ -9,11 +9,8 @@ import (
 	"still-wanna-dance/internal/upstreamstate"
 )
 
-// Direct Monitor responses may feed the independent business synchronization.
 func (c *Console) newUpstreamMonitor(o upstreamstate.Options) (*upstreamstate.Monitor, error) {
-	o.OnCatalog = func(ctx context.Context, response upstreamstate.CatalogResponse) {
-		c.syncCatalog(ctx, response)
-	}
+	o.PlaybackSong = c.connectivityCachedSong
 	o.OnPlaybackURL = c.syncPlaybackURL
 	o.Channel = c.requestChannel
 	return upstreamstate.NewMonitor(o)

@@ -62,17 +62,22 @@ func (s *Store) SyncCatalog(ctx context.Context, c Catalog) (resultErr error) {
 }
 
 func catalogAlreadyCurrent(ctx context.Context, tx *sql.Tx, revision string) (bool, error) {
-	var previousRevision, previousSource string
-	err := tx.QueryRowContext(ctx, "SELECT revision,source FROM catalog_state WHERE catalog_key='songs_list'").Scan(&previousRevision, &previousSource)
+	var previous CatalogStatus
+	err := tx.QueryRowContext(ctx, "SELECT revision,source FROM catalog_state WHERE catalog_key='songs_list'").Scan(&previous.Revision, &previous.Source)
 	if err == sql.ErrNoRows {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
 	}
-	if _, err := ParseCatalogTime(previousRevision); err != nil {
+	return previous.Covers(revision)
+}
+
+// Covers compares a validated remote timestamp with the accepted catalog.
+// A same-version legacy catalog still needs one HTTPS metadata replacement.
+func (s CatalogStatus) Covers(revision string) (bool, error) {
+	if _, err := ParseCatalogTime(s.Revision); err != nil {
 		return false, err
 	}
-	// Validated timestamps sort lexically. Replace same-version legacy metadata once.
-	return revision < previousRevision || (revision == previousRevision && previousSource == UdonCatalogURL), nil
+	return revision < s.Revision || (revision == s.Revision && s.Source == UdonCatalogURL), nil
 }

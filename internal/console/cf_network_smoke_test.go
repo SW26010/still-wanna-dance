@@ -99,7 +99,7 @@ func TestCFNetworkSmoke(t *testing.T) {
 	}
 	channel := upstreamrequest.NewChannel()
 	channel.Publish(&cfexpProvider{api: pool, resource: pool, ordinary: ordinary})
-	m, err := upstreamstate.NewMonitor(upstreamstate.Options{Channel: channel, PlaybackSongCandidates: func(context.Context) []int64 { return []int64{1343} }})
+	m, err := upstreamstate.NewMonitor(upstreamstate.Options{Channel: channel, PlaybackSong: fixedPlaybackSong(1343)})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -76,7 +76,45 @@ func TestPlaybackUsesDNSAlongsideUnreachablePresets(t *testing.T) {
 	}
 }
 
-func TestPrimaryCatalogSharesFirstValidatedRead(t *testing.T) {
+func TestColdCatalogUpdateCanUseAnotherMeasuredPath(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const body = `{"time":"20261123000000","groups":{"contents":[{"songInfos":[{"id":42}]}]}}`
+		var calls [2]int
+		p := &coldBusinessChannels{}
+		for i := range calls {
+			p.channels = append(p.channels, upstreamrequest.Candidate{ID: fmt.Sprint(i), Mode: "direct", Transport: catalogTransport(func(*http.Request) (*http.Response, error) {
+				calls[i]++
+				data := body
+				if calls[i] == 1 {
+					time.Sleep(time.Duration(i+1) * time.Second)
+				} else if i == 0 {
+					// The other path becomes healthy during the second read.
+					time.Sleep(2 * time.Second)
+					data = strings.Replace(body, `"id":42`, `"id":0`, 1)
+				}
+				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(data))}, nil
+			})})
+		}
+		channel := upstreamrequest.NewChannel()
+		channel.Publish(p)
+		m, err := upstreamstate.NewMonitor(upstreamstate.Options{Channel: channel})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer m.Close()
+		c := &Console{client: &http.Client{Transport: p}, monitor: m}
+		c.settings.UpstreamMode = "direct"
+		r, id, update := c.connectivityAccess().Catalog(t.Context())
+		if r.State != "available" || update.Err != nil || id != 42 || calls != [2]int{2, 2} {
+			t.Fatalf("cold update did not use measured fallback: calls=%v state=%s id=%d err=%v", calls, r.State, id, update.Err)
+		}
+		if r.Latency != 3*time.Second || r.Duration != 3*time.Second {
+			t.Fatalf("business observation lost earlier attempts: latency %v, duration %v", r.Latency, r.Duration)
+		}
+	})
+}
+
+func TestPrimaryCatalogSharesFirstMeasuredPath(t *testing.T) {
 	for _, winnerIsDNS := range []bool{false, true} {
 		synctest.Test(t, func(t *testing.T) {
 			const body = `{"time":"20261123000000","groups":{"contents":[{"songInfos":[{"id":42}]}]}}`
@@ -144,7 +182,7 @@ func TestPrimaryCatalogSharesFirstValidatedRead(t *testing.T) {
 			}()
 			ctx, cancel := context.WithCancel(t.Context())
 			canceled := make(chan error, 1)
-			go func() { r, _, _ := m.ReadCatalog(ctx); canceled <- r.Err }()
+			go func() { canceled <- m.CatalogPaths(ctx).Check.Err }()
 			synctest.Wait()
 			cancel()
 			if err := <-canceled; !errors.Is(err, context.Canceled) {
@@ -154,8 +192,9 @@ func TestPrimaryCatalogSharesFirstValidatedRead(t *testing.T) {
 			if err := <-read; err != nil {
 				t.Fatal(err)
 			}
-			if !<-diagnostic || calls.Load() != 2 || !m.Snapshot().Checking {
-				t.Fatalf("cold readers did not share the first of two in-flight probes: calls=%d", calls.Load())
+			// The two cold readers share the route check and independently load their snapshots.
+			if !<-diagnostic || calls.Load() != 4 || !m.Snapshot().Checking {
+				t.Fatalf("cold readers did not share the first path: calls=%d", calls.Load())
 			}
 			time.Sleep(5 * time.Second)
 			synctest.Wait()
@@ -165,11 +204,11 @@ func TestPrimaryCatalogSharesFirstValidatedRead(t *testing.T) {
 				t.Error("foreground tried an unmeasured path")
 				return nil, io.EOF
 			})})
-			if err := c.fetchCatalogSnapshot(t.Context()).Err; err != nil || calls.Load() != 4 {
+			if err := c.fetchCatalogSnapshot(t.Context()).Err; err != nil || calls.Load() != 6 {
 				t.Fatalf("warm validation fallback: calls=%d err=%v", calls.Load(), err)
 			}
 			allFailed.Store(true)
-			if err := c.fetchCatalogSnapshot(t.Context()).Err; err == nil || calls.Load() != 6 {
+			if err := c.fetchCatalogSnapshot(t.Context()).Err; err == nil || calls.Load() != 8 {
 				t.Fatalf("failed verified paths: calls=%d err=%v", calls.Load(), err)
 			}
 		})

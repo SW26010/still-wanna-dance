@@ -21,6 +21,10 @@ import (
 
 type monitorTestChannels struct{ http.RoundTripper }
 
+func fixedPlaybackSong(id int64) func(context.Context, int64) int64 {
+	return func(context.Context, int64) int64 { return id }
+}
+
 type statusReadChannels struct {
 	monitorTestChannels
 	onRead func()
@@ -201,9 +205,17 @@ func TestMonitorLifecycleConsentAndStatus(t *testing.T) {
 			t.Fatalf("%s count=%d, want %d: %v", table, count, want, err)
 		}
 	}
-	// The two-path monitor makes four requests. Diagnostics also check playback
-	// and video, and may share the monitor's in-flight catalog request.
-	if !s.Scheduled || len(s.Results) != 4 || calls.Load() < 6 || calls.Load() > 7 {
+	// Both paths probe the catalog. The business check initializes the
+	// database and uses its first song for playback and a video check.
+	// The Monitor can finish before that commit and have no local sample.
+	if !s.Scheduled || len(s.Results) != 4 || (calls.Load() != 5 && calls.Load() != 7) {
+		t.Fatalf("bad startup snapshot: %+v, calls %d", s, calls.Load())
+	}
+	if err := m.CheckSelected(t.Context(), upstreamstate.CheckPlayback); err != nil {
+		t.Fatal(err)
+	}
+	s = m.Snapshot()
+	if len(s.Results) != 4 {
 		t.Fatalf("bad snapshot: %+v, calls %d", s, calls.Load())
 	}
 	for _, result := range s.Results {
@@ -314,13 +326,19 @@ func TestSelectedMonitorEndpointsRequireTokenAndDispatch(t *testing.T) {
 	for _, kind := range []upstreamstate.CheckKind{upstreamstate.CheckCatalog, upstreamstate.CheckPlayback} {
 		t.Run(string(kind), func(t *testing.T) {
 			c := testConsole(t)
+			if err := c.store.SyncCatalog(t.Context(), monitorSong("20261101000000", "local").Catalog); err != nil {
+				t.Fatal(err)
+			}
 			var calls atomic.Int32
 			c.requestRevision = c.requestChannel.Publish(catalogTransport(func(r *http.Request) (*http.Response, error) {
+				if (r.URL.Path == "/Api/Songs/list") != (kind == upstreamstate.CheckCatalog) {
+					t.Error("wrong request", r.URL.Path)
+				}
 				calls.Add(1)
 				return &http.Response{StatusCode: 503, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(""))}, nil
 			}))
 			var err error
-			c.monitor, err = upstreamstate.NewMonitor(upstreamstate.Options{Channel: c.requestChannel})
+			c.monitor, err = c.newUpstreamMonitor(upstreamstate.Options{})
 			if err != nil {
 				t.Fatal(err)
 			}

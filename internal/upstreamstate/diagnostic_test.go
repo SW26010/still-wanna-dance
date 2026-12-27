@@ -17,7 +17,7 @@ func TestApplicationMonitorFullCheckOnlyReadsCatalogAndPlayback(t *testing.T) {
 		}
 		return fixture(r)
 	}))
-	m, err := NewMonitor(Options{Channel: channel})
+	m, err := NewMonitor(Options{Channel: channel, PlaybackSong: func(context.Context, int64) int64 { return 42 }})
 	if err != nil {
 		t.Fatal(err)
 	}

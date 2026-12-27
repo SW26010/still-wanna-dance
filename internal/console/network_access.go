@@ -81,13 +81,14 @@ func (c *Console) cachedResourceForHost(ctx context.Context, host string, after 
 	return cacheproxy.MediaURL{}
 }
 
-// readCatalog returns one fully validated response and its observation
-// within the caller's deadline. Direct mode can share an in-flight sample.
+// readCatalog only loads song metadata for an update. Both reads, including
+// discovery and any path retries, share the caller's deadline.
 func (c *Console) readCatalog(ctx context.Context) (upstreamcheck.Result, int64, upstreamcheck.CatalogResponse) {
 	p := upstreamcheck.DefaultPolicy()
 	ctx, cancel := context.WithTimeout(ctx, p.RequestTimeout)
 	defer cancel()
 	target := c.catalogURL
+	var paths upstreamcheck.CatalogPaths
 	if target == "" || target == catalogmeta.UdonURL {
 		target = catalogmeta.UdonURL
 		monitor, err := c.directCatalogMonitor()
@@ -95,11 +96,37 @@ func (c *Console) readCatalog(ctx context.Context) (upstreamcheck.Result, int64,
 			return upstreamcheck.CatalogFailure(err), 0, upstreamcheck.CatalogResponse{}
 		}
 		if monitor != nil {
-			return monitor.ReadCatalog(ctx)
+			paths = monitor.CatalogPaths(ctx)
+			if len(paths.Clients) == 0 {
+				return paths.Check, 0, upstreamcheck.CatalogResponse{}
+			}
 		}
 	}
-	clients := c.operationClients(ctx, upstreamstate.Catalog, upstreamstate.Constraints{Entry: target})
-	return upstreamcheck.CatalogPaths{Clients: clients}.ReadValidated(ctx, p, target)
+	if len(paths.Clients) == 0 {
+		paths.Clients = c.operationClients(ctx, upstreamstate.Catalog, upstreamstate.Constraints{Entry: target})
+	}
+	var local cacheproxy.CatalogStatus
+	var err error
+	if c.store != nil {
+		local, err = c.store.CatalogStatus(ctx)
+	}
+	if err == nil && local.Revision == "" {
+		return paths.ReadValidated(ctx, p, target)
+	}
+	// A storage error must not turn a healthy network path into a failed one.
+	if paths.Check.State == "" {
+		paths.Check, paths.Clients = upstreamcheck.ProbeCatalog(ctx, paths.Clients, p, target)
+		if paths.Check.State != "available" {
+			return paths.Check, 0, upstreamcheck.CatalogResponse{}
+		}
+	}
+	if err != nil {
+		return paths.Check, 0, upstreamcheck.CatalogResponse{Err: err}
+	}
+	if covered, err := local.Covers(paths.Check.CatalogTime); covered || err != nil {
+		return paths.Check, 0, upstreamcheck.CatalogResponse{Unchanged: covered, Err: err}
+	}
+	return paths.ReadValidated(ctx, p, target)
 }
 
 // Both triggers receive the same active access policy. Direct paths retain the

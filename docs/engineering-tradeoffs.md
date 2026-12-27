@@ -128,7 +128,7 @@ A 出队、B 升到队首时，A 往往才刚要开始播放。[4,321 次切歌�
 
 **点歌和预览。** WannaDance 的 Auto、CF、HKG 都使用 HTTP 播放入口，能直接复用本地视频、已下载的块和在途任务。另查 [SWD 网关记录](validation/architecture-ablation.md#游戏播放器实际请求什么地址)，523 个完整交付的播放器 Range 中，137 个命中本地视频，共交付 **5.88 GiB**。
 
-**游戏读取清单。** 直连时，SWD 优先把 `api.udon.dance:443` 的新连接转给通过完整清单校验的推荐 IP，游戏照常验证原站证书。[一次交替读取清单的实测](upstream-channels.md#清单推荐地址实测)中，推荐 IP 三次都读完整份清单，用时 2.08～2.67 秒。普通双栈拨号只读完一次，用时 18.60 秒，另两次在 TLS 握手时超时。
+**游戏读取清单。** 直连时，SWD 优先把 `api.udon.dance:443` 的新连接转给能完整返回清单且通过[结构和版本检查](song-catalog-design.md#清单同步与增改不删)的推荐 IP。游戏照常验证原站证书。[一次交替读取清单的实测](upstream-channels.md#清单推荐地址实测)中，推荐 IP 三次都读完整份清单，用时 2.08～2.67 秒。普通双栈拨号只读完一次，用时 18.60 秒，另两次在 TLS 握手时超时。
 
 **浏览器打开原站 HTTPS 视频。** hosts 改变连接地址，浏览器仍按 URL 中的域名[验证服务器身份](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.3.4)。SWD 可以根据握手中的域名选择 IP。曲号、Range 和视频正文受 [TLS 加密保护](https://www.rfc-editor.org/rfc/rfc8446.html#section-5.2)，只有连接两端能读到这些内容。
 

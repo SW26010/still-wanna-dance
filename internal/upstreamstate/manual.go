@@ -47,11 +47,17 @@ func (m *Monitor) CheckSelected(ctx context.Context, kind CheckKind) (err error)
 	}
 	revision := m.refreshChannelLocked().Revision
 	reserved := &selectedCheck{done: make(chan struct{})}
-	if round := m.catalogRound; round != nil && round.requested && !round.done && round.revision == revision {
-		// Transfer the pending result along with its readers. The retiring
-		// worker can no longer publish or finish this catalog phase.
-		reserved.catalog, m.catalogRound = round, nil
-	} else if m.needsCatalogLocked(kind) {
+	needsCatalog := m.needsCatalogLocked(kind)
+	if round := m.catalogRound; round != nil && !round.done && round.revision == revision {
+		if needsCatalog {
+			// Transfer pending readers to the replacement catalog phase.
+			reserved.catalog, m.catalogRound = round, nil
+		} else {
+			// Let readers resume after the selected check, without making
+			// playback wait for a catalog that it doesn't use.
+			round.retry = true
+		}
+	} else if needsCatalog {
 		reserved.catalog = newCatalogRound(revision)
 	}
 	m.manual = reserved
@@ -81,7 +87,7 @@ func (m *Monitor) CheckSelected(ctx context.Context, kind CheckKind) (err error)
 }
 
 func (m *Monitor) needsCatalogLocked(kind CheckKind) bool {
-	return kind.includes(Catalog) || m.songID == 0 || !time.Now().Before(m.songAt.Add(m.policy.SampleLifetime))
+	return kind.includes(Catalog) || m.experimentNeedsSong() && (m.songID == 0 || !time.Now().Before(m.songAt.Add(m.policy.SampleLifetime)))
 }
 
 func (k CheckKind) includes(op Operation) bool {

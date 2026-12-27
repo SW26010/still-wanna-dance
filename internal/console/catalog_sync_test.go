@@ -12,13 +12,14 @@ import (
 	"testing"
 
 	"still-wanna-dance/internal/cacheproxy"
+	"still-wanna-dance/internal/upstreamcheck"
 	"still-wanna-dance/internal/upstreamrequest"
 	"still-wanna-dance/internal/upstreamstate"
 )
 
-func TestMonitorCatalogFieldErrorReachesSyncStatus(t *testing.T) {
+func TestMonitorChecksCatalogStructureWithoutSynchronizing(t *testing.T) {
 	c := testConsole(t)
-	body := `{"time":"20261123000000","groups":{"contents":[{"songInfos":[{"id":42,"volume":"bad"}]}]}}`
+	body := `{"time":"20261123000000","groups":{"contents":[{"songInfos":[{"id":0,"volume":"bad"},{"id":0}]}]}}`
 	c.requestChannel.Publish(monitorTestChannels{catalogTransport(func(*http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
 	})})
@@ -30,11 +31,93 @@ func TestMonitorCatalogFieldErrorReachesSyncStatus(t *testing.T) {
 	if err := m.CheckSelected(t.Context(), upstreamstate.CheckCatalog); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := m.Recommended(upstreamstate.Catalog); ok {
-		t.Fatal("invalid response supplied a recommendation")
+	if path, ok := m.Recommended(upstreamstate.Catalog); !ok || path.Result.CatalogTime != "20261123000000" {
+		t.Fatal("structurally readable catalog did not supply a route", path.Result)
 	}
-	if status := c.catalogSyncSnapshotLocked(); !strings.Contains(status.Error, "清单资料格式无效") {
-		t.Fatalf("missing catalog validation error: %q", status.Error)
+	if status := c.catalogSyncSnapshotLocked(); status.Error != "" {
+		t.Fatalf("route check changed sync status: %q", status.Error)
+	}
+	body = monitorSongBody("20261124000000", "valid")
+	if err := m.CheckSelected(t.Context(), upstreamstate.CheckCatalog); err != nil {
+		t.Fatal(err)
+	}
+	if status, err := c.store.CatalogStatus(t.Context()); err != nil || status.Revision != "" {
+		t.Fatal("route check wrote a catalog", status, err)
+	}
+}
+
+func TestMonitorSamplesCurrentLocalCatalogWithoutFetchingIt(t *testing.T) {
+	c := testConsole(t)
+	ctx := t.Context()
+	var ids []string
+	c.requestChannel.Publish(catalogTransport(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path != "/Api/Songs/play" {
+			t.Error("unexpected prerequisite", r.URL.Path)
+		}
+		ids = append(ids, r.URL.Query().Get("id"))
+		return &http.Response{StatusCode: 404, Body: http.NoBody}, nil
+	}))
+	m, err := c.newUpstreamMonitor(upstreamstate.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	check := func() {
+		t.Helper()
+		if err := m.CheckSelected(ctx, upstreamstate.CheckPlayback); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check() // No local songs.
+	if err := c.store.SyncCatalog(ctx, monitorNames("20261101000000", "local").Catalog); err != nil {
+		t.Fatal(err)
+	}
+	check()
+	check()
+	check()
+	if err := c.store.SyncCatalog(ctx, monitorSong("20261102000000", "only").Catalog); err != nil {
+		t.Fatal(err)
+	}
+	check()
+	if got := strings.Join(ids, ","); got != "1,2,1,1" {
+		t.Fatal("expected rotation over current members even after 404s", got)
+	}
+}
+
+func TestCatalogCheckSkipsSongValidationOnlyForAcceptedRevisions(t *testing.T) {
+	c := testConsole(t)
+	ctx := t.Context()
+	c.settings.UpstreamMode = "proxy"
+	var calls int
+	var body string
+	c.client.Transport = noCandidatesTransport{catalogTransport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+	})}
+	check := func(revision, song, wantState, wantLocal string, wantCalls int) {
+		t.Helper()
+		body = fmt.Sprintf(`{"time":%q,"groups":{"contents":[{"songInfos":[%s]}]}}`, revision, song)
+		calls = 0
+		var last upstreamcheck.Result
+		upstreamcheck.CheckConnectivity(ctx, c.connectivityAccess(), upstreamcheck.ConnectivityBusiness{OnCatalog: c.syncCatalog}, upstreamcheck.Catalog, func(r upstreamcheck.Result) { last = r })
+		status, err := c.store.CatalogStatus(ctx)
+		if err != nil || status.Revision != wantLocal || last.State != wantState || last.CatalogTime != revision || calls != wantCalls {
+			t.Fatalf("remote %s: %+v local %+v, %v, requests %d", revision, last, status, err, calls)
+		}
+		if warning := c.metadata.CatalogError(); (warning == "") != (wantState == "available") {
+			t.Fatalf("remote %s: unexpected warning %q", revision, warning)
+		}
+	}
+	const current, next = "20261101000000", "20261102000000"
+	check(current, `{"id":0}`, "invalid", "", 1)
+	check(current, `{"id":1}`, "available", current, 1)
+	check(next, `{"id":2,"volume":"bad"}`, "invalid", current, 2)
+	check(current, `{"id":0}`, "available", current, 1)
+	check("20261031000000", `{}`, "available", current, 1)
+	check(next, `{"id":2}`, "available", next, 2)
+	check(next, `{"id":0}`, "available", next, 1)
+	if id, err := c.store.CatalogSampleSong(ctx, 0); err != nil || id != 2 {
+		t.Fatal("unchanged response replaced accepted members", id, err)
 	}
 }
 
@@ -159,8 +242,9 @@ func TestCatalogSyncDirectFallbackPreservesMissingSong(t *testing.T) {
 				t.Fatalf("missing metadata was not stored: urls=%v err=%v", urls, err)
 			}
 			status, err := c.store.CatalogStatus(ctx)
-			// Both catalog probes ran, and playback and resource each tried the failed path.
-			if err != nil || status.Source != cacheproxy.UdonCatalogURL || status.Revision != "20261031000000" || catalogs.Load() != 1 || playback.Load() != 1 || rejected.Load() != 3 {
+			// The healthy path supplies a revision and a full update. Catalog,
+			// playback and resource each try the failed path only once.
+			if err != nil || status.Source != cacheproxy.UdonCatalogURL || status.Revision != "20261031000000" || catalogs.Load() != 2 || playback.Load() != 1 || rejected.Load() != 3 {
 				t.Fatalf("catalog=%+v err=%v catalog requests=%d playback=%d rejected=%d", status, err, catalogs.Load(), playback.Load(), rejected.Load())
 			}
 			if resources.Load() != 1 {

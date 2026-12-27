@@ -109,7 +109,11 @@ func TestDiagnosticMetadataTraversalSurvivesRunsAndCancellation(t *testing.T) {
 						t.Fatalf("round %d requested %v, want %d", round, ids, want)
 					}
 				}
-				if round != 2 && listRequests != 1 || round == 2 && listRequests > 1 {
+				wantLists := 1
+				if upstream == "direct" && round == 0 {
+					wantLists++ // Initial route probe before the first full snapshot.
+				}
+				if round != 2 && listRequests != wantLists || round == 2 && listRequests > wantLists {
 					t.Fatalf("round %d catalog requests: %d", round, listRequests)
 				}
 				if round == 0 && resourceRequests != 0 || round != 0 && round != 2 && resourceRequests != 1 || round == 2 && resourceRequests > 1 {

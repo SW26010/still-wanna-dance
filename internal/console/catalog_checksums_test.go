@@ -162,6 +162,7 @@ func TestCatalogScanAndFillUseSinglePresenceSnapshot(t *testing.T) {
 	var resolves, downloads, lists atomic.Int32
 	var mu sync.Mutex
 	mapping := map[int]string{1: a, 2: a, 3: b}
+	revision := "20261001000001"
 	seedTestMedia(t, c, map[int]string{1: a, 2: a, 3: b, 4: b})
 	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		downloads.Add(1)
@@ -181,7 +182,7 @@ func TestCatalogScanAndFillUseSinglePresenceSnapshot(t *testing.T) {
 			for id := range mapping {
 				entries = append(entries, fmt.Sprintf(`{"id":%d,"name":"song"}`, id))
 			}
-			fmt.Fprintf(w, `{"time":"202610010000%02d","groups":{"contents":[{"songInfos":[%s]}]}}`, lists.Load(), strings.Join(entries, ","))
+			fmt.Fprintf(w, `{"time":%q,"groups":{"contents":[{"songInfos":[%s]}]}}`, revision, strings.Join(entries, ","))
 			return
 		}
 		resolves.Add(1)
@@ -212,13 +213,15 @@ func TestCatalogScanAndFillUseSinglePresenceSnapshot(t *testing.T) {
 	// A fresh catalog retains old records but replaces the current task scope.
 	mu.Lock()
 	mapping = map[int]string{2: b, 4: b}
+	revision = "20261001000002"
 	mu.Unlock()
 	waitMD5Batch(t, c, false)
 	if c.batch.Total != 2 || c.batch.Hits != 1 || c.batch.Downloaded != 1 || resolves.Load() != 1 || downloads.Load() != 1 {
 		t.Fatalf("batch=%+v resolves=%d downloads=%d", c.batch, resolves.Load(), downloads.Load())
 	}
 	waitMD5Batch(t, c, false)
-	if c.batch.Hits != 2 || resolves.Load() != 1 || lists.Load() != 3 {
+	// Initial snapshot, version check plus full update, then one unchanged check.
+	if c.batch.Hits != 2 || resolves.Load() != 1 || lists.Load() != 4 {
 		t.Fatalf("batch=%+v resolves=%d lists=%d", c.batch, resolves.Load(), lists.Load())
 	}
 	// Unchanged mappings with a missing file still need to be filled again.

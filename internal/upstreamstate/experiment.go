@@ -18,6 +18,11 @@ func NewExperimentMonitor(o Options) (*Monitor, error) {
 	return m, err
 }
 
+// Standalone measurements have no local catalog to supply a sample.
+func (m *Monitor) experimentNeedsSong() bool {
+	return m.experimentProbe != nil && m.playbackSong == nil
+}
+
 func probeResourceMode(ctx context.Context, client *http.Client, p Policy, id int64, s videoSample, throughput bool) observation {
 	return observed(upstreamcheck.ProbeResource(ctx, client, probePolicy(p), id, upstreamcheck.Sample{URL: s.url, Host: s.host, Checksum: s.checksum, Size: s.size}, throughput))
 }

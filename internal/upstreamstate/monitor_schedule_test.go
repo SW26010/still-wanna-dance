@@ -25,10 +25,11 @@ func TestCandidateChangesWaitForScheduledCheck(t *testing.T) {
 				})
 				ch := upstreamrequest.NewChannel()
 				ch.Publish(f)
-				m, err := NewMonitor(Options{Channel: ch, OnCatalog: func(context.Context, CatalogResponse) {
+				m, err := NewMonitor(Options{Channel: ch, PlaybackSong: func(context.Context, int64) int64 {
 					if when == "during check" {
 						addCandidate()
 					}
+					return 42
 				}})
 				if err != nil {
 					t.Fatal(err)
@@ -68,7 +69,11 @@ func TestShortDNSLeaseDoesNotRepeatHealthyChecks(t *testing.T) {
 				m, candidates := candidateMonitor(t)
 				candidates.expires = time.Now().Add(lease)
 				var catalogs, playback atomic.Int32
-				m.onCatalog = func(context.Context, CatalogResponse) { catalogs.Add(1) }
+				m.onProgress = func(_ context.Context, p CheckProgress) {
+					if p.Operation == Catalog {
+						catalogs.Add(1)
+					}
+				}
 				m.onPlaybackURL = func(context.Context, PlaybackURLResponse) { playback.Add(1) }
 				if err := m.Start(); err != nil {
 					t.Fatal(err)

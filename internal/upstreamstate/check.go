@@ -36,14 +36,19 @@ func (m *Monitor) checkRoutes(ctx context.Context, p Policy, source upstreamrequ
 		return cs
 	}
 
-	var catalog CatalogResponse
-	var sampleID int64
 	if checkCatalog && ctx.Err() == nil {
 		cs := prepare(catalogmeta.UdonURL)
-		best := len(cs)
 		m.sampleRoutes(ctx, Catalog, catalogmeta.UdonRoute, cs, p.RequestTimeout, func(probeCtx context.Context, i int) bool {
 			c := cs[i]
-			r, id, response := upstreamcheck.CatalogPaths{Clients: []*http.Client{requestClient(c.Transport)}}.ReadValidated(probeCtx, probePolicy(p), catalogmeta.UdonURL)
+			clients := []*http.Client{requestClient(c.Transport)}
+			var r upstreamcheck.Result
+			var sampleID int64
+			if m.experimentNeedsSong() {
+				paths := upstreamcheck.CatalogPaths{Clients: clients}
+				r, sampleID, _ = paths.ReadValidated(probeCtx, probePolicy(p), catalogmeta.UdonURL)
+			} else {
+				r, _ = upstreamcheck.ProbeCatalog(probeCtx, clients, probePolicy(p), catalogmeta.UdonURL)
+			}
 			if probeCtx.Err() != nil {
 				return false
 			}
@@ -52,15 +57,10 @@ func (m *Monitor) checkRoutes(ctx context.Context, p Policy, source upstreamrequ
 			m.mu.Lock()
 			record(o)
 			if round := m.catalogRound; round != nil {
-				round.observe(r, id, response)
+				round.observe(r, c)
 			}
-			// Retain one parsed catalog across IPs. Valid revisions sort above
-			// validation errors. Prefer candidate order for equal revisions.
-			if response.Received() {
-				revision := response.Catalog.Revision
-				if revision > catalog.Catalog.Revision || (revision == catalog.Catalog.Revision && i < best) {
-					catalog, sampleID, best = response, id, i
-				}
+			if sampleID > 0 && m.revision == source.Revision {
+				m.songID, m.songAt = sampleID, time.Now()
 			}
 			m.mu.Unlock()
 			return r.State == "available"
@@ -75,25 +75,18 @@ func (m *Monitor) checkRoutes(ctx context.Context, p Policy, source upstreamrequ
 		m.mu.Unlock()
 		return
 	}
-	if sampleID > 0 {
-		m.songID, m.songAt = sampleID, time.Now()
-	}
-	if !time.Now().Before(m.songAt.Add(p.SampleLifetime)) {
-		m.songID = 0
-	}
 	id := m.songID
-	m.mu.Unlock()
-	// A demand-only check delivers its result to ReadCatalog; its caller owns sync.
-	if !m.catalogReadOnly() {
-		m.deliverCatalog(ctx, source.Revision, catalog)
+	if m.experimentNeedsSong() && !time.Now().Before(m.songAt.Add(p.SampleLifetime)) {
+		id = 0
 	}
-	if m.playbackSongCandidates != nil && ctx.Err() == nil && kind != CheckCatalog {
-		for _, sample := range m.playbackSongCandidates(ctx) {
-			if sample > 0 {
-				id = sample
-				break
-			}
+	m.mu.Unlock()
+	if m.playbackSong != nil && ctx.Err() == nil && kind != CheckCatalog {
+		id = m.playbackSong(ctx, id)
+		m.mu.Lock()
+		if m.revision == source.Revision && ctx.Err() == nil {
+			m.songID = id
 		}
+		m.mu.Unlock()
 	}
 	if id > 0 && kind != CheckCatalog && ctx.Err() == nil {
 		m.publishProgress(ctx, PlaybackURL)

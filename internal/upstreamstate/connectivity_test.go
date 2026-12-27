@@ -29,15 +29,7 @@ func TestConnectivityUsesMonitorRoutesCallbacksAndOneByteProbes(t *testing.T) {
 				})
 			}
 			var phases []Operation
-			catalogs := 0
 			var urls atomic.Int32
-			m.onCatalog = func(ctx context.Context, response CatalogResponse) {
-				m.Snapshot() // Callbacks run outside the Monitor lock.
-				catalogs++
-				if len(response.Catalog.Songs) == 0 {
-					t.Error("unexpected business catalog", response.Err)
-				}
-			}
 			m.onPlaybackURL = func(context.Context, PlaybackURLResponse) { urls.Add(1) }
 			m.onProgress = func(ctx context.Context, p CheckProgress) {
 				m.Snapshot()
@@ -58,8 +50,8 @@ func TestConnectivityUsesMonitorRoutesCallbacksAndOneByteProbes(t *testing.T) {
 					requests = f.calls
 					f.mu.Unlock()
 				}
-				if requests != round*wantRequests || catalogs != round || int(urls.Load()) != round*wantURLs {
-					t.Fatalf("requests=%d catalogs=%d urls=%d", requests, catalogs, urls.Load())
+				if requests != round*wantRequests || int(urls.Load()) != round*wantURLs {
+					t.Fatalf("requests=%d urls=%d", requests, urls.Load())
 				}
 				for _, r := range m.Snapshot().Results {
 					if r.State != "available" || r.EstimatedLatencyMS == nil {

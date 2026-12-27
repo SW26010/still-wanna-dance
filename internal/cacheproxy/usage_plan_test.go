@@ -11,6 +11,38 @@ import (
 	"still-wanna-dance/internal/blocksched"
 )
 
+func TestResourceRefetchWaitsForQueueClock(t *testing.T) {
+	v := video{key: "queued", size: rangeBlockSize}
+	q := &queueSource{use: useSpan{key: v.key}}
+	waiter := &downloadDemand{key: v.key, queue: true}
+	s := &Server{
+		cfg:             Config{BlockSize: rangeBlockSize},
+		demands:         map[*downloadDemand]bool{waiter: true},
+		prefetchSources: map[string]*queueSource{"1": q},
+	}
+	now := time.Now()
+	for _, state := range []string{"in flight", "retained", "missing"} {
+		t.Run(state, func(t *testing.T) {
+			var f *flight
+			if state == "in flight" {
+				f = &flight{}
+			}
+			if state == "retained" {
+				s.retained = map[string]retainedVideo{v.key: {size: v.size}}
+				defer func() { s.retained = nil }()
+			}
+			q.use.key = v.key
+			if next, active := s.nextResourceRefetchLocked(v, f, now); !active || !next.IsZero() {
+				t.Fatalf("queue without a clock: next=%v active=%t", next, active)
+			}
+			q.use.key = "another-resource"
+			if next, active := s.nextResourceRefetchLocked(v, f, now); active || !next.IsZero() {
+				t.Fatalf("preparation waiter alone: next=%v active=%t", next, active)
+			}
+		})
+	}
+}
+
 func TestUnifiedHandoffKeepsRunningWorkWithoutStartingRemainder(t *testing.T) {
 	for _, kind := range []string{"client", "head"} {
 		t.Run(kind, func(t *testing.T) {

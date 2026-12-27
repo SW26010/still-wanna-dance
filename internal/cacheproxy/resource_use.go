@@ -75,31 +75,26 @@ func (s *Server) coordinateResourceUse(u *resourceUse) {
 		now := time.Now()
 		s.refreshUseSourcesLocked(now)
 		f := s.flights[u.video.key]
-		plan, active := s.collectUsePlanLocked(u.video.key, now)
-		// A queued resource can have an empty span until its clock is re-established.
+		if f == nil && !u.refetch {
+			return // A terminal failure has exhausted normal retry/fallback.
+		}
+		next, active := s.nextResourceRefetchLocked(u.video, f, now)
 		if !active {
 			return
 		}
-		var done <-chan struct{}
-		var next time.Time
-		if f != nil {
-			done = f.done // Existing owners and reentries always share one flight.
-		} else {
-			// A failed attempt has already exhausted normal retry/fallback.
-			// Do not turn continuing usage into an unbounded retry loop.
-			if !u.refetch {
+		if !next.IsZero() && !next.After(now) {
+			log := s.cfg.Logger.With("trace_id", applog.TraceID(applog.WithTrace(s.ctx)), "resource_key", u.video.key, "background", true)
+			var err error
+			f, err = s.startFlightLocked(u.video, true, log)
+			if err != nil {
+				log.Error("资源准备任务失败", "event_name", "cache_task_failed", "error", applog.SafeError(err))
 				return
 			}
-			next = s.nextResourceRefetchLocked(u.video, plan)
-			if !next.IsZero() && !next.After(now) {
-				log := s.cfg.Logger.With("trace_id", applog.TraceID(applog.WithTrace(s.ctx)), "resource_key", u.video.key, "background", true)
-				f, err := s.startFlightLocked(u.video, true, log)
-				if err != nil {
-					log.Error("资源准备任务失败", "event_name", "cache_task_failed", "error", applog.SafeError(err))
-					return
-				}
-				done, next = f.done, time.Time{}
-			}
+			next = time.Time{}
+		}
+		var done <-chan struct{}
+		if f != nil {
+			done = f.done
 		}
 		changed := changes.changed
 		timer.Stop()
@@ -120,14 +115,22 @@ func (s *Server) coordinateResourceUse(u *resourceUse) {
 	}
 }
 
-// After a shared flight ends, automatic refetch requires a current finite need
-// entering its protection window. A grace tail or an untimed source alone does
-// not trigger refetch. Caller holds mu.
-func (s *Server) nextResourceRefetchLocked(v video, plan map[int64]blockUse) time.Time {
+// Report when a missing block enters its protection window and whether any
+// source still owns the resource, even a queue member with an empty span.
+// Caller holds mu.
+func (s *Server) nextResourceRefetchLocked(v video, f *flight, now time.Time) (time.Time, bool) {
+	if f != nil || s.hasPublishedVideo(v) {
+		return time.Time{}, s.visitUseLocked(allUseBlocks(v.key), now, nil)
+	}
+	plan, active := s.collectUsePlanLocked(v.key, now)
+	if len(plan) == 0 {
+		return time.Time{}, active
+	}
 	s.retentionMu.Lock()
 	defer s.retentionMu.Unlock()
+	// Publication can finish while the plan is being collected.
 	if _, retained := s.retained[v.key]; retained {
-		return time.Time{}
+		return time.Time{}, active
 	}
 	local := s.localResources[v.key]
 	var next time.Time
@@ -137,5 +140,5 @@ func (s *Server) nextResourceRefetchLocked(v video, plan map[int64]blockUse) tim
 		}
 		next = earlier(next, use.refetchAt())
 	}
-	return next
+	return next, active
 }

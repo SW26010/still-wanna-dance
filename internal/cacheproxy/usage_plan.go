@@ -12,7 +12,7 @@ func allUseBlocks(key string) useSpan {
 }
 
 // visitUseLocked owns the complete source calculation, including locally
-// readable/completed blocks. Consumers collect only the result they need.
+// readable/completed blocks. A nil visitor only checks for a matching source.
 // Called with Server.mu; handoff identity/expiry belongs here, never to a task.
 func (s *Server) visitUseLocked(scope useSpan, now time.Time, visit func(useBlockID, blockSource, plannedNeed)) bool {
 	active := false
@@ -22,6 +22,9 @@ func (s *Server) visitUseLocked(scope useSpan, now time.Time, visit func(useBloc
 			return
 		}
 		active = true
+		if visit == nil {
+			return
+		}
 		for block := max(span.first, scope.first); block < min(span.last, scope.last); block++ {
 			id := useBlockID{span.key, block}
 			ready := time.Time{}
@@ -50,6 +53,9 @@ func (s *Server) visitUseLocked(scope useSpan, now time.Time, visit func(useBloc
 	for d := range s.demands {
 		if d.queue || (scope.key != "" && d.key != scope.key) {
 			continue // Queue ownership outlives its preparation waiter.
+		}
+		if visit == nil {
+			return true // Source presence does not depend on the GET's missing prefix.
 		}
 		kind := "batch"
 		var until time.Time

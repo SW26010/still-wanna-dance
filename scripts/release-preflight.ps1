@@ -61,8 +61,10 @@ try {
     if ($Scope -ne 'repository') {
         $record.environment.go = (& go version)
         if ($LASTEXITCODE -ne 0) { throw 'Cannot read Go version.' }
-        $expectedGo = (Select-String -LiteralPath go.mod -Pattern '^go ([0-9.]+)$').Matches.Groups[1].Value
-        if (!$expectedGo -or !$record.environment.go.StartsWith("go version go$expectedGo ")) { throw "Use Go $expectedGo from go.mod; found $($record.environment.go)." }
+        $goDirective = Select-String -LiteralPath go.mod -CaseSensitive -Pattern '^go\s+(\S+)'
+        if (!$goDirective) { throw 'Missing go directive in go.mod.' }
+        $expectedGo = $goDirective.Matches.Groups[1].Value
+        if (!$record.environment.go.StartsWith("go version go$expectedGo ")) { throw "Use Go $expectedGo from go.mod; found $($record.environment.go)." }
         Write-Host $record.environment.go
     }
     if ($Scope -in @('all', 'repository')) {

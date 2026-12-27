@@ -8,12 +8,12 @@ import { withTemp } from './release-source.mjs';
 
 const scripts = path.dirname(fileURLToPath(import.meta.url));
 const ps = value => `'${value.replaceAll("'", "''")}'`;
-function preflight({ failBrowser = false, failGo = false, failRace = false, failCacheShard = false, raceShard, nodeVersion = 'v22.23.4', goVersion = 'go version go1.27.3 windows/amd64', pnpmVersion = '11.25.0', pythonVersion = 'Python 3.12.13' } = {}) {
+function preflight({ failBrowser = false, failGo = false, failRace = false, failCacheShard = false, raceShard, nodeVersion = 'v22.23.4', goVersion = 'go version go1.28rc1 windows/amd64', pnpmVersion = '11.25.0', pythonVersion = 'Python 3.12.13' } = {}) {
   return withTemp(temp => {
     const root = path.join(temp, 'repo'), directory = path.join(root, 'scripts'); fs.mkdirSync(directory, { recursive: true });
     fs.writeFileSync(path.join(root, '.node-version'), '22.23.4\n');
     fs.writeFileSync(path.join(root, '.python-version'), '3.12.13\n');
-    fs.writeFileSync(path.join(root, 'go.mod'), 'module fixture\n\ngo 1.27.3\n');
+    fs.writeFileSync(path.join(root, 'go.mod'), 'module fixture\n\ngo 1.28rc1\n');
     fs.mkdirSync(path.join(root, 'webui'));
     fs.writeFileSync(path.join(root, 'webui/package.json'), JSON.stringify({ packageManager: 'pnpm@11.25.0' }));
     for (const name of ['release-preflight.ps1', 'with-test-temp.ps1', 'test-race-shard.ps1']) fs.copyFileSync(path.join(scripts, name), path.join(directory, name));
@@ -159,7 +159,7 @@ test('browser and Go failures are reported together after independent product an
 test('toolchain mismatches stop before affected checks and restore the caller environment', () => {
   for (const [options, expected] of [
     [{ nodeVersion: 'v24.22.1' }, /Use Node v22.23.4/],
-    [{ goVersion: 'go version go1.28.0 windows/amd64' }, /Use Go 1.27.3/],
+    [{ goVersion: 'go version go1.28.0 windows/amd64' }, /Use Go 1\.28rc1 from go\.mod/],
     [{ pythonVersion: 'Python 3.13.0' }, /Use Python 3.12.13/],
     [{ pnpmVersion: '11.24.0' }, /Use pnpm@11.25.0/],
   ]) {

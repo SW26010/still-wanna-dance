@@ -275,7 +275,7 @@ func TestCatalogRedirectErrorPrivacy(t *testing.T) {
 	c.catalogURL, c.client = origin.URL+"/catalog", client
 	c.settings.UpstreamMode = "direct"
 	c.batch = Batch{Running: true, ScanOnly: true}
-	err = c.refreshLocalCatalog(context.Background(), engine.Store)
+	err = c.refreshLocalCatalog(context.Background())
 	if err == nil {
 		t.Fatal("expected malformed redirect error")
 	}
@@ -306,7 +306,7 @@ func TestCatalogRedirectErrorPrivacy(t *testing.T) {
 
 func TestCatalogRequestConstructionErrorPrivacy(t *testing.T) {
 	c := &Console{client: &http.Client{}, catalogURL: "https://example.invalid/%zz?token=synthetic-catalog-secret"}
-	_, err := c.fetchCatalogSnapshot(context.Background())
+	err := c.fetchCatalogSnapshot(context.Background()).Err
 	if err == nil {
 		t.Fatal("expected request construction error")
 	}

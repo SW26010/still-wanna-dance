@@ -336,11 +336,11 @@ func TestLiveIndependentDNS(t *testing.T) {
 	c.catalogURL = cacheproxy.UdonCatalogURL
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	catalog, err := c.fetchCatalogSnapshot(ctx)
-	if err != nil {
-		t.Fatal(err)
+	snapshot := c.fetchCatalogSnapshot(ctx)
+	if snapshot.Err != nil {
+		t.Fatal(snapshot.Err)
 	}
-	t.Logf("catalog: %d unique songs", len(catalog.Songs))
+	t.Logf("catalog: %d unique songs", len(snapshot.Catalog.Songs))
 	target, err := c.resolveSongURL(ctx, 1343)
 	if err != nil {
 		t.Fatal(err)

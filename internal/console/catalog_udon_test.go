@@ -30,7 +30,7 @@ func TestRefreshStopsOnCatalogWriteFailure(t *testing.T) {
 		body := monitorSongBody("20261003000000", "udon")
 		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
 	})}
-	err = c.refreshLocalCatalog(t.Context(), c.store)
+	err = c.refreshLocalCatalog(t.Context())
 	if calls != 1 || !errors.Is(err, cacheproxy.ErrLocalStorage) {
 		t.Fatal(calls, err)
 	}

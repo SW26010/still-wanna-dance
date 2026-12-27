@@ -187,14 +187,13 @@ func (c *Console) startInventory(refreshCatalog bool) {
 }
 
 func (c *Console) addInventoryCoverage(ctx context.Context, result *Inventory) {
-	store, err := c.businessStore()
-	if err != nil {
+	if _, err := c.businessStore(); err != nil {
 		result.Error = err.Error()
 		return
 	}
 	// Current catalog errors belong to catalogSync so a later background check
 	// can replace them without clearing independent file/coverage failures.
-	c.refreshLocalCatalog(ctx, store)
+	c.refreshLocalCatalog(ctx)
 	c.readInventoryCoverage(ctx, result)
 }
 

@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"still-wanna-dance/internal/cacheproxy"
-	"still-wanna-dance/internal/upstreamstate"
+	"still-wanna-dance/internal/upstreamcheck"
 )
 
 func TestUdonRecoveryClearsPreviousFailure(t *testing.T) {
@@ -20,7 +20,7 @@ func TestUdonRecoveryClearsPreviousFailure(t *testing.T) {
 			if usable, err := c.syncCatalog(t.Context(), monitorNames("20261031000000", "local")); !usable || err != nil {
 				t.Fatal("could not establish existing catalog", usable, err)
 			}
-			bad := upstreamstate.CatalogResponse{Err: errors.New("invalid catalog")}
+			bad := upstreamcheck.CatalogResponse{Err: errors.New("invalid catalog")}
 			if usable, err := c.syncCatalog(t.Context(), bad); usable || err == nil {
 				t.Fatal("failed check was not reported", usable, err)
 			}
@@ -66,7 +66,7 @@ func TestUdonRecoveryClearsPreviousFailure(t *testing.T) {
 	}
 }
 
-func TestCatalogSuccessDoesNotHideStorageFailure(t *testing.T) {
+func TestCatalogFeedbackPreservesStorageFailure(t *testing.T) {
 	c := testConsole(t)
 	current := monitorNames("20261102000000", "current")
 	if usable, err := c.syncCatalog(t.Context(), current); !usable || err != nil {
@@ -76,6 +76,12 @@ func TestCatalogSuccessDoesNotHideStorageFailure(t *testing.T) {
 	usable, err := c.syncCatalog(t.Context(), monitorSong("20261103000000", "newer"))
 	if usable || !errors.Is(err, cacheproxy.ErrLocalStorage) || c.metadata.CatalogError() == "" {
 		t.Fatal("missing storage failure", usable, err, c.metadata.CatalogError())
+	}
+	// A subsequent upstream failure must not hide the storage fault from
+	// the connectivity worker that cancels parallel operations.
+	usable, err = c.syncCatalog(t.Context(), upstreamcheck.CatalogResponse{Err: io.ErrUnexpectedEOF})
+	if usable || !errors.Is(err, cacheproxy.ErrLocalStorage) || !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatal("lost simultaneous storage or network failure", usable, err)
 	}
 }
 
@@ -113,7 +119,7 @@ func TestBackgroundCatalogRecoveryClearsManualRefreshError(t *testing.T) {
 			if c.metadata.CatalogError() != warning {
 				t.Fatal("cancellation cleared the failed check")
 			}
-			c.syncCatalog(t.Context(), upstreamstate.CatalogResponse{})
+			c.syncCatalog(t.Context(), upstreamcheck.CatalogResponse{})
 			if c.metadata.CatalogError() != warning {
 				t.Fatal("a check without catalog responses cleared the failed check")
 			}

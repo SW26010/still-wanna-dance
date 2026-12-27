@@ -179,7 +179,7 @@ func (c *Console) runBatch(ctx context.Context, s *cacheproxy.Server, done chan 
 	var release func()
 	if target == nil {
 		if c.catalogURL != "" {
-			refreshErr = c.refreshLocalCatalog(ctx, s.Store)
+			refreshErr = c.refreshLocalCatalog(ctx)
 		}
 		local, release, err = s.ReadLocalCatalog(ctx)
 	} else {

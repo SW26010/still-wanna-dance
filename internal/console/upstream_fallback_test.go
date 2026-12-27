@@ -130,8 +130,9 @@ func TestPrimaryCatalogSharesFirstValidatedRead(t *testing.T) {
 			c.settings.UpstreamMode = "direct"
 			read := make(chan error, 1)
 			go func() {
-				list, err := c.fetchCatalogSnapshot(t.Context())
-				if err == nil && len(list.Songs) != 1 {
+				snapshot := c.fetchCatalogSnapshot(t.Context())
+				err := snapshot.Err
+				if err == nil && len(snapshot.Catalog.Songs) != 1 {
 					err = errors.New("missing song")
 				}
 				read <- err
@@ -164,11 +165,11 @@ func TestPrimaryCatalogSharesFirstValidatedRead(t *testing.T) {
 				t.Error("foreground tried an unmeasured path")
 				return nil, io.EOF
 			})})
-			if _, err := c.fetchCatalogSnapshot(t.Context()); err != nil || calls.Load() != 4 {
+			if err := c.fetchCatalogSnapshot(t.Context()).Err; err != nil || calls.Load() != 4 {
 				t.Fatalf("warm validation fallback: calls=%d err=%v", calls.Load(), err)
 			}
 			allFailed.Store(true)
-			if _, err := c.fetchCatalogSnapshot(t.Context()); err == nil || calls.Load() != 6 {
+			if err := c.fetchCatalogSnapshot(t.Context()).Err; err == nil || calls.Load() != 6 {
 				t.Fatalf("failed verified paths: calls=%d err=%v", calls.Load(), err)
 			}
 		})
@@ -259,7 +260,7 @@ func TestColdCatalogCancellationStopsDiscovery(t *testing.T) {
 	c.client.Transport, c.catalogURL = channels, "https://catalog.invalid/list"
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := c.fetchCatalogSnapshot(ctx); !errors.Is(err, context.Canceled) || channels.ready.Load() {
+	if err := c.fetchCatalogSnapshot(ctx).Err; !errors.Is(err, context.Canceled) || channels.ready.Load() {
 		t.Fatalf("ready=%v err=%v", channels.ready.Load(), err)
 	}
 }
@@ -314,10 +315,10 @@ func TestColdCatalogFallsBackAfterTLSFailure(t *testing.T) {
 		{ID: "direct/fixture/::1", Mode: "direct", Transport: failed},
 		{ID: "direct/fixture/127.0.0.1", Mode: "direct", Transport: good.Client().Transport},
 	}}
-	catalog, err := c.fetchCatalogSnapshot(context.Background())
+	snapshot := c.fetchCatalogSnapshot(context.Background())
 	// A failed TLS candidate advances to the next candidate without downgrading.
-	if err != nil || len(catalog.Songs) != 1 || first.Load() != 1 || second.Load() != 1 {
-		t.Fatalf("songs=%d first=%d second=%d err=%v", len(catalog.Songs), first.Load(), second.Load(), err)
+	if snapshot.Err != nil || len(snapshot.Catalog.Songs) != 1 || first.Load() != 1 || second.Load() != 1 {
+		t.Fatalf("songs=%d first=%d second=%d err=%v", len(snapshot.Catalog.Songs), first.Load(), second.Load(), snapshot.Err)
 	}
 }
 
@@ -355,9 +356,9 @@ func TestColdDirectBusinessDiscoversPath(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
 			if operation == "catalog" {
-				catalog, err := c.fetchCatalogSnapshot(ctx)
-				if err != nil || len(catalog.Songs) != 1 {
-					t.Fatalf("songs=%d err=%v", len(catalog.Songs), err)
+				snapshot := c.fetchCatalogSnapshot(ctx)
+				if snapshot.Err != nil || len(snapshot.Catalog.Songs) != 1 {
+					t.Fatalf("songs=%d err=%v", len(snapshot.Catalog.Songs), snapshot.Err)
 				}
 			} else {
 				target, err := c.resolveSongURL(ctx, 42)

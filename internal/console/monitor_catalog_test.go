@@ -12,19 +12,18 @@ import (
 	"still-wanna-dance/internal/cacheproxy"
 	"still-wanna-dance/internal/catalogmeta"
 	"still-wanna-dance/internal/upstreamcheck"
-	"still-wanna-dance/internal/upstreamstate"
 )
 
 func monitorSongBody(revision, name string) string {
 	return fmt.Sprintf(`{"time":%q,"groups":{"contents":[{"songInfos":[{"id":1,"name":%q,"artist":"artist"}]}]}}`, revision, name)
 }
 
-func monitorSong(revision, name string) upstreamstate.CatalogResponse {
+func monitorSong(revision, name string) upstreamcheck.CatalogResponse {
 	response, _ := upstreamcheck.ParseCatalogResponse([]byte(monitorSongBody(revision, name)))
 	return response
 }
 
-func monitorNames(revision, name string) upstreamstate.CatalogResponse {
+func monitorNames(revision, name string) upstreamcheck.CatalogResponse {
 	response, _ := upstreamcheck.ParseCatalogResponse([]byte(fmt.Sprintf(`{"time":%q,"groups":{"contents":[{"songInfos":[{"id":1,"name":%q},{"id":2,"name":"new song"}]}]}}`, revision, name)))
 	return response
 }

@@ -43,7 +43,7 @@ func TestProxyCatalogReportsOversizedResponse(t *testing.T) {
 		body := strings.NewReader(strings.Repeat(" ", int(upstreamcheck.MaxCatalogBytes)+1))
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(body)}, nil
 	})}
-	if _, err := c.fetchCatalogSnapshot(t.Context()); err == nil || err.Error() != "清单过大" {
+	if err := c.fetchCatalogSnapshot(t.Context()).Err; err == nil || err.Error() != "清单过大" {
 		t.Fatalf("unexpected refresh error: %v", err)
 	}
 }
@@ -86,7 +86,7 @@ func TestCatalogFailureStages(t *testing.T) {
 			if len(rows) != 1 || rows[0].State != "failed" || warning == "" {
 				t.Fatalf("diagnostics=%+v catalog error=%q", rows, warning)
 			}
-			if err := c.refreshLocalCatalog(t.Context(), c.store); err == nil || warning != err.Error() {
+			if err := c.refreshLocalCatalog(t.Context()); err == nil || warning != err.Error() {
 				t.Fatalf("diagnostics=%q manual=%v", warning, err)
 			}
 			for _, field := range []string{"event_name=catalog_source_failed", "upstream_mode=external-socks5", "upstream_stage=" + tc.stage, "upstream_reason=failed"} {
@@ -117,9 +117,9 @@ func TestCatalogTruncatedBodyDoesNotDowngrade(t *testing.T) {
 		}
 		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: body, Request: r}, nil
 	})}
-	catalog, err := c.fetchCatalogSnapshot(context.Background())
-	if !errors.Is(err, io.ErrUnexpectedEOF) || len(catalog.Songs) != 0 || len(schemes) != 1 || schemes[0] != "https" {
-		t.Fatal(catalog, schemes, err)
+	snapshot := c.fetchCatalogSnapshot(context.Background())
+	if !errors.Is(snapshot.Err, io.ErrUnexpectedEOF) || len(snapshot.Catalog.Songs) != 0 || len(schemes) != 1 || schemes[0] != "https" {
+		t.Fatal(snapshot.Catalog, schemes, snapshot.Err)
 	}
 }
 
@@ -135,9 +135,9 @@ func TestCatalogBodyRespectsTimeout(t *testing.T) {
 	c.catalogURL = s.URL
 	c.client = s.Client()
 	c.client.Timeout = 20 * time.Millisecond
-	catalog, err := c.fetchCatalogSnapshot(context.Background())
-	if !errors.Is(err, context.DeadlineExceeded) || len(catalog.Songs) != 0 {
-		t.Fatalf("songs=%v error=%v", catalog.Songs, err)
+	snapshot := c.fetchCatalogSnapshot(context.Background())
+	if !errors.Is(snapshot.Err, context.DeadlineExceeded) || len(snapshot.Catalog.Songs) != 0 {
+		t.Fatalf("songs=%v error=%v", snapshot.Catalog.Songs, snapshot.Err)
 	}
 	if c.client.Timeout != 20*time.Millisecond {
 		t.Fatal("changed shared timeout")
@@ -157,7 +157,7 @@ func TestCatalogBodyCancellation(t *testing.T) {
 	c := testConsole(t)
 	c.catalogURL = s.URL
 	c.client = s.Client()
-	_, err := c.fetchCatalogSnapshot(ctx)
+	err := c.fetchCatalogSnapshot(ctx).Err
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("%v", err)
 	}
@@ -172,7 +172,7 @@ func TestCatalogTruncatedBodyIsNotFormatError(t *testing.T) {
 	c := testConsole(t)
 	c.catalogURL = s.URL
 	c.client = s.Client()
-	_, err := c.fetchCatalogSnapshot(context.Background())
+	err := c.fetchCatalogSnapshot(context.Background()).Err
 	if err == nil || !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("%v", err)
 	}
@@ -185,9 +185,9 @@ func TestLiveCatalogCompleteBody(t *testing.T) {
 	c := testConsole(t)
 	c.catalogURL = catalogmeta.UdonURL
 	started := time.Now()
-	catalog, err := c.fetchCatalogSnapshot(context.Background())
-	if err != nil {
-		t.Fatal(err)
+	snapshot := c.fetchCatalogSnapshot(context.Background())
+	if snapshot.Err != nil {
+		t.Fatal(snapshot.Err)
 	}
-	t.Logf("catalog songs=%d elapsed=%s", len(catalog.Songs), time.Since(started))
+	t.Logf("catalog songs=%d elapsed=%s", len(snapshot.Catalog.Songs), time.Since(started))
 }

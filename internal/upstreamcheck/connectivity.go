@@ -28,7 +28,7 @@ type ConnectivityAccess struct {
 // Selection and persistence are business decisions, not network health signals.
 type ConnectivityBusiness struct {
 	// OnCatalog reports acceptance separately from a local execution failure.
-	// It receives the validated catalog or the final read or validation error.
+	// It receives a validated update, an unchanged version, or a read error.
 	// Storage/cancellation errors stop the run.
 	OnCatalog      func(context.Context, CatalogResponse) (bool, error)
 	RememberSample func(context.Context, int64)

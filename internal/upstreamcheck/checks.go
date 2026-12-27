@@ -29,12 +29,12 @@ type Policy struct {
 
 func DefaultPolicy() Policy { return Policy{30 * time.Second, 16 << 20, 3 * time.Second} }
 
-// CatalogResponse carries a validated catalog or an error. Individual probes
-// report read failures via Result until all retry candidates are exhausted.
-// The raw body is discarded after parsing, including for multi-IP probes.
+// CatalogResponse carries a validated update, a successful version check,
+// or a failure. An unchanged response never contains a partial catalog.
 type CatalogResponse struct {
-	Catalog cacheproxy.Catalog
-	Err     error
+	Catalog   cacheproxy.Catalog
+	Unchanged bool
+	Err       error
 }
 
 // ParseCatalogResponse separates the observed time from the usable catalog.
@@ -50,7 +50,9 @@ func ParseCatalogResponse(body []byte) (CatalogResponse, string) {
 	return CatalogResponse{Catalog: c}, c.Revision
 }
 
-func (r CatalogResponse) Received() bool { return r.Err != nil || r.Catalog.Revision != "" }
+func (r CatalogResponse) Received() bool {
+	return r.Unchanged || r.Err != nil || r.Catalog.Revision != ""
+}
 
 type PlaybackURLResponse struct {
 	SongID                     int64
@@ -94,9 +96,28 @@ func ValidResourceSampleURL(target string) bool {
 	return err == nil
 }
 
-// ReadValidatedCatalog accepts a path only after full song metadata validation.
-func ReadValidatedCatalog(ctx context.Context, clients []*http.Client, p Policy, target string) (Result, int64, CatalogResponse) {
-	o, id, response := readCatalogData(ctx, clients, p, target)
+// CatalogPaths holds the paths available for one business read. A cold
+// direct read can reuse a probe and discover additional measured paths if
+// the first one fails to supply a valid update.
+type CatalogPaths struct {
+	Clients   []*http.Client
+	Check     Result
+	Fallbacks func() []*http.Client
+}
+
+// ProbeCatalog measures the complete response without materializing songs.
+// For a subsequent update, start on the successful path and keep its fallbacks.
+func ProbeCatalog(ctx context.Context, clients []*http.Client, p Policy, target string) (Result, []*http.Client) {
+	o, _, _, attempts := readCatalogData(ctx, CatalogPaths{Clients: clients}, p, target, catalogStructure)
+	if o.state != "available" {
+		return o.result(), nil
+	}
+	return o.result(), clients[attempts-1:]
+}
+
+// ReadValidated accepts a path only after full song metadata validation.
+func (paths CatalogPaths) ReadValidated(ctx context.Context, p Policy, target string) (Result, int64, CatalogResponse) {
+	o, id, response, _ := readCatalogData(ctx, paths, p, target, catalogFull)
 	return o.result(), id, response
 }
 

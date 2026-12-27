@@ -176,19 +176,39 @@ func httpState(code int) string {
 	return "http_error"
 }
 
-func readCatalogData(parent context.Context, clients []*http.Client, p Policy, target string) (o observation, id int64, result CatalogResponse) {
+type catalogRead int
+
+const (
+	catalogStructure catalogRead = iota
+	catalogFull
+)
+
+func readCatalogData(parent context.Context, paths CatalogPaths, p Policy, target string, mode catalogRead) (o observation, id int64, result CatalogResponse, attempts int) {
 	var invalid CatalogResponse
 	var invalidObservation observation
-	o = probeRequests(parent, clients, p.RequestTimeout, target, func(ctx context.Context, client *http.Client, target string) observation {
+	elapsed := paths.Check.Duration
+	attempt := func(ctx context.Context, client *http.Client, target string) observation {
+		attempts++
 		var current observation
-		current, id, result = probeCatalogDataAt(ctx, client, p, target)
+		current, id, result = probeCatalogDataAt(ctx, client, p, target, mode)
+		if current.responded {
+			current.latency += elapsed
+		}
 		if result.Err != nil {
 			invalid, invalidObservation = result, current
 		}
 		return current
-	})
+	}
+	o = probeRequests(parent, paths.Clients, p.RequestTimeout, target, attempt)
+	if paths.Fallbacks != nil && o.state != "available" && parent.Err() == nil && !localObservation(o.state) {
+		if more := paths.Fallbacks(); len(more) != 0 {
+			elapsed += o.duration
+			o = probeRequests(parent, more, p.RequestTimeout, target, attempt)
+		}
+	}
+	o.duration += elapsed
 	// Keep the validation error and total retry duration if later paths fail.
-	if !result.Received() && invalid.Err != nil && parent.Err() == nil && !localObservation(o.state) {
+	if o.state != "available" && result.Err == nil && invalid.Err != nil && parent.Err() == nil && !localObservation(o.state) {
 		invalidObservation.duration = o.duration
 		o, result = invalidObservation, invalid
 	}
@@ -199,7 +219,22 @@ func readCatalogData(parent context.Context, clients []*http.Client, p Policy, t
 	return
 }
 
-func probeCatalogDataAt(parent context.Context, client *http.Client, p Policy, target string) (o observation, id int64, result CatalogResponse) {
+// A stream decoder can stop at a syntax error or wrap a transport failure.
+// Keep the original read error separate from validation errors.
+type catalogBody struct {
+	io.LimitedReader
+	err error
+}
+
+func (b *catalogBody) Read(p []byte) (int, error) {
+	n, err := b.LimitedReader.Read(p)
+	if err != nil && err != io.EOF {
+		b.err = err
+	}
+	return n, err
+}
+
+func probeCatalogDataAt(parent context.Context, client *http.Client, p Policy, target string, mode catalogRead) (o observation, id int64, result CatalogResponse) {
 	ctx, cancel := context.WithTimeout(parent, p.RequestTimeout)
 	defer cancel()
 	started := time.Now()
@@ -216,24 +251,38 @@ func probeCatalogDataAt(parent context.Context, client *http.Client, p Policy, t
 		return
 	}
 	t.set("body")
-	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxCatalogBytes+1))
-	if err != nil {
-		o.state, o.err = errorState(err), err
+	body := &catalogBody{LimitedReader: io.LimitedReader{R: resp.Body, N: MaxCatalogBytes + 1}}
+	if mode == catalogStructure {
+		o.catalogTime, result.Err = catalogmeta.ReadRevision(body)
+		if result.Err != nil && body.err == nil {
+			// Apply the same size limit even if decoding failed early.
+			_, _ = io.Copy(io.Discard, body)
+		}
+	} else {
+		data, err := io.ReadAll(body)
+		if err == nil && body.N > 0 {
+			result, o.catalogTime = ParseCatalogResponse(data)
+		}
+	}
+	o.bytes = MaxCatalogBytes + 1 - body.N
+	if body.err != nil {
+		o.state, o.err = errorState(body.err), body.err
+		o.catalogTime, result = "", CatalogResponse{}
 		return
 	}
-	o.bytes = int64(len(body))
-	if o.bytes > MaxCatalogBytes {
+	if body.N == 0 {
+		o.catalogTime = ""
 		result.Err = ErrCatalogTooLarge
-	} else {
-		result, o.catalogTime = ParseCatalogResponse(body)
 	}
 	if result.Err != nil {
 		o.state = "invalid"
 		return
 	}
 	o.state = "available"
-	songs := result.Catalog.Songs
-	id = songs[rand.IntN(len(songs))].ID
+	if mode == catalogFull {
+		songs := result.Catalog.Songs
+		id = songs[rand.IntN(len(songs))].ID
+	}
 	return
 }
 

@@ -47,7 +47,7 @@ func TestConnectivityReadsOnlyHTTPSUdon(t *testing.T) {
 			return response(200, catalogFixture), nil
 		}))
 		access := ConnectivityAccess{Catalog: func(ctx context.Context) (Result, int64, CatalogResponse) {
-			return ReadValidatedCatalog(ctx, []*http.Client{client}, DefaultPolicy(), catalogmeta.UdonURL)
+			return CatalogPaths{Clients: []*http.Client{client}}.ReadValidated(ctx, DefaultPolicy(), catalogmeta.UdonURL)
 		}}
 		business := ConnectivityBusiness{
 			OnCatalog: func(_ context.Context, response CatalogResponse) (bool, error) {

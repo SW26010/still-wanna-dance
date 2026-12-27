@@ -8,9 +8,59 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"still-wanna-dance/internal/catalogmeta"
 )
+
+func TestCatalogProbeRequiresCompleteStructure(t *testing.T) {
+	for _, tc := range []struct {
+		name, body, want string
+	}{
+		{"empty group and unchecked fields", `{"time":"20261004235822","groups":{"contents":[{"songInfos":[]},{"major":false,"songInfos":[{},{"id":0,"volume":"bad"}]}]}}`, "available"},
+		{"legacy field matching", `{"time":"old","time":"20261004235822","GROUPS":{"Contents":[{"SongInfos":[{}]}]}}`, "available"},
+		{"missing second array", `{"time":"20261004235822","groups":{"contents":[{"songInfos":[{}]},{}]}}`, "invalid"},
+		{"empty library", `{"time":"20261004235822","groups":{"contents":[{"songInfos":[]}]}}`, "invalid"},
+		{"impossible date", strings.Replace(catalogFixture, "20261004", "20260230", 1), "invalid"},
+		{"truncated", strings.TrimSuffix(catalogFixture, "}"), "invalid"},
+		{"trailing value", catalogFixture + " {}", "invalid"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := requestClient(transportFunc(func(*http.Request) (*http.Response, error) {
+				return response(200, tc.body), nil
+			}))
+			r, paths := ProbeCatalog(t.Context(), []*http.Client{client}, DefaultPolicy(), catalogmeta.UdonURL)
+			if r.State != tc.want || r.Bytes != int64(len(tc.body)) || (len(paths) == 1) != (tc.want == "available") {
+				t.Fatal(r, len(paths))
+			}
+		})
+	}
+}
+
+func TestCatalogProbeKeepsReadFailuresAndResumesAtSuccessfulPath(t *testing.T) {
+	broken := requestClient(transportFunc(func(*http.Request) (*http.Response, error) {
+		body := io.MultiReader(strings.NewReader(catalogFixture), iotest.ErrReader(io.ErrUnexpectedEOF))
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(body)}, nil
+	}))
+	r, _ := ProbeCatalog(t.Context(), []*http.Client{broken}, DefaultPolicy(), catalogmeta.UdonURL)
+	if r.State != "network_error" || r.Stage != "body" || !errors.Is(r.Err, io.ErrUnexpectedEOF) {
+		t.Fatal("a complete JSON value must not mask a failed response", r)
+	}
+	oversized := requestClient(transportFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Body: &countingBody{}}, nil
+	}))
+	r, _ = ProbeCatalog(t.Context(), []*http.Client{oversized}, DefaultPolicy(), catalogmeta.UdonURL)
+	if r.State != "invalid" || !errors.Is(r.Err, ErrCatalogTooLarge) || r.Bytes != MaxCatalogBytes+1 {
+		t.Fatal(r)
+	}
+	valid := requestClient(transportFunc(func(*http.Request) (*http.Response, error) {
+		return response(200, catalogFixture), nil
+	}))
+	r, paths := ProbeCatalog(t.Context(), []*http.Client{oversized, valid, broken}, DefaultPolicy(), catalogmeta.UdonURL)
+	if r.State != "available" || r.Err != nil || len(paths) != 2 || paths[0] != valid || paths[1] != broken {
+		t.Fatal(r, paths)
+	}
+}
 
 func TestValidatedCatalogReportsOversizeAndTriesNextPath(t *testing.T) {
 	var body *countingBody
@@ -25,7 +75,7 @@ func TestValidatedCatalogReportsOversizeAndTriesNextPath(t *testing.T) {
 	}))
 	offline := requestClient(transportFunc(func(*http.Request) (*http.Response, error) { return nil, io.EOF }))
 	for _, clients := range [][]*http.Client{{oversized}, {oversized, unavailable}, {oversized, offline}} {
-		result, id, catalog := ReadValidatedCatalog(ctx, clients, policy, catalogmeta.UdonURL)
+		result, id, catalog := CatalogPaths{Clients: clients}.ReadValidated(ctx, policy, catalogmeta.UdonURL)
 		if result.State != "invalid" || !errors.Is(result.Err, ErrCatalogTooLarge) || id != 0 || !errors.Is(catalog.Err, ErrCatalogTooLarge) {
 			t.Fatalf("unexpected oversized catalog observation: %+v, response error: %v", result, catalog.Err)
 		}
@@ -36,7 +86,7 @@ func TestValidatedCatalogReportsOversizeAndTriesNextPath(t *testing.T) {
 	valid := requestClient(transportFunc(func(*http.Request) (*http.Response, error) {
 		return response(http.StatusOK, catalogFixture), nil
 	}))
-	result, id, catalog := ReadValidatedCatalog(ctx, []*http.Client{oversized, valid}, policy, catalogmeta.UdonURL)
+	result, id, catalog := CatalogPaths{Clients: []*http.Client{oversized, valid}}.ReadValidated(ctx, policy, catalogmeta.UdonURL)
 	if result.State != "available" || result.Err != nil || id != 42 || catalog.Err != nil {
 		t.Fatalf("valid fallback did not supersede the oversized response: %+v", result)
 	}
@@ -49,7 +99,7 @@ func TestValidatedCatalogKeepsFieldErrorAfterFailedFallback(t *testing.T) {
 	feedback := 0
 	CheckConnectivity(t.Context(), ConnectivityAccess{
 		Catalog: func(ctx context.Context) (Result, int64, CatalogResponse) {
-			return ReadValidatedCatalog(ctx, []*http.Client{invalid, offline}, DefaultPolicy(), catalogmeta.UdonURL)
+			return CatalogPaths{Clients: []*http.Client{invalid, offline}}.ReadValidated(ctx, DefaultPolicy(), catalogmeta.UdonURL)
 		},
 	}, ConnectivityBusiness{OnCatalog: func(_ context.Context, response CatalogResponse) (bool, error) {
 		feedback++
@@ -80,16 +130,25 @@ func BenchmarkCatalogDetectionParsing(b *testing.B) {
 	client := requestClient(transportFunc(func(*http.Request) (*http.Response, error) {
 		return response(200, fixture), nil
 	}))
-	b.SetBytes(int64(len(fixture)))
-	b.ReportAllocs()
-	b.ResetTimer()
-	for b.Loop() {
-		o, id, result := probeCatalogDataAt(context.Background(), client, DefaultPolicy(), catalogmeta.UdonURL)
-		if o.state != "available" || id == 0 {
-			b.Fatal(o, id)
+	clients := []*http.Client{client}
+	b.Run("structure", func(b *testing.B) {
+		b.SetBytes(int64(len(fixture)))
+		b.ReportAllocs()
+		for b.Loop() {
+			r, _ := ProbeCatalog(b.Context(), clients, DefaultPolicy(), catalogmeta.UdonURL)
+			if r.State != "available" || r.CatalogTime != "20261115000000" {
+				b.Fatal(r)
+			}
 		}
-		if result.Err != nil || len(result.Catalog.Songs) != 10575 {
-			b.Fatal(len(result.Catalog.Songs), result.Err)
+	})
+	b.Run("full", func(b *testing.B) {
+		b.SetBytes(int64(len(fixture)))
+		b.ReportAllocs()
+		for b.Loop() {
+			r, id, result := CatalogPaths{Clients: clients}.ReadValidated(b.Context(), DefaultPolicy(), catalogmeta.UdonURL)
+			if r.State != "available" || id == 0 || len(result.Catalog.Songs) != 10575 {
+				b.Fatal(r, id, len(result.Catalog.Songs))
+			}
 		}
-	}
+	})
 }

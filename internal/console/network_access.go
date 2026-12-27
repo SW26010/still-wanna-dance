@@ -99,7 +99,7 @@ func (c *Console) readCatalog(ctx context.Context) (upstreamcheck.Result, int64,
 		}
 	}
 	clients := c.operationClients(ctx, upstreamstate.Catalog, upstreamstate.Constraints{Entry: target})
-	return upstreamcheck.ReadValidatedCatalog(ctx, clients, p, target)
+	return upstreamcheck.CatalogPaths{Clients: clients}.ReadValidated(ctx, p, target)
 }
 
 // Both triggers receive the same active access policy. Direct paths retain the

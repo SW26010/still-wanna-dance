@@ -43,7 +43,7 @@ func (m *Monitor) checkRoutes(ctx context.Context, p Policy, source upstreamrequ
 		best := len(cs)
 		m.sampleRoutes(ctx, Catalog, catalogmeta.UdonRoute, cs, p.RequestTimeout, func(probeCtx context.Context, i int) bool {
 			c := cs[i]
-			r, id, response := upstreamcheck.ReadValidatedCatalog(probeCtx, []*http.Client{requestClient(c.Transport)}, probePolicy(p), catalogmeta.UdonURL)
+			r, id, response := upstreamcheck.CatalogPaths{Clients: []*http.Client{requestClient(c.Transport)}}.ReadValidated(probeCtx, probePolicy(p), catalogmeta.UdonURL)
 			if probeCtx.Err() != nil {
 				return false
 			}

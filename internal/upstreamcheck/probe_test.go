@@ -191,6 +191,6 @@ func TestSmallResourceAndPermittedRedirect(t *testing.T) {
 }
 
 func probeCatalog(ctx context.Context, client *http.Client, p Policy) (observation, int64) {
-	o, id, _ := readCatalogData(ctx, []*http.Client{client}, p, catalogmeta.UdonURL)
+	o, id, _, _ := readCatalogData(ctx, CatalogPaths{Clients: []*http.Client{client}}, p, catalogmeta.UdonURL, catalogFull)
 	return o, id
 }

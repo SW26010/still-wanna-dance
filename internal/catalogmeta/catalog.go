@@ -4,8 +4,10 @@ package catalogmeta
 
 import (
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"time"
 )
 
@@ -34,6 +36,41 @@ func ParseTime(value string) (time.Time, error) {
 		return time.Time{}, fmt.Errorf("清单时间无效: %w", err)
 	}
 	return t, nil
+}
+
+// ReadRevision consumes one complete catalog without retaining song data.
+// The result is suitable for route checks and version comparisons only.
+func ReadRevision(r io.Reader) (string, error) {
+	var envelope struct {
+		Time   string `json:"time"`
+		Groups struct {
+			Contents []struct {
+				SongInfos []struct{} `json:"songInfos"`
+			} `json:"contents"`
+		} `json:"groups"`
+	}
+	// Match Parse's field and duplicate-key rules, but skip the legacy
+	// error-reporting pre-pass that buffers the entire value.
+	err := jsonv2.UnmarshalRead(r, &envelope, json.DefaultOptionsV1(), json.ReportErrorsWithLegacySemantics(false))
+	revision := envelope.Time
+	_, timeErr := ParseTime(revision)
+	if timeErr != nil {
+		revision = ""
+	}
+	if err != nil {
+		return revision, fmt.Errorf("清单格式无效: %w", err)
+	}
+	count := 0
+	for _, group := range envelope.Groups.Contents {
+		if group.SongInfos == nil {
+			return revision, errors.New("清单缺少歌曲数组")
+		}
+		count += len(group.SongInfos)
+	}
+	if count == 0 {
+		return revision, errors.New("清单为空")
+	}
+	return revision, timeErr
 }
 
 func Parse(body []byte) (Catalog, error) {

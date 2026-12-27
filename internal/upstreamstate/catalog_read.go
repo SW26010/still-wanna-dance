@@ -81,7 +81,7 @@ func (m *Monitor) ReadCatalog(ctx context.Context) (upstreamcheck.Result, int64,
 			for _, path := range paths[:min(len(paths), catalogReadPaths)] {
 				clients = append(clients, requestClient(path.Channel.Transport))
 			}
-			return upstreamcheck.ReadValidatedCatalog(ctx, clients, probePolicy(m.policy), catalogmeta.UdonURL)
+			return upstreamcheck.CatalogPaths{Clients: clients}.ReadValidated(ctx, probePolicy(m.policy), catalogmeta.UdonURL)
 		}
 		if m.active == nil && m.manual == nil {
 			kind := CheckCatalog

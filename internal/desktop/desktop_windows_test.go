@@ -210,21 +210,25 @@ func TestWindowsMutexOwnershipAndCrashRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer cmd.Process.Kill()
-	ready := make(chan bool, 1)
+	ready := make(chan error, 1)
 	go func() {
 		scanner := bufio.NewScanner(stdout)
 		for scanner.Scan() {
 			if scanner.Text() == "READY" {
-				ready <- true
+				ready <- nil
 				return
 			}
 		}
-		ready <- false
+		err := scanner.Err()
+		if err == nil {
+			err = errors.New("child exited before READY")
+		}
+		ready <- err
 	}()
 	select {
-	case ok := <-ready:
-		if !ok {
-			t.Fatal("child failed")
+	case err := <-ready:
+		if err != nil {
+			t.Fatal(err)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("child start timeout")

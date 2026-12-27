@@ -18,14 +18,11 @@ struct Dashboard
             throw std::runtime_error("overlay");
         }
     }
-    bool start()
+    bool start(vr::EVRInitError &error)
     {
-        vr::EVRInitError error;
         auto sys = vr::VR_Init(&error, vr::VRApplication_Background);
-        if (!sys) {
-            report("warn steamvr_init_failed SteamVR连接失败 code=%d", (int)error);
+        if (!sys)
             return false;
-        }
         initialized = true;
         report("info steamvr_connected SteamVR已连接 runtime=%s", sys->GetRuntimeVersion());
         stage = "register";

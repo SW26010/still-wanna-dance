@@ -72,6 +72,15 @@ set_property(SOURCE panel.cpp PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DI
 set_property(SOURCE panel.rc PROPERTY OBJECT_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/panel.js;${CMAKE_CURRENT_SOURCE_DIR}/../../internal/branding/logo.ico")
 
+# Exercise the real panel against an isolated OpenVR runtime. Never install the fixture.
+add_library(init-runtime SHARED EXCLUDE_FROM_ALL test-init.cpp)
+target_include_directories(init-runtime PRIVATE "${openvr}/headers" "${openvr}/src")
+set_target_properties(init-runtime PROPERTIES OUTPUT_NAME vrclient_x64
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test-init/bin")
+add_custom_target(test-init
+    COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/test-init.cjs" "$<TARGET_FILE:SWD-VR>" "$<TARGET_FILE_DIR:init-runtime>/.."
+    DEPENDS SWD-VR init-runtime VERBATIM)
+
 # Keep the license embedded in Valve's amalgamated JsonCpp source in sync.
 file(READ "${openvr}/src/jsoncpp.cpp" jsoncpp LIMIT 8192)
 string(FIND "${jsoncpp}" "// End of content of file: LICENSE" end)

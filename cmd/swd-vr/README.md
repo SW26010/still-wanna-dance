@@ -2,6 +2,8 @@
 
 Windows x64 桌面程序在托盘模式下，从 `SWD.exe` 所在目录查找 `runtime/steamvr/SWD-VR.exe`。面板存在时，SWD 监测当前 Windows 会话里的 SteamVR 合成器，注册 Dashboard 入口，并在 SteamVR 重启后重连。面板首次显示时才创建 WebView2 与捕获纹理。运行阶段与输入诊断写入当前实例的程序日志。
 
+SteamVR 关闭时，合成器进程可能比面板晚退出。此时若重连收到 OpenVR 的 `VRInitError_Init_ShuttingDown`（119），面板记录 `steamvr_shutting_down` 并正常退出。其他初始化失败仍记录 `steamvr_init_failed` 警告并返回退出码 5。主程序继续按原有规则监测和重连。
+
 ## 面板显隐与画面更新
 
 注册时读取一次主面板可见性，之后从同一条 OpenVR 事件队列接收显隐和手柄输入。面板可见时，宿主通过 `WaitFrameSync` 跟随 SteamVR 的更新节奏。每轮先处理消息和输入，再从双缓冲捕获池取最新可用帧，有新帧才提交一次纹理。同步等待最长 50 ms，以便合成帧暂停时仍能处理隐藏和退出事件。
@@ -46,6 +48,9 @@ VR 页面默认关闭 HTML 原生拖放，包括链接、图片和已选文字�
 ```powershell
 # 单独构建面板，默认安装到 artifacts/steamvr-panel/SWD
 ./cmd/swd-vr/build.cmd
+
+# 在 VS x64 开发者 PowerShell 中，构建后用隔离的 OpenVR 运行时检查退出码和日志
+cmake --build "artifacts/swd-vr-build/$env:VCToolsVersion" --target test-init
 
 # 浏览器交互回归，需先安装 WebUI 的 Playwright 依赖和 Edge
 node cmd/swd-vr/test-drag.cjs

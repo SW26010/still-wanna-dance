@@ -458,8 +458,17 @@ try
 
     stage = "openvr";
     Dashboard dash;
-    if (!dash.start())
+    vr::EVRInitError error;
+    if (!dash.start(error))
+    {
+        if (error == vr::VRInitError_Init_ShuttingDown)
+        {
+            report("info steamvr_shutting_down SteamVR正在关闭 code=%d", (int)error);
+            return 0;
+        }
+        report("warn steamvr_init_failed SteamVR连接失败 code=%d", (int)error);
         return 5;
+    }
     uint64_t keyboardSequence = 0;
     while (running() && waitForPanel(dash))
     {

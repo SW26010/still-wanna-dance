@@ -103,6 +103,10 @@ func normalizeOwnedCatalog(c Catalog) (Catalog, error) {
 		return c, err
 	}
 	sort.Slice(c.Songs, func(i, j int) bool { return c.Songs[i].ID < c.Songs[j].ID })
+	// Tags and shader motions often repeat. Bound reuse to a few short arrays
+	// in this catalog and give each field its own writable bytes.
+	const maxArrays, maxArrayBytes = 128, 512
+	arrays := make(map[string]json.RawMessage)
 	for i := range c.Songs {
 		s := &c.Songs[i]
 		if s.ID <= 0 || (i > 0 && c.Songs[i-1].ID == s.ID) {
@@ -124,6 +128,10 @@ func normalizeOwnedCatalog(c Catalog) (Catalog, error) {
 				*raw = nil
 				continue
 			}
+			if cached, ok := arrays[string(*raw)]; ok {
+				*raw = bytes.Clone(cached)
+				continue
+			}
 			var value []any
 			decoder := json.NewDecoder(bytes.NewReader(*raw))
 			decoder.UseNumber()
@@ -133,6 +141,9 @@ func normalizeOwnedCatalog(c Catalog) (Catalog, error) {
 			normalized, err := json.Marshal(value)
 			if err != nil {
 				return c, err
+			}
+			if len(*raw) <= maxArrayBytes && len(arrays) < maxArrays {
+				arrays[string(*raw)] = normalized
 			}
 			*raw = normalized
 		}

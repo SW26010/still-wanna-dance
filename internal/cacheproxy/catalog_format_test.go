@@ -34,6 +34,24 @@ func TestCatalogFieldAdaptation(t *testing.T) {
 
 func catalogTestBool(value bool) *bool { return &value }
 
+func TestRepeatedCatalogArraysRemainIndependent(t *testing.T) {
+	const body = `{"time":"20261115000000","groups":{"contents":[{"songInfos":[
+		{"id":1,"tag":[ "<", 9007199254740993 ]},
+		{"id":2,"tag":[ "<", 9007199254740993 ],"shader_motion":[ "<", 9007199254740993 ]}
+	]}]}}`
+	c, err := ParseCatalog([]byte(body))
+	if err != nil || len(c.Songs) != 2 {
+		t.Fatalf("songs=%d err=%v", len(c.Songs), err)
+	}
+	const want = `["\u003c",9007199254740993]`
+	for _, raw := range [][]byte{c.Songs[0].Tags, c.Songs[1].Tags, c.Songs[1].ShaderMotion} {
+		if string(raw) != want {
+			t.Fatalf("array = %s, want %s", raw, want)
+		}
+		raw[0] = ' '
+	}
+}
+
 func TestCatalogIdentityErrorsPrecedeMetadataErrors(t *testing.T) {
 	body := `{"time":"20261115000000","groups":{"contents":[{"songInfos":[{"id":1,"volume":"bad"},{"id":1}]}]}}`
 	if _, err := ParseCatalog([]byte(body)); !errors.Is(err, ErrInvalidCatalogMapping) {

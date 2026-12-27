@@ -6,9 +6,11 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"still-wanna-dance/internal/playbacksource"
+	"still-wanna-dance/internal/videometa"
 )
 
 // PlaybackObservation is a successful API result for an explicit query song.
@@ -160,12 +162,14 @@ func (s *Store) mediaURLs(ctx context.Context, scope string, value any, nodes []
 }
 
 func validMediaURL(u MediaURL) bool {
-	r, err := http.NewRequest(http.MethodGet, u.URL, nil)
+	target, err := url.Parse(u.URL)
 	if err != nil {
 		return false
 	}
-	v, err := parseVideoURL(r, math.MaxInt64-1)
-	return err == nil && v.key == u.MD5 && (u.Size == 0 || v.size == u.Size) && strings.TrimSpace(u.Node) != ""
+	// Match http.NewRequest's empty-port handling without constructing a request per row.
+	target.Host = strings.TrimSuffix(target.Host, ":")
+	meta, err := videometa.ValidateURL(target, math.MaxInt64-1)
+	return err == nil && meta.Checksum == u.MD5 && (u.Size == 0 || meta.Size == u.Size) && strings.TrimSpace(u.Node) != ""
 }
 
 // nil is unrestricted inspection. Source policy always filters before LIMIT.

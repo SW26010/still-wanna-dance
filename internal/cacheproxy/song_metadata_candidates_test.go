@@ -86,6 +86,11 @@ func TestSongMetadataCandidatesDetectMissingCurrentMetadata(t *testing.T) {
 		{"missing_cf", "DELETE FROM media_urls WHERE node='cf'", true},
 		{"missing_nya", "DELETE FROM media_urls WHERE node='nya'", false},
 		{"display_node", "UPDATE media_urls SET node='hkg' WHERE node='cf'", true},
+		{"empty_port", "UPDATE media_urls SET url=replace(url,'dance/','dance:/') WHERE node='cf'", false},
+		{"explicit_port", "UPDATE media_urls SET url=replace(url,'dance/','dance:443/') WHERE node='cf'", true},
+		{"duplicate_size", "UPDATE media_urls SET url=url||'&s=1234' WHERE node='cf'", true},
+		{"size_mismatch", "UPDATE media SET byte_size=1235", true},
+		{"checksum_mismatch", "UPDATE media_urls SET url=replace(url,'e=a','e=b') WHERE node='cf'", true},
 		{"old_md5", "INSERT INTO media(md5) VALUES('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'); UPDATE media_urls SET md5='bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
 	"sort"
 	"time"
@@ -47,13 +48,18 @@ func ParseCatalogTime(value string) (time.Time, error) {
 
 // ParseCatalog validates the complete Udon response before publication.
 func ParseCatalog(body []byte) (Catalog, error) {
-	base, err := catalogmeta.Parse(body)
+	return ReadCatalog(bytes.NewReader(body))
+}
+
+// ReadCatalog validates a complete response without buffering the entire body.
+func ReadCatalog(r io.Reader) (Catalog, error) {
+	base, err := catalogmeta.Read(r)
 	c := Catalog{Revision: base.Revision}
 	if err != nil {
 		return c, err
 	}
 	c.Songs = make([]CatalogSong, 0, len(base.Entries))
-	for _, entry := range base.Entries {
+	for i, entry := range base.Entries {
 		var fields struct {
 			CatalogSong
 			SkipRandom    *catalogFlag `json:"skip_random"`
@@ -62,6 +68,8 @@ func ParseCatalog(body []byte) (Catalog, error) {
 		if err := json.Unmarshal(entry.Raw, &fields); err != nil {
 			return c, fmt.Errorf("清单资料格式无效: %w", err)
 		}
+		// The fields own their data. Let GC reclaim each raw song as we go.
+		base.Entries[i].Raw = nil
 		song := fields.CatalogSong
 		song.SkipRandom, song.DisablePublic = (*bool)(fields.SkipRandom), (*bool)(fields.DisablePublic)
 		song.GroupName, song.Major = entry.GroupName, entry.Major

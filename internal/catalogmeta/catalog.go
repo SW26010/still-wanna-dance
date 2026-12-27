@@ -3,11 +3,14 @@
 package catalogmeta
 
 import (
+	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 )
 
@@ -49,7 +52,7 @@ func ReadRevision(r io.Reader) (string, error) {
 			} `json:"contents"`
 		} `json:"groups"`
 	}
-	// Match Parse's field and duplicate-key rules, but skip the legacy
+	// Match Read's field and duplicate-key rules, but skip the legacy
 	// error-reporting pre-pass that buffers the entire value.
 	err := jsonv2.UnmarshalRead(r, &envelope, json.DefaultOptionsV1(), json.ReportErrorsWithLegacySemantics(false))
 	revision := envelope.Time
@@ -74,6 +77,11 @@ func ReadRevision(r io.Reader) (string, error) {
 }
 
 func Parse(body []byte) (Catalog, error) {
+	return Read(bytes.NewReader(body))
+}
+
+// Read validates identities and keeps the raw songs for metadata validation.
+func Read(r io.Reader) (Catalog, error) {
 	var envelope struct {
 		Time   string `json:"time"`
 		Groups struct {
@@ -84,9 +92,10 @@ func Parse(body []byte) (Catalog, error) {
 			} `json:"contents"`
 		} `json:"groups"`
 	}
-	err := json.Unmarshal(body, &envelope)
-	// A group type error can still leave a decoded timestamp for diagnostics.
-	c := Catalog{Revision: envelope.Time}
+	dec := jsontext.NewDecoder(r, json.DefaultOptionsV1(), json.ReportErrorsWithLegacySemantics(false))
+	err := jsonv2.UnmarshalDecode(dec, &envelope)
+	revision, err := finishCatalog(dec, envelope.Time, err)
+	c := Catalog{Revision: revision}
 	if err != nil {
 		return c, fmt.Errorf("清单格式无效: %w", err)
 	}
@@ -121,4 +130,35 @@ func Parse(body []byte) (Catalog, error) {
 		return c, err
 	}
 	return c, nil
+}
+
+// A field type error can precede the diagnostic time. Finish that object
+// without materializing more songs. Broken or trailing JSON has no time.
+func finishCatalog(dec *jsontext.Decoder, revision string, decodeErr error) (string, error) {
+	if decodeErr != nil {
+		if _, ok := errors.AsType[*jsonv2.SemanticError](decodeErr); !ok {
+			return "", decodeErr
+		}
+	}
+	for dec.StackDepth() > 0 {
+		token, err := dec.ReadToken()
+		if err != nil {
+			return "", err
+		}
+		if dec.StackDepth() != 1 || token.Kind() != jsontext.KindString {
+			continue
+		}
+		// Object names and values both count, so even positions are values.
+		kind, n := dec.StackIndex(1)
+		if kind == jsontext.KindBeginObject && n%2 == 0 && strings.EqualFold(string(dec.StackPointer()), "/time") {
+			revision = token.String()
+		}
+	}
+	if _, err := dec.ReadToken(); err != io.EOF {
+		if err == nil {
+			err = errors.New("清单包含多个 JSON 值")
+		}
+		return "", err
+	}
+	return revision, decodeErr
 }

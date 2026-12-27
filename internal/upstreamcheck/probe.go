@@ -257,15 +257,12 @@ func probeCatalogDataAt(parent context.Context, client *http.Client, p Policy, t
 	body := &catalogBody{LimitedReader: io.LimitedReader{R: resp.Body, N: MaxCatalogBytes + 1}}
 	if mode == catalogStructure {
 		o.catalogTime, result.Err = catalogmeta.ReadRevision(body)
-		if result.Err != nil && body.err == nil {
-			// Apply the same size limit even if decoding failed early.
-			_, _ = io.Copy(io.Discard, body)
-		}
 	} else {
-		data, err := io.ReadAll(body)
-		if err == nil && body.N > 0 {
-			result, o.catalogTime = ParseCatalogResponse(data)
-		}
+		result, o.catalogTime = readCatalogResponse(body)
+	}
+	if result.Err != nil && body.err == nil {
+		// Apply the same size limit even if decoding failed early.
+		_, _ = io.Copy(io.Discard, body)
 	}
 	o.bytes = MaxCatalogBytes + 1 - body.N
 	if body.err != nil {
@@ -275,7 +272,7 @@ func probeCatalogDataAt(parent context.Context, client *http.Client, p Policy, t
 	}
 	if body.N == 0 {
 		o.catalogTime = ""
-		result.Err = ErrCatalogTooLarge
+		result = CatalogResponse{Err: ErrCatalogTooLarge}
 	}
 	if result.Err != nil {
 		o.state = "invalid"

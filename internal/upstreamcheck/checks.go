@@ -3,7 +3,9 @@
 package upstreamcheck
 
 import (
+	"bytes"
 	"context"
+	"io"
 	"net/http"
 	"time"
 
@@ -40,7 +42,11 @@ type CatalogResponse struct {
 // ParseCatalogResponse separates the observed time from the usable catalog.
 // A valid timestamp can help diagnose a rejected response, never rank it.
 func ParseCatalogResponse(body []byte) (CatalogResponse, string) {
-	c, err := cacheproxy.ParseCatalog(body)
+	return readCatalogResponse(bytes.NewReader(body))
+}
+
+func readCatalogResponse(r io.Reader) (CatalogResponse, string) {
+	c, err := cacheproxy.ReadCatalog(r)
 	if err != nil {
 		if _, timeErr := catalogmeta.ParseTime(c.Revision); timeErr != nil {
 			c.Revision = ""

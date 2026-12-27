@@ -92,6 +92,64 @@ func TestValidatedCatalogReportsOversizeAndTriesNextPath(t *testing.T) {
 	}
 }
 
+func TestValidatedCatalogRejectsIncompleteOrInvalidResponses(t *testing.T) {
+	const revision = "20261004235822"
+	for _, tc := range []struct{ name, body, wantTime string }{
+		{"truncated", strings.TrimSuffix(catalogFixture, "}"), ""},
+		{"trailing value", catalogFixture + " {}", ""},
+		{"group type before time", `{"groups":{"contents":[{"major":false,"songInfos":[{"id":42}]}]},"TIME":"20261004235822"}`, revision},
+		{"group type after time", `{"time":"20261004235822","groups":[]}`, revision},
+		{"nested time", `{"groups":false,"other":{"time":"20261004235822"}}`, ""},
+		{"invalid tail after type error", `{"time":"20261004235822","groups":[]`, ""},
+		{"duplicate ID", strings.Replace(catalogFixture, `{"id":42}`, `{"id":42},{"id":42}`, 1), revision},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := requestClient(transportFunc(func(*http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: 200, Body: io.NopCloser(iotest.OneByteReader(strings.NewReader(tc.body)))}, nil
+			}))
+			r, id, result := CatalogPaths{Clients: []*http.Client{client}}.ReadValidated(t.Context(), DefaultPolicy(), catalogmeta.UdonURL)
+			if r.State != "invalid" || r.Bytes != int64(len(tc.body)) || r.CatalogTime != tc.wantTime || id != 0 ||
+				result.Err == nil || result.Catalog.Revision != "" || len(result.Catalog.Songs) != 0 {
+				t.Fatalf("observation=%+v id=%d response=%+v", r, id, result)
+			}
+		})
+	}
+}
+
+func TestValidatedCatalogPreservesBodyErrors(t *testing.T) {
+	for _, prefix := range []string{catalogFixture, `{"groups":false}`, "!"} {
+		client := requestClient(transportFunc(func(*http.Request) (*http.Response, error) {
+			body := io.MultiReader(strings.NewReader(prefix), iotest.ErrReader(io.ErrUnexpectedEOF))
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(body)}, nil
+		}))
+		r, id, result := CatalogPaths{Clients: []*http.Client{client}}.ReadValidated(t.Context(), DefaultPolicy(), catalogmeta.UdonURL)
+		if r.State != "network_error" || r.Stage != "body" || !errors.Is(r.Err, io.ErrUnexpectedEOF) ||
+			r.CatalogTime != "" || r.Bytes != int64(len(prefix)) || id != 0 || result.Received() {
+			t.Fatalf("prefix=%q observation=%+v id=%d response=%+v", prefix, r, id, result)
+		}
+	}
+}
+
+func TestValidatedCatalogChecksSizeIncludingTrailingSpace(t *testing.T) {
+	body := catalogFixture + strings.Repeat(" ", int(MaxCatalogBytes)+1-len(catalogFixture))
+	for _, n := range []int64{MaxCatalogBytes, MaxCatalogBytes + 1} {
+		client := requestClient(transportFunc(func(*http.Request) (*http.Response, error) {
+			return response(200, body[:n]), nil
+		}))
+		r, id, result := CatalogPaths{Clients: []*http.Client{client}}.ReadValidated(t.Context(), DefaultPolicy(), catalogmeta.UdonURL)
+		if r.Bytes != n {
+			t.Fatalf("read %d bytes, want %d", r.Bytes, n)
+		}
+		if n == MaxCatalogBytes {
+			if r.State != "available" || id != 42 || len(result.Catalog.Songs) != 1 {
+				t.Fatal(r, id, result)
+			}
+		} else if !errors.Is(result.Err, ErrCatalogTooLarge) || r.CatalogTime != "" || id != 0 || len(result.Catalog.Songs) != 0 {
+			t.Fatal(r, id, result)
+		}
+	}
+}
+
 func TestValidatedCatalogKeepsFieldErrorAfterFailedFallback(t *testing.T) {
 	bad := strings.Replace(catalogFixture, `"id":42`, `"id":42,"volume":"bad"`, 1)
 	invalid := requestClient(transportFunc(func(*http.Request) (*http.Response, error) { return response(200, bad), nil }))

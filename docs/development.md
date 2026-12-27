@@ -149,18 +149,21 @@ Windows CI 上的 cacheproxy 普通测试整包耗时曾达到 Go 默认的 10 �
 
 ## Windows 环境
 
-桌面开发需要 Windows amd64、Go 1.27.3+、Node.js 22+、Git 和 PowerShell 7.3+。前端依赖使用 `webui/package.json` 固定的 pnpm。Go 最低版本和依赖选择分别以 `go.mod` 与锁文件为准。
+桌面开发需要 Windows amd64、[Go 1.28rc1](https://go.dev/dl/#go1.28rc1) 或更新版本、Node.js 22+、Git 和 PowerShell 7.3+。前端依赖使用 `webui/package.json` 固定的 pnpm。
 
-2026-10-28 将最低 Go 版本提高到包含当前安全补丁的 1.27.3，并更新 `golang.org/x/net` 至 v0.60.0 及其必要依赖；依据为 [Go 发布记录](https://go.dev/doc/devel/release)、[HTTP/2 公告](https://pkg.go.dev/vuln/GO-2026-6610)和 [X.509 公告](https://pkg.go.dev/vuln/GO-2026-6809)。桌面构建与打包固定使用 `GOTOOLCHAIN=local`，因此 PATH 中的 Go 安装也必须满足最低版本。GitHub Actions 的 `check` 工作流通过 `actions/setup-go` 的 `go-version-file: go.mod` 安装项目指定版本，并保留 `GOTOOLCHAIN=local` 校验实际工具链；不再单独维护版本号。此前依赖升级的验证范围见[发布前修复记录](validation/release-readiness-20261028.md)，其中 CI 尚未对齐的说明仅描述当轮状态。
+[go.mod](../go.mod) 的 `go` 指令指定最低 Go 版本。当前使用候选版，采用 Go 1.28 的语言和标准库默认行为。桌面构建与打包设置 `GOTOOLCHAIN=local`，使用 PATH 中的 Go。GitHub Actions 的 `check` 工作流通过 `actions/setup-go` 的 `go-version-file: go.mod` 安装指定版本。发布预检要求本机工具链与该版本完全一致，包括候选版后缀。
 
-在 PowerShell 中检查：
+如果已通过 [Go 自动工具链选择](https://go.dev/doc/toolchain#select)取得项目所需版本，可在仓库根目录运行以下 PowerShell 命令，让当前终端的构建脚本和 `gofmt` 也使用同一套工具。
 
 ```powershell
+$goRoot = go env GOROOT
+if ($LASTEXITCODE -ne 0) { throw 'Cannot locate the Go toolchain.' }
+$env:Path = "$(Join-Path $goRoot 'bin');$env:Path"
 go version
 go env GOOS GOARCH GOPATH GOROOT GOPROXY GOSUMDB
 ```
 
-保留默认模块代理 `https://proxy.golang.org,direct` 和校验数据库 `sum.golang.org`。无需手动设置 GOROOT，也不必把项目放进 GOPATH。
+保留默认模块代理 `https://proxy.golang.org,direct` 和校验数据库 `sum.golang.org`。无需手动设置 GOROOT，也不必把项目放进 GOPATH。2026-10-28 的依赖升级与当时的验证范围见[发布前修复记录](validation/release-readiness-20261028.md)。
 
 Go 自带构建、测试、格式化和静态检查工具。当前纯 Go 方案无需 C/C++ 编译器；运行网页 UI 无需 Node.js；执行前端回归和实网验收脚本需要 Node.js，CI 使用 22。
 

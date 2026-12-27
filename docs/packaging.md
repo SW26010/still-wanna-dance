@@ -1,6 +1,6 @@
 # Windows Portable 打包
 
-构建需要 Go 1.27.3 或更新版本、Node.js（CI 使用 22）、Git 和 PowerShell 7.3+；用户只需要 Windows x64。面板构建还需要 MSVC x64、Windows SDK、CMake 3.24+ 和 Ninja。使用 VR 面板时，本机需要 SteamVR 和 WebView2 Runtime。脚本禁用自动工具链下载，PATH 中的 Go 必须满足 `go.mod` 的最低版本。
+构建需要 [go.mod](../go.mod) 指定的 Go 工具链、Node.js（CI 使用 22）、Git 和 PowerShell 7.3+。用户只需要 Windows x64。面板构建还需要 MSVC x64、Windows SDK、CMake 3.24+ 和 Ninja。使用 VR 面板时，本机需要 SteamVR 和 WebView2 Runtime。脚本禁用自动工具链下载，打包前请按[开发说明](development.md#windows-环境)检查 PATH 中的 Go 版本。
 
 ```powershell
 ./scripts/package-portable.ps1 -Version dev-local

@@ -166,7 +166,7 @@ python -B experiments/design-review/window.py --logs "<VRC 日志目录>" --data
 
 [结果与取舍](../../docs/validation/architecture-ablation.md#并发对照) · [试验判据](protocol.md) · [配对汇总](../../docs/evidence/design-review-20261220/trials.json) · [回环测量](../../docs/evidence/design-review-20261220/loopback.json)
 
-在仓库根目录运行。命令使用 Go 1.27.3、Node 和 Python 3.12。构建依赖沿用仓库补丁入口，实验本身不需要游戏、外部上游或用户配置。
+在仓库根目录运行。Go 和 Node 版本见[开发说明](../../docs/development.md#windows-环境)，Python 使用 3.12。构建依赖沿用仓库补丁入口，实验本身不需要游戏、外部上游或用户配置。
 
 ```powershell
 ./scripts/with-test-temp.ps1 python -B experiments/design-review/trials.py --check

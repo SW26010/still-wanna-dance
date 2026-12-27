@@ -187,6 +187,10 @@ Windows 测试统一通过 `scripts/with-test-temp.ps1` 运行，定向检查也
 
 对已确认存在上述限制的本机沙箱，明确依赖受限操作的测试可依照当前审批机制直接在沙箱外以普通用户权限执行，仍使用同一临时目录入口；不要求每次先重复触发已知失败。其他测试照常在沙箱内执行。沙箱、浏览器或工具链变化后，使用相关定向检查重新判断适用范围。
 
+**工作区 EXE 的低完整性标签。** 如果普通桌面 PowerShell 中能创建测试目录，但 SQLite 夹具在 `filepath.EvalSymlinks` 查询父目录时报 `Access is denied`，可用 `icacls <测试程序.exe>` 检查是否继承了 `Low Mandatory Level`。例如，DeepSeek Harness 的 Windows 沙箱会给可写工作区设置可继承的 Low 标签。这个标签保存在文件系统中，此后由其他工具在该目录新建的 EXE 也可能以低完整性运行。见 [DSH 工作区授权说明](https://github.com/deepseek-ai/deepseek-harness/blob/a27af8b2726eccfcbdbffc1c79b5100248bb81bc/packages/sandbox/sandbox-windows-acl/README.md#mechanism)和 [Windows 完整性机制](https://learn.microsoft.com/en-us/windows/win32/secauthz/mandatory-integrity-control)。
+
+已确认标签影响测试时，在获准的普通用户环境中，可先在用户 Temp 下建立独立目录，经包装器运行 `node scripts/go-patches.mjs test -c -o <EXE绝对路径>`，保留原测试的包名和构建标记。随后在对应 Go 包目录经同一包装器运行该 EXE，测试数据仍位于工作区，完成后清理临时 EXE。两项 Console race 用例已按此方式通过。原生窗口也有[同类实测](validation/diagnostic-export-20261114.md)。
+
 2026-10-19 验证：同一 `TestPublicationAdmissionRanksFullCacheBeforeMerge` 在 MXC 默认临时目录报重命名拒绝，经入口运行通过。`TestAtomicWriteRetainsLastGoodFileAndBoundsWork` 在工作区内仍报 `renameat: The handle is invalid`，沙箱外经同一入口通过。工具回归在沙箱内为 28/29（已有 junction 夹具被拒绝），沙箱外 29/29 通过；新增入口回归覆盖原子替换、参数/工作目录/退出码传递、环境恢复、异常清理及嵌套隔离。原始成功与失败输出保留在忽略目录 `artifacts/windows-test-temp/`，未修改产品代码绕过失败。
 
 2026-10-28 CI 复核：`check` [第 12 次运行](https://github.com/SW26010/still-wanna-dance/actions/runs/40706434250)的 Ubuntu 全部通过，两平台浏览器套件均通过；Windows Go 测试因 runner 的 `RUNNER~1` 临时目录别名触发存储路径校验，并使 `TestPathIdentity` 的完整路径断言失败。CI 的 Windows 浏览器、Node、Go 测试及 vet 统一接入现有包装器，存储的路径别名保护保持不变。本机在隔离目录构造 8.3 短路径，直接运行 `TestPathIdentity` 和 `TestShutdownClosesPausedReaderAndFlushesUsage` 均复现同样失败；保持该父环境、仅经包装器运行后两项通过。原始对照保留在忽略目录 `artifacts/ci-fix-20261028/windows-short-temp-{before,after}.log`。

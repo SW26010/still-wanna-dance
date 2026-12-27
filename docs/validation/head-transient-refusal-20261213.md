@@ -26,7 +26,7 @@ Windows amd64、Go 1.27.3。回归测试位于 `internal/cacheproxy/media_header
 | 整包（原失败环境） | `go test ./internal/cacheproxy -count=1` 通过（314.849 秒，`artifacts/full-package-20261213.log`） |
 | 构建与静态检查 | `go build ./internal/... ./cmd/...` 通过（`artifacts/repo-build-20261213.log`）；`go vet ./internal/cacheproxy` 与变更文件 gofmt 通过 |
 
-入口模式说明：`with-test-temp.ps1` 默认把 `artifacts/_tmp/<随机标识>` 设为子进程 `TEMP`；在 DSH 扩权会话中该工作区临时根使夹具初始化即报 `Access is denied`，原始失败保留在 `artifacts/entry-newtests-20261213.log`、`entry-original-20261213.log`，与仓库已记录的沙箱类文件限制同族（见 [video-import-recovery](video-import-recovery-20261030.md)、[cache-capacity-validation](cache-capacity-validation.md) 等先例）。变体隔离确认触发因素仅为 wrapper 的工作区临时根：`no_easytier` 标签、node／`go-patches.mjs` 依赖补丁链路单独运行均通过；经 wrapper 自带的 `SWD_TEST_TEMP_ROOT` 把临时根改到工作区之外后，官方入口两项检查如上通过。按仓库先例，普通桌面会话使用默认临时根不受影响；本轮未在普通会话复测该项。
+入口模式说明：`with-test-temp.ps1` 默认把 `artifacts/_tmp/<随机标识>` 设为子进程 `TEMP`；在 DSH 扩权会话中该工作区临时根使夹具初始化即报 `Access is denied`，原始失败保留在 `artifacts/entry-newtests-20261213.log`、`entry-original-20261213.log`，与仓库已记录的沙箱类文件限制同族（见 [video-import-recovery](video-import-recovery-20261030.md)、[cache-capacity-validation](cache-capacity-validation.md) 等先例）。`no_easytier` 标签、node／`go-patches.mjs` 依赖补丁链路单独运行均通过；经 wrapper 自带的 `SWD_TEST_TEMP_ROOT` 把临时根改到工作区之外后，官方入口两项检查如上通过。此次同时改变了 Go 测试 EXE 与夹具数据的位置，未单独验证普通桌面会话。后来固定数据目录的对照表明，普通桌面启动继承低完整性标签的 EXE 也能复现父目录查询被拒，见[开发命令中的 Windows 临时目录说明](../development.md#开发命令)。
 
 ## 验证边界
 

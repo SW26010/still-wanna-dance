@@ -4,17 +4,23 @@
     try { if (location.origin !== top.location.origin) return; }
     catch { return; }
   }
-  function installDragPolicy() {
+  function installPanelStyles() {
     const style = document.createElement('style');
     style.textContent = `
       a[href], img, [draggable="true"] { -webkit-user-drag: none !important; }
       [draggable="true"][data-swd-vr-drag] { -webkit-user-drag: element !important; }
       .navigation-items a { user-select: none; }
+      /* Native popup windows aren't part of the captured WebView visual. */
+      select.fui-Select__select, select.fui-Select__select::picker(select) { appearance: base-select; }
+      select.fui-Select__select::picker-icon { display: none; }
+      /* base-select sizes to the current label. Keep compact controls stable in VR. */
+      select.fui-Select__select { align-items: center; min-inline-size: 8rem; }
+      select.fui-Select__select option { min-block-size: 32px; }
     `;
     document.head.append(style);
   }
-  if (document.head) installDragPolicy();
-  else document.addEventListener('DOMContentLoaded', installDragPolicy, {once:true});
+  if (document.head) installPanelStyles();
+  else document.addEventListener('DOMContentLoaded', installPanelStyles, {once:true});
   // Also cover selection drags and elements inserted by UI libraries.
   document.addEventListener('dragstart', event => {
     if (!event.target.matches?.('[draggable="true"][data-swd-vr-drag]')) event.preventDefault();

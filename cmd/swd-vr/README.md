@@ -35,6 +35,10 @@ SteamVR Dashboard 只显示主 WebView 的画面。WebView2 默认打开的桌�
 
 Canary 4 已用真实 SteamVR 运行时、虚拟头显和本地测试页做过对照。拦截前，链接和脚本请求的两个弹窗都加载了目标页；拦截后，两者均未加载目标页，同窗口链接仍能完成导航。
 
+## VR 下拉菜单
+
+面板只捕获 WebView2 的主画面，系统弹出的下拉列表可能看不到，也无法用手柄点选。面板脚本让 Fluent Select 使用 `appearance: base-select`，将选项绘制在网页内，沿用原有表单事件和 Fluent 下拉箭头。该模式按当前选项文字计算宽度，因此面板统一为下拉框保留至少 8rem，避免切换短选项时相邻控件移动。桌面浏览器继续使用默认下拉列表。
+
 ## VR 拖放规则
 
 VR 页面默认关闭 HTML 原生拖放，包括链接、图片和已选文字。菜单文字关闭划选，普通正文和输入框保留选区。滑块、视频进度条、滚动条和时间轴平移继续使用各自的指针处理。桌面浏览器沿用原页面行为。
@@ -43,7 +47,9 @@ VR 页面默认关闭 HTML 原生拖放，包括链接、图片和已选文字�
 
 ## 开发与验证
 
-面板从源码编译 OpenVR 客户端和 [OpenWebView2Loader](https://github.com/jchv/OpenWebView2Loader/tree/fb3a1687029b986b235dc64d98b395d0cd581494)。面板和 Loader 均使用同一版微软 SDK 的 WebView2 接口头文件。运行时仍由本机提供 SteamVR 和 Evergreen WebView2 Runtime。使用 Windows x64、Visual Studio 2022 的 C++ 桌面开发工具、Windows SDK 10.0.26100 或更高版本和 C++ CMake 工具（CMake 3.24 以上、Ninja）。在仓库根目录运行以下命令。
+面板从源码编译 OpenVR 客户端和 [OpenWebView2Loader](https://github.com/jchv/OpenWebView2Loader/tree/fb3a1687029b986b235dc64d98b395d0cd581494)。面板和 Loader 均使用同一版微软 SDK 的 WebView2 接口头文件。运行时仍由本机提供 SteamVR 和 Evergreen WebView2 Runtime。使用 Windows x64、Visual Studio 2022 的 C++ 桌面开发工具、Windows SDK 10.0.26100 或更高版本和 C++ CMake 工具（CMake 3.24 以上、Ninja）。
+
+浏览器回归前先按[开发说明](../../docs/development.md#功能完成与实机验收)安装 WebUI 依赖。拖放和键盘脚本使用本机 Edge，下拉菜单用例需要另行安装与项目锁定的 Playwright 版本匹配的 Chromium。以下命令均在仓库根目录运行。
 
 ```powershell
 # 单独构建面板，默认安装到 artifacts/steamvr-panel/SWD
@@ -52,9 +58,13 @@ VR 页面默认关闭 HTML 原生拖放，包括链接、图片和已选文字�
 # 在 VS x64 开发者 PowerShell 中，构建后用隔离的 OpenVR 运行时检查退出码和日志
 cmake --build "artifacts/swd-vr-build/$env:VCToolsVersion" --target test-init
 
-# 浏览器交互回归，需先安装 WebUI 的 Playwright 依赖和 Edge
+# 拖放和键盘回归（Edge）
 node cmd/swd-vr/test-drag.cjs
 node cmd/swd-vr/test-keyboard.cjs
+
+# 下拉菜单回归（Chromium，首次运行前执行安装命令）
+pnpm --dir webui exec playwright install --no-shell chromium
+pnpm --dir webui exec playwright test steamvr.spec.ts
 
 # 包含主程序的开发版，主程序构建依赖见开发说明
 ./scripts/package-portable.ps1 -Version dev-local

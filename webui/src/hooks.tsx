@@ -157,7 +157,7 @@ export function useConsole(enabled: boolean, page: string) {
   }
   // An unconfirmed restart pauses business activity but still needs the final
   // decision. The socket also keeps an open recovery page counted as present.
-  const pending=useLifecycle(shutdown.current!==null,status.data,action=>{void acceptShutdown(action);});
+  const pending=useLifecycle(shutdown.current!==null,action=>{void acceptShutdown(action);});
   const authorizationPending=stopped?'':pending;
   const refresh = () => { setRevision(v => v + 1); };
   const confirmation = useConfirmation();

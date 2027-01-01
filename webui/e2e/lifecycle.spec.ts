@@ -2,6 +2,12 @@ import {test,expect,type Page,type WebSocketRoute} from '@playwright/test';
 import {mockAPI} from './api';
 
 const badge=(page:Page)=>page.getByRole('status',{name:'后台程序',exact:true});
+async function installPausedClock(page:Page) {
+  const start=new Date('2026-01-01T00:00:00Z');
+  await page.clock.install({time:start});
+  await page.clock.pauseAt(new Date(start.getTime()+60000));
+}
+
 async function lifecycle(page:Page) {
   const sockets:WebSocketRoute[]=[];
   await page.routeWebSocket('**/api/lifecycle',socket=>{sockets.push(socket);socket.send(JSON.stringify({action:'running'}));});
@@ -25,6 +31,7 @@ test('terms dialog shows an external restart and the reconnect timeout before co
   await expect(dialog).not.toContainText('正在退出');
   await page.clock.fastForward(61000);
   await expect(dialog.getByText(/60 秒内未连接到新进程/)).toBeInViewport();
+  expect(sockets).toHaveLength(1);
   expect(api.calls.some(call=>['status','exit','restart'].includes(call.path))).toBe(false);
 });
 
@@ -85,17 +92,83 @@ for(const width of [320,1280])test('an already pending authorization clears on t
   await expect(dialog).toBeHidden();
 });
 
-test('unexpected notification disconnect keeps polling and reconnects on its next success',async({page})=>{
+test('lifecycle reconnects independently of failed and successful status reads',async({page})=>{
   const api=await mockAPI(page),sockets=await lifecycle(page);
   await page.clock.install();await page.goto('/#/home');await expect(badge(page)).toHaveText('后台程序：已连接');
   await expect.poll(()=>sockets.length).toBe(1);
   await sockets[0].close();
   await expect(badge(page)).toHaveText('后台程序：已连接');
   await page.route('**/api/status*',route=>route.abort('connectionrefused'));await page.clock.fastForward(5100);
-  await expect(badge(page)).toHaveText('后台程序：更新失败');expect(sockets).toHaveLength(1);
+  await expect(badge(page)).toHaveText('后台程序：更新失败');await expect.poll(()=>sockets.length).toBe(2);
   await page.unroute('**/api/status*');await page.clock.fastForward(5100);
   await expect(badge(page)).toHaveText('后台程序：已连接');await expect.poll(()=>sockets.length).toBe(2);
   expect(api.calls.some(call=>call.path==='exit'||call.path==='restart')).toBe(false);
+});
+
+for(const recovery of [false,true])test(`lifecycle restores authorization and exit without status polling (recovery: ${recovery})`,async({page})=>{
+  const api=await mockAPI(page);
+  if(recovery)await page.route('**/api/recovery/settings',route=>route.fulfill({json:api.state}));
+  else api.terms.accepted=false;
+  const sockets:WebSocketRoute[]=[];
+  await page.routeWebSocket('**/api/lifecycle',socket=>{
+    sockets.push(socket);
+    socket.send(JSON.stringify({action:'running',authorizationPending:sockets.length===2?'restored':undefined}));
+  });
+  await page.clock.install();await page.goto(recovery?'/?recovery#/settings':'/?gate=1');
+  await expect.poll(()=>sockets.length).toBe(1);
+  await sockets[0].close();
+  await page.clock.fastForward(1100);
+  const progress=page.getByRole('progressbar',{name:'正在等待 Windows 授权结果'});
+  await expect(progress).toBeVisible();
+  expect(sockets).toHaveLength(2);
+  sockets[1].send(JSON.stringify({action:'exit'}));
+  await expect(progress).toBeHidden();
+  const notice='正在退出应用并处理游戏连接。';
+  await expect(recovery?page.getByRole('listitem',{name:notice,exact:true}):page.getByRole('alertdialog').getByText(notice,{exact:true})).toBeVisible();
+  await page.clock.fastForward(61000);
+  expect(sockets).toHaveLength(2);
+  expect(api.calls.some(call=>call.path==='status')).toBe(false);
+});
+
+test('lifecycle caps retry delays, resets on a valid snapshot and pauses on pagehide',async({page})=>{
+  await mockAPI(page);
+  const sockets:WebSocketRoute[]=[];
+  await page.routeWebSocket('**/api/lifecycle',socket=>{sockets.push(socket);});
+  await installPausedClock(page);
+  await page.goto('/?gate=1');
+  await expect.poll(()=>sockets.length).toBe(1);
+  const retry=async(delay:number)=>{
+    const count=sockets.length;
+    await sockets[count-1].close();
+    await page.clock.fastForward(delay-1);
+    expect(sockets).toHaveLength(count);
+    await page.clock.fastForward(1);
+    await expect.poll(()=>sockets.length).toBe(count+1);
+  };
+  for(const delay of [1000,2000,4000,8000,10000,10000])await retry(delay);
+  sockets.at(-1)!.send(JSON.stringify({action:'running',authorizationPending:'ok'}));
+  await expect(page.getByRole('progressbar',{name:'正在等待 Windows 授权结果'})).toBeVisible();
+  await retry(1000);
+  const count=sockets.length;
+  await sockets[count-1].close();
+  await page.evaluate(()=>dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
+  await page.clock.fastForward(20000);
+  expect(sockets).toHaveLength(count);
+  await page.evaluate(()=>dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+  await expect.poll(()=>sockets.length).toBe(count+1);
+});
+
+test('HTTP exit acknowledgement cancels a scheduled lifecycle retry',async({page})=>{
+  await mockAPI(page);
+  const sockets=await lifecycle(page);
+  await installPausedClock(page);await page.goto('/');
+  await expect(badge(page)).toHaveText('后台程序：已连接');
+  await expect.poll(()=>sockets.length).toBe(1);
+  await sockets[0].close();
+  await page.getByRole('button',{name:'退出程序',exact:true}).click();
+  await expect(badge(page)).toHaveText('后台程序：未连接');
+  await page.clock.fastForward(11000);
+  expect(sockets).toHaveLength(1);
 });
 
 test('accepted exit closes the shared diagnostic socket',async({page})=>{
@@ -138,10 +211,16 @@ for(const recovery of [false,true])test(`unconfirmed restart keeps the lifecycle
   await page.clock.fastForward(1000);
   await expect(page.getByRole('dialog',{name:'等待管理员授权'})).toHaveCount(0);
   expect(closed).toBe(false);
-  sockets[0].send(JSON.stringify({action:'exit'}));
+  await sockets[0].close();
+  await page.clock.fastForward(1100);
+  await expect.poll(()=>sockets.length).toBe(2);
+  closed=false;
+  sockets[1].onClose(()=>{closed=true;});
+  sockets[1].send(JSON.stringify({action:'exit'}));
   await expect(page.getByRole('listitem',{name:'正在退出应用并处理游戏连接。',exact:true})).toBeVisible();
   await expect.poll(()=>closed).toBe(true);
   await page.clock.fastForward(61000);
+  expect(sockets).toHaveLength(2);
   await expect(page.getByText(/60 秒内未连接到新进程/)).toHaveCount(0);
 });
 

@@ -2614,6 +2614,13 @@
       "bytes": 1330960,
       "sha256": "a1760fca2762a3c842985d28cb4192b2aa2c1bc78a970adb4902459cf4cd1a34",
       "reason": "离线 WebUI 通过生命周期连接同步管理员授权等待状态，复用 Fluent 弹窗和进度条。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1330952,
+      "sha256": "361cc88f4be0cbc77d04f70f75bb101191c738b1c86a50ca099413f4d85c1265",
+      "reason": "离线 WebUI 通过生命周期连接同步管理员授权弹窗，连接中断后独立重试。"
     }
   ]
 }

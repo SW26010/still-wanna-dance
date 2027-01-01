@@ -96,6 +96,9 @@ func (c *Console) openEngineLocked(key string) (*cacheproxy.Server, func(), erro
 	cfg := cacheproxy.DefaultConfig()
 	cfg.Work = c.work
 	cfg.BeginVideoRequest = c.beginVideoRequest
+	if c.notifyAcceleration != nil {
+		cfg.OnVideoBody = c.confirmAcceleration
+	}
 	cfg.BeginResourceLoad = c.resources.BeginResourceLoad
 	cfg.IsResourceHost = c.resources.IsResourceDomain
 	cfg.Logger = slog.Default().With("component", "cache")

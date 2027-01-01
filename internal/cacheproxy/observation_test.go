@@ -3,19 +3,47 @@ package cacheproxy
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 )
+
+func TestFirstVideoBodyRequiresSuccessfulWrite(t *testing.T) {
+	for _, tc := range []struct {
+		n    int
+		err  error
+		want int
+	}{
+		{0, io.ErrClosedPipe, 0}, {1, nil, 0}, {2, io.ErrClosedPipe, 0}, {2, nil, 1},
+	} {
+		out := &acceptedWriter{httptest.NewRecorder(), tc.n, tc.err}
+		size := int64(4)
+		calls := 0
+		w := &responseWriter{ResponseWriter: out, expectedBytes: &size, onFirstBody: func(time.Time) { calls++ }}
+		w.WriteHeader(http.StatusOK)
+		if calls != 0 {
+			t.Fatal("headers triggered observation")
+		}
+		if _, err := w.Write([]byte("ab")); err == nil {
+			w.Write([]byte("cd"))
+		}
+		if calls != tc.want {
+			t.Errorf("write (%d, %v): got %d observations, want %d", tc.n, tc.err, calls, tc.want)
+		}
+	}
+}
 
 func TestPlaybackArrivalObservedBeforeUpstreamResolution(t *testing.T) {
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
 		t.Run(method, func(t *testing.T) {
 			s, _ := setup(t, func(w http.ResponseWriter, r *http.Request) { serveFixtureContent(w, r, payload) })
-			var arrivals []time.Time
+			var arrivals, bodyArrivals []time.Time
 			s.cfg.BeginVideoRequest = func(at time.Time) func() bool {
 				return func() bool { arrivals = append(arrivals, at); return len(arrivals) == 1 }
 			}
+			s.cfg.OnVideoBody = func(at time.Time) { bodyArrivals = append(bodyArrivals, at) }
 			resolverCalls := 0
 			fail := true
 			s.cfg.ResolvePlayback = func(context.Context, string) (string, error) {
@@ -51,7 +79,7 @@ func TestPlaybackArrivalObservedBeforeUpstreamResolution(t *testing.T) {
 			if w := request(s, method, "http://api.udon.dance/Api/Songs/play?id=1&node=cf", nil); w.Code != 502 {
 				t.Fatal("expected resolution failure without old cache", w.Code)
 			}
-			if len(arrivals) != 1 || arrivals[0].Before(before) {
+			if len(arrivals) != 1 || arrivals[0].Before(before) || len(bodyArrivals) != 0 {
 				t.Fatal("failed playback arrival missing", arrivals)
 			}
 			fail = false
@@ -61,6 +89,13 @@ func TestPlaybackArrivalObservedBeforeUpstreamResolution(t *testing.T) {
 			if len(arrivals) != 2 {
 				t.Fatal("successful playback counted more than once", arrivals)
 			}
+			if method == http.MethodGet {
+				if len(bodyArrivals) != 1 || !bodyArrivals[0].Equal(arrivals[1]) {
+					t.Fatalf("OnVideoBody got %v, want only the successful GET arrival %v", bodyArrivals, arrivals[1])
+				}
+			} else if len(bodyArrivals) != 0 {
+				t.Fatalf("unexpected HEAD body observations: %v", bodyArrivals)
+			}
 		})
 	}
 }
@@ -68,9 +103,11 @@ func TestPlaybackArrivalObservedBeforeUpstreamResolution(t *testing.T) {
 func TestVideoObservationExcludesPrefetchAndNonVideo(t *testing.T) {
 	s, _ := setup(t, func(w http.ResponseWriter, r *http.Request) { serveFixtureContent(w, r, payload) })
 	var arrivals []time.Time
+	bodies := 0
 	s.cfg.BeginVideoRequest = func(at time.Time) func() bool {
 		return func() bool { arrivals = append(arrivals, at); return len(arrivals) == 1 }
 	}
+	s.cfg.OnVideoBody = func(time.Time) { bodies++ }
 	if _, err := s.Prefetch(context.Background(), videoURL(payload)); err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +119,13 @@ func TestVideoObservationExcludesPrefetchAndNonVideo(t *testing.T) {
 	}
 	before := time.Now()
 	request(s, "HEAD", videoURL(payload), nil)
+	if bodies != 0 {
+		t.Fatal("counted prefetch, non-video or HEAD")
+	}
 	request(s, "GET", videoURL(payload), map[string]string{"Range": "bytes=0-1"})
+	if bodies != 1 {
+		t.Fatal("missing range body observation")
+	}
 	if len(arrivals) != 2 || arrivals[0].Before(before) || arrivals[1].Before(arrivals[0]) {
 		t.Fatal("expected inbound video arrival times", arrivals)
 	}

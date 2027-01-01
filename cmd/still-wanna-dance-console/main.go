@@ -78,6 +78,12 @@ func showStartupToast() {
 	}
 }
 
+func showAccelerationToast(channel string, show func(string, string) error) {
+	if err := show("加速已生效", "正在为游戏提供视频。"); err != nil && !errors.Is(err, vrtoast.ErrUnavailable) {
+		slog.Warn("加速生效通知投递失败", "event_name", "acceleration_toast_failed", "channel", channel, "error", err)
+	}
+}
+
 func run() (runErr error) {
 	address := flag.String("listen", desktop.Address, "local WebUI address (port 0 selects an available port)")
 	restartPort := flag.Int("restart-port", 0, "internal preferred WebUI port after restart")
@@ -286,6 +292,13 @@ func run() (runErr error) {
 	h := &http.Server{Handler: c, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, ErrorLog: slog.NewLogLogger(slog.Default().Handler(), slog.LevelError)}
 	var closeOnce sync.Once
 	var background sync.WaitGroup
+	var notifications vrtoast.Sender
+	if !*noTray {
+		c.SetAccelerationNotifier(func() {
+			background.Go(func() { showAccelerationToast("windows", toast.Show) })
+			background.Go(func() { showAccelerationToast("steamvr", notifications.Show) })
+		})
+	}
 	var shutdownErr error
 	shutdownContext, endSession := context.WithCancel(context.Background())
 	defer endSession()
@@ -331,7 +344,6 @@ func run() (runErr error) {
 	url := desktop.WebUIURL(l.Addr().String())
 	var onTrayReady func()
 	if !*noTray {
-		var notifications vrtoast.Sender
 		background.Add(1)
 		go func() { defer background.Done(); runDashboard(ctx, exe, url, &notifications) }()
 		if !*noOpen {

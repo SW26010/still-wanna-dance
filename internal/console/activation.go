@@ -16,6 +16,7 @@ type Activation struct {
 	Error                    string    `json:"error"`
 	ConnectionError          string    `json:"connectionError,omitempty"`
 	restorePermissionMissing bool      // identifies the current connection error without parsing its message
+	confirmed                bool      // first successful video write, independent of FirstRequest
 }
 
 func (c *Console) activationPhase(phase string) {
@@ -168,6 +169,24 @@ func (c *Console) stopAcceleration(restoreDirect bool) (bool, error) {
 		c.activation.restorePermissionMissing = errors.Is(err, errHostsRestorePermission)
 	}
 	return managed, err
+}
+
+// SetAccelerationNotifier installs the desktop notification trigger before serving.
+// It runs under c.mu and must only schedule delivery, never wait for it.
+func (c *Console) SetAccelerationNotifier(notify func()) {
+	c.notifyAcceleration = notify
+}
+
+func (c *Console) confirmAcceleration(arrived time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	// Only a request that started after this round became ready can confirm it.
+	if c.closing || c.httpServer == nil || c.activation.Phase != "waiting" ||
+		c.activation.confirmed || !arrived.After(c.activation.ReadyAt) {
+		return
+	}
+	c.activation.confirmed = true
+	c.notifyAcceleration()
 }
 
 func (c *Console) beginVideoRequest(arrived time.Time) func() bool {

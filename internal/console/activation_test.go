@@ -3,15 +3,19 @@ package console
 import (
 	"bytes"
 	"context"
+	"crypto/md5"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -79,6 +83,81 @@ func TestActivationRecordsPlaybackArrivalOnResolutionFailure(t *testing.T) {
 		strings.Index(text, "event_name=first_playback_request") > strings.Index(text, "event_name=playback_check_failed") ||
 		!strings.Contains(text, "arrived_at=") || strings.Contains(text, "?id=") {
 		t.Fatal(text)
+	}
+}
+
+func TestAccelerationConfirmedByGatewayVideoBody(t *testing.T) {
+	c := testConsole(t)
+	c.settings.VideoStorageMode = "unlimited"
+	observeTestResources(t, c.resources)
+	const body = "local video"
+	key := fmt.Sprintf("%x", md5.Sum([]byte(body)))
+	seedTestMedia(t, c, map[int]string{1: body})
+	if err := os.WriteFile(filepath.Join(c.settings.VideoDir, key+".mp4"), []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var sent atomic.Int32
+	c.SetAccelerationNotifier(func() { sent.Add(1) })
+	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}, Timeout: 5 * time.Second}
+	for cycle := range 2 {
+		if err := c.enableAcceleration(func() HostsStatus { return HostsStatus{Ready: true} }, nil); err != nil {
+			t.Fatal(err)
+		}
+		target := fmt.Sprintf("http://%s/files/1/1-video.mp4?e=%s&s=%d", c.videoListener.Addr(), key, len(body))
+		for _, tc := range []struct {
+			method, span string
+			status       int
+			want         int32
+		}{
+			{"HEAD", "", 200, 0},
+			{"GET", "bytes=0-1,4-5", 416, 0},
+			{"GET", "bytes=2-4", 206, 1},
+			{"GET", "", 200, 1},
+		} {
+			req, err := http.NewRequestWithContext(t.Context(), tc.method, target, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Host = "play.udon.dance"
+			if tc.span != "" {
+				req.Header.Set("Range", tc.span)
+			}
+			resp, err := client.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := io.ReadAll(resp.Body)
+			resp.Body.Close()
+			if err != nil || resp.StatusCode != tc.status || sent.Load() != int32(cycle)+tc.want ||
+				tc.status == 206 && string(got) != body[2:5] {
+				t.Fatalf("cycle %d %s %q: status=%d body=%q err=%v notifications=%d", cycle, tc.method, tc.span, resp.StatusCode, got, err, sent.Load())
+			}
+		}
+		if err := c.stop(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestAccelerationConfirmedOnceAcrossConcurrentAndStaleRequests(t *testing.T) {
+	c := testConsole(t)
+	sent := 0
+	c.SetAccelerationNotifier(func() { sent++ })
+	if err := c.enableAcceleration(func() HostsStatus { return HostsStatus{Ready: true} }, nil); err != nil {
+		t.Fatal(err)
+	}
+	ready := c.activation.ReadyAt
+	c.confirmAcceleration(ready.Add(-time.Second))
+	if sent != 0 {
+		t.Fatal("old request confirmed a new activation")
+	}
+	var writes sync.WaitGroup
+	for range 2 {
+		writes.Go(func() { c.confirmAcceleration(ready.Add(time.Second)) })
+	}
+	writes.Wait()
+	if sent != 1 {
+		t.Fatalf("concurrent notifications: %d", sent)
 	}
 }
 

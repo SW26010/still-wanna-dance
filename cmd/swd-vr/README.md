@@ -6,7 +6,7 @@ SteamVR 关闭时，合成器进程可能比面板晚退出。此时若重连收
 
 ## 原生通知
 
-桌面主程序持有的 [`vrtoast.Sender`](../../internal/desktop/vrtoast) 提供 `Show(title, body) error`，目前没有业务调用方。调用时复用已注册的面板和图标，由 SteamVR 展示临时通知，无需打开 Dashboard 或创建 WebView2。标题必填，正文可省略。各行空白合并为空格，标题和正文以换行分隔，合计按 UTF-8 字符边界截到 255 字节。日志只记录投递结果，不含通知内容。
+桌面主程序持有的 [`vrtoast.Sender`](../../internal/desktop/vrtoast) 提供 `Show(title, body) error`，用于[加速生效通知](../../docs/console.md#开始加速)。调用时复用已注册的面板和图标，由 SteamVR 展示临时通知，无需打开 Dashboard 或创建 WebView2。标题必填，正文可省略。各行空白合并为空格，标题和正文以换行分隔，合计按 UTF-8 字符边界截到 255 字节。日志只记录投递结果，不含通知内容。
 
 调用方应避开界面线程和播放请求路径。返回成功表示 OpenVR 已接受通知，实际显示和声音由运行时决定。面板未连接或版本不支持时返回 `ErrUnavailable`。同一时间只投递一条，等待回执期间的其他调用返回 `ErrBusy`。写入后等待回执最多 2 秒，超时后仍可能显示，收到迟到的回执或面板断开后解除忙状态。断开后不重发。
 

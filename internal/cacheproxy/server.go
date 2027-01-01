@@ -399,6 +399,9 @@ func (s *Server) serveVideo(w http.ResponseWriter, r *http.Request, preview *pre
 	rangeHeader := r.Header.Get("Range")
 	log := requestLog.With("host", r.Host, "path", r.URL.Path, "range", rangeHeader, "user_agent", r.UserAgent())
 	response := &responseWriter{ResponseWriter: w, started: start}
+	if preview == nil && r.Method == http.MethodGet {
+		response.onFirstBody = s.cfg.OnVideoBody
+	}
 	clientContext := r.Context()
 	w = response
 	defer func() {
@@ -634,6 +637,7 @@ type responseWriter struct {
 	started                           time.Time
 	headerLatency                     time.Duration
 	firstBodyLatency                  time.Duration
+	onFirstBody                       func(time.Time)
 	status                            int
 	bytes                             int64
 	videoBytes                        int64
@@ -701,6 +705,9 @@ func (w *responseWriter) Write(p []byte) (int, error) {
 	}
 	if n > 0 && w.bytes == 0 {
 		w.firstBodyLatency = time.Since(w.started)
+		if err == nil && w.expectedBytes != nil && w.onFirstBody != nil {
+			w.onFirstBody(w.started)
+		}
 	}
 	w.bytes += int64(n)
 	if err != nil {

@@ -26,6 +26,9 @@ type Config struct {
 	// BeginResourceLoad marks real upstream video work, including prefetch.
 	// Release is called after the response closes; local hits never call it.
 	BeginResourceLoad func() func()
+	// OnVideoBody receives the request arrival time on the first successful
+	// gateway video write. WebUI previews never trigger it.
+	OnVideoBody func(time.Time)
 	// BeginVideoRequest captures an observation window at HTTP arrival. The
 	// returned callback runs only after validating a GET/HEAD video or playback
 	// API request, before upstream resolution; it does not imply success.

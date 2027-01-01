@@ -46,7 +46,7 @@ test('request results explain terminal causes and preserve unknown legacy reason
   await page.screenshot({path:info.outputPath('request-outcomes.png'),fullPage:true,animations:'disabled'});
 });
 
-test('adjacent cancellation filter defaults on, resets pagination, and stays only in the page session',async({page})=>{
+test('adjacent cancellation filter resets pagination and follows the current program run',async({page,context})=>{
   const api=await mockAPI(page),queries:URLSearchParams[]=[];
   const explanation='同一视频的前一次请求中断、后一次完成，通常是游戏播放器的正常行为。';
   await page.route('**/api/history?*',route=>{
@@ -72,8 +72,44 @@ test('adjacent cancellation filter defaults on, resets pagination, and stays onl
   expect(queries.at(-1)?.get('cursor')).toBe('');expect(queries.at(-1)?.get('hideAdjacentCanceled')).toBe('false');
   await navigate(page,'设置');await navigate(page,'历史');
   await expect(option).not.toBeChecked();await expect(canceled).toBeVisible();
+  await page.reload();await expect(option).not.toBeChecked();await expect(canceled).toBeVisible();
+  await page.getByRole('button',{name:'下一页历史',exact:true}).click();
+  await expect(page.getByText('第2页',{exact:true})).toBeVisible();
+  const other=await context.newPage();await mockAPI(other);await other.goto('/#/timeline');
+  const otherOption=other.getByRole('checkbox',{name:'隐藏相邻中断请求',exact:true});
+  await expect(otherOption).not.toBeChecked();
+  queries.length=0;
+  await otherOption.check();
+  await expect(option).toBeChecked();
+  await expect(page.getByText('第1页 · 自动刷新',{exact:true})).toBeVisible();
+  expect(queries.some(q=>q.get('hideAdjacentCanceled')==='true'&&q.get('cursor')==='')).toBe(true);
+  expect(queries.some(q=>q.get('hideAdjacentCanceled')==='true'&&q.get('cursor'))).toBe(false);
+  await other.evaluate(()=>localStorage.setItem('swd-history-show-adjacent-canceled-run','previous-run'));
   await page.reload();await expect(option).toBeChecked();await expect(canceled).toHaveCount(0);
   expect(api.calls.filter(c=>c.path.startsWith('settings'))).toHaveLength(0);
+});
+
+test('remote history filtering recovers focus only inside replaced results',async({page,context})=>{
+  await mockAPI(page);
+  await page.route('**/api/history?*',route=>route.fulfill({json:{
+    storageID:'fixture',requests:[record(1)],hasMore:true,nextCursor:'next',
+  }}));
+  await page.goto('/#/timeline');
+  const other=await context.newPage();await mockAPI(other);await other.goto('/#/timeline');
+  const filter={name:'隐藏相邻中断请求',exact:true};
+  const results=page.getByLabel('历史查询结果',{exact:true});
+  const next=page.getByRole('button',{name:'下一页历史',exact:true});
+  for(const name of ['按收到时间排序','下一页历史','查询历史']){
+    await page.bringToFront();
+    await expect(next).toBeEnabled();
+    const target=page.getByRole('button',{name,exact:true});
+    await target.focus();await expect(target).toBeFocused();
+    const checked=await page.getByRole('checkbox',filter).isChecked();
+    await other.bringToFront();await other.getByRole('checkbox',filter).click();
+    await expect(page.getByRole('checkbox',filter)).toBeChecked({checked:!checked});
+    await page.bringToFront();await expect(next).toBeEnabled();
+    await expect(name==='查询历史'?target:results).toBeFocused();
+  }
 });
 
 for(const [width,scheme] of [[1280,'light'],[390,'dark'],[320,'light']] as const)test(`response sources use frozen bytes and fit ${width}px ${scheme}`,async({page},info)=>{

@@ -91,7 +91,9 @@ try {
   expect(pair[0].at-pair[1].at).toBeLessThanOrEqual(1000);
   await page.setViewportSize({width:1280,height:900});await page.emulateMedia({colorScheme:'light'});
   await page.screenshot({path:join(output,'history-unfiltered.png'),fullPage:false});
-  await page.reload();await expect(option).toBeChecked();
+  await page.reload();await expect(option).not.toBeChecked();
+  await expect(history.getByRole('link',{name:'ID 85',exact:true})).toHaveCount(2);
+  await option.check();
   await expect(history.getByRole('link',{name:'ID 85',exact:true})).toHaveCount(1);
   await page.getByText('隐藏相邻中断请求',{exact:true}).hover();
   await expect(page.getByRole('tooltip')).toHaveText('同一视频的前一次请求中断、后一次完成，通常是游戏播放器的正常行为。');

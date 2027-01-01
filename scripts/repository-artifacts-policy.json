@@ -2600,6 +2600,13 @@
       "bytes": 1329192,
       "sha256": "8e6bf626c0a56fc0df8c7100212f0a2ae036b512435bb5298de0db72f97186fd",
       "reason": "离线 WebUI 按页面读取状态，网络页按操作和线路共享地址来源明细。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1330028,
+      "sha256": "8b4f64471b93244ec5d0d4ee8b75a59627be59b1572b3e7f78da70e3ff594d12",
+      "reason": "离线 WebUI 在本次运行内记忆时间轴视图、桌面侧栏、历史筛选和曲库预览静音。"
     }
   ]
 }

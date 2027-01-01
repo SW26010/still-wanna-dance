@@ -5,7 +5,8 @@ import { scaleLinear } from 'd3-scale';
 import { select } from 'd3-selection';
 import { zoom, zoomIdentity, zoomTransform } from 'd3-zoom';
 import { Feedback, StatusBadge, useThemePreference } from './ui';
-import { useApp, useElementVisible, useFocusRecovery, useRunToggle } from './hooks';
+import { useApp, useElementVisible, useFocusRecovery } from './hooks';
+import { onRunPreferenceChange, runNumber, useRunToggle } from './run-preferences';
 import { absoluteTime, blockNeedByDisplay, blockNumber, blockStateNames, needByAt, sourceName, videoColorCount, videoLabel, type BlockView, type TimelineData } from './block-timeline-model';
 import { useBlockDetail, useBlockStream } from './block-timeline-stream';
 import { blockY, drawTimeline, hitBlocks, indexTimed, timedBetween, timeScale, timelineClipRange, timelineLayout, timelineRange, untimedLayout, type TimelineFrame, type TimelinePalette } from './block-timeline-canvas';
@@ -15,6 +16,7 @@ import { gib } from './types';
 type View = { follow: boolean; center: number; span: number; offset: number };
 type Selection = { ids: string[]; index: number; x: number; y: number; pinned: boolean };
 const minimumSpan = 1000, maximumSpan = 7 * 86400000;
+const timelineSpan = runNumber('swd-timeline-span-run', 'span', minimumSpan, maximumSpan);
 const blockSize = 16; // CSS px, chosen to match the current card title's font size.
 
 function minimumViewSpan(follow: boolean, grace: number) { return minimumSpan + (follow ? grace : 0); }
@@ -29,7 +31,7 @@ export function BlockTimeline({ visible }: { visible: boolean }) {
   const app = useApp();
   const container = useRef<HTMLDivElement>(null);
   const inView = useElementVisible(container);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, toggleExpanded] = useRunToggle('swd-timeline-expanded-run');
   const [speedInBits, toggleSpeedUnit] = useRunToggle('swd-download-speed-mbps-run');
   const enabled = visible && inView && !app.stopped;
   const { data, connection, speed, cacheBytes } = useBlockStream(enabled, app.revision);
@@ -47,7 +49,7 @@ export function BlockTimeline({ visible }: { visible: boolean }) {
       <Text className="block-demand-cache">缓存 {app.stopped || cacheBytes == null ? '—' : cacheBytes < 1073741824 ? `${(cacheBytes / 1048576).toFixed(1)} MiB` : gib(cacheBytes)}</Text>
       {prefetchFailures > 0 && <Caption1 role="status">队列预加载：{prefetchFailures} 首失败，自动重试</Caption1>}
       <Caption1 className="block-demand-capacity">块任务 {taskCounts ? taskCounts.used.toLocaleString() : '—'} / {data?.capacity || 4096} | 下载 {taskCounts ? taskCounts.active : '—'} / {app.status.data?.activeSettings.downloadConcurrencySoftLimit ?? '—'}</Caption1>
-    </div>} action={<Tooltip content={toggleLabel} relationship="label"><Button size="small" appearance="subtle" icon={<ChevronRight20Regular className="timeline-chevron" />} aria-label={toggleLabel} aria-expanded={expanded} aria-controls="block-timeline-content" onClick={() => setExpanded(value => !value)} /></Tooltip>} />
+    </div>} action={<Tooltip content={toggleLabel} relationship="label"><Button size="small" appearance="subtle" icon={<ChevronRight20Regular className="timeline-chevron" />} aria-label={toggleLabel} aria-expanded={expanded} aria-controls="block-timeline-content" onClick={toggleExpanded} /></Tooltip>} />
     {data && <CardPreview><TimelineViewport data={data} active={active} expanded={expanded} /></CardPreview>}
   </Card></div>;
 }
@@ -83,11 +85,11 @@ const TimelineViewport = memo(function TimelineViewport({ data, active, expanded
   const [width, setWidth] = useState(700), [untimedOffset, setUntimedOffset] = useState(0);
   const [selection, setSelection] = useState<Selection>();
   const [canvasInView, setCanvasInView] = useState(false);
-  const [layers, setLayers] = useState(false);
+  const [layers, toggleLayers] = useRunToggle('swd-timeline-layered-run');
   const demandHover = useRef<{ ids: string[]; target: HTMLCanvasElement } | undefined>(undefined);
   const selectionTarget = useRef<HTMLCanvasElement | null>(null);
   const defaultSpan = Math.max(120000, data.prepareAheadMS * 2 || 1000000);
-  const [view, setView] = useState<View>({ follow: true, center: data.at || Date.now(), span: defaultSpan, offset: 0 });
+  const [view, setView] = useState<View>(() => ({ follow: true, center: data.at || Date.now(), span: timelineSpan.read() ?? defaultSpan, offset: 0 }));
   const [reducedMotion, setReducedMotion] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [paintTime, setPaintTime] = useState(data.at);
   const [palette, setPalette] = useState<TimelinePalette>();
@@ -234,11 +236,15 @@ const TimelineViewport = memo(function TimelineViewport({ data, active, expanded
   useEffect(() => { repaint.current(); }, [data, width, view, selection, untimedOffset, blockSize, layers]);
 
   useEffect(() => {
-    if (!active || !expanded) return;
+    const readSpan = () => timelineSpan.read() ?? defaultSpan;
+    if (!active || !expanded) return onRunPreferenceChange(timelineSpan.key, () => {
+      const span = readSpan();
+      setView(current => ({ ...current, span }));
+    });
     const element = canvas.current!, target = select(element);
     const range = timelineRange(width), plotWidth = range[1] - range[0], plotCenter = (range[0] + range[1]) / 2;
     const base = scaleLinear().domain([-defaultSpan / 2, defaultSpan / 2]).range(range);
-    let anchor = now(), quiet = true;
+    let anchor = now(), quiet = true, startScale = 1;
     let untimedDrag: { offset: number; transform: ReturnType<typeof zoomTransform> } | undefined;
     const overUntimed = (clientY: number) => {
       const c = latest.current;
@@ -249,6 +255,7 @@ const TimelineViewport = memo(function TimelineViewport({ data, active, expanded
       .filter(event => !event.ctrlKey && !event.button && event.type !== 'wheel')
       .on('start.timeline', event => {
         if (quiet) return;
+        startScale = zoomTransform(element).k;
         const c = latest.current, pointer = event.sourceEvent?.touches?.[0] || event.sourceEvent;
         if (pointer && overUntimed(pointer.clientY)) untimedDrag = { offset: c.untimedOffset, transform: zoomTransform(element) };
         else anchor = viewAt(c.view, now(), c.data.downloadGraceMS).center - centerOffset(zoomTransform(element));
@@ -265,12 +272,12 @@ const TimelineViewport = memo(function TimelineViewport({ data, active, expanded
         const domain = event.transform.rescaleX(base).domain();
         const next = { follow: false, center: anchor + (domain[0] + domain[1]) / 2, span: domain[1] - domain[0], offset: 0 };
         latest.current.view = next; setView(next);
-      }).on('end.timeline', () => {
+      }).on('end.timeline', event => {
         if (quiet) return;
         if (untimedDrag) {
           const original = untimedDrag.transform; untimedDrag = undefined;
           quiet = true; target.call(behavior.transform, original); quiet = false;
-        }
+        } else if (event.transform.k !== startScale) timelineSpan.write(latest.current.view.span);
         interacting.current = false;
       });
     const synchronize = (requested: View) => {
@@ -283,6 +290,7 @@ const TimelineViewport = memo(function TimelineViewport({ data, active, expanded
     const zoomBy = (factor: number) => {
       const current = latest.current.view;
       synchronize({ ...current, span: Math.max(minimumSpan, Math.min(maximumSpan, current.span / factor)) });
+      if (latest.current.view.span !== current.span) timelineSpan.write(latest.current.view.span);
     };
     target.call(behavior); target.on('dblclick.zoom', null).on('wheel.zoom', null);
     // Zoom keeps the follow window's left anchor or the fixed window's center.
@@ -308,6 +316,9 @@ const TimelineViewport = memo(function TimelineViewport({ data, active, expanded
       }
     }, { passive: false });
     synchronize(latest.current.view);
+    const unsubscribe = onRunPreferenceChange(timelineSpan.key, () => {
+      synchronize({ ...latest.current.view, span: readSpan() });
+    });
     controls.current = {
       zoom: zoomBy,
       setFollow: follow => {
@@ -316,7 +327,7 @@ const TimelineViewport = memo(function TimelineViewport({ data, active, expanded
       },
       pan: center => synchronize({ ...latest.current.view, follow: false, center, offset: 0 }),
     };
-    return () => { target.on('.zoom', null).on('.timeline', null); interacting.current = false; controls.current = { zoom: () => {}, setFollow: () => {}, pan: () => {} }; };
+    return () => { unsubscribe(); target.on('.zoom', null).on('.timeline', null); interacting.current = false; controls.current = { zoom: () => {}, setFollow: () => {}, pan: () => {} }; };
   }, [active, expanded, width, defaultSpan, data.downloadGraceMS]);
 
   const showBlocks = (blocks: BlockView[], x: number, y: number, pinned: boolean) => {
@@ -413,7 +424,7 @@ const TimelineViewport = memo(function TimelineViewport({ data, active, expanded
           <ToggleButton size="small" icon={<ArrowStepInRight16Regular />} checked={followingNow} disabledFocusable={!active} onClick={() => controls.current.setFollow(!followingNow)} />
         </Tooltip>
         <Tooltip content="分层显示" relationship="label">
-          <ToggleButton size="small" icon={<LayerDiagonal16Regular />} checked={layers} onClick={() => setLayers(value => !value)} />
+          <ToggleButton size="small" icon={<LayerDiagonal16Regular />} checked={layers} onClick={toggleLayers} />
         </Tooltip>
         <Tooltip content="缩小时间轴" relationship="label">
           <Button size="small" icon={<ZoomOut16Regular />} disabledFocusable={!active || span >= maximumSpan} onClick={() => controls.current.zoom(1 / 1.5)} />

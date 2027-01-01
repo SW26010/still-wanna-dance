@@ -678,6 +678,58 @@ test('zoom preserves the follow cutoff or fixed center, dragging fixes the view 
   await expect(f.panel.getByRole('button', { name: '放大时间轴' })).toBeDisabled();
 });
 
+test('timeline layout and zoom follow the program run but fixed positions stay local', async ({ page, context }) => {
+  const f = await setup(page, 5);
+  await f.open();
+  await f.panel.getByRole('button', { name: '分层显示' }).click();
+  await f.panel.getByRole('button', { name: '放大时间轴' }).click();
+  await expect(f.viewport).toHaveAttribute('data-span', '666667');
+  await f.panel.getByRole('button', { name: '跟随现在' }).click();
+  await page.reload();
+  await expect(f.canvas).toBeVisible();
+  await expect(f.viewport).toHaveAttribute('data-span', '666667');
+  await expect(f.viewport).toHaveAttribute('data-layers', '3');
+  await expect(f.panel.getByRole('button', { name: '跟随现在' })).toHaveAttribute('aria-pressed', 'true');
+
+  const other = await setup(await context.newPage(), 5);
+  await expect(other.viewport).toHaveAttribute('data-span', '666667');
+  await expect(other.canvas).toBeVisible();
+  await other.canvas.dispatchEvent('wheel', { deltaY: -4000 });
+  await expect(f.viewport).toHaveAttribute('data-span', '31000');
+  await other.panel.getByRole('button', { name: '分层显示' }).click();
+  await expect(f.viewport).toHaveAttribute('data-layers', '1');
+  await other.panel.getByRole('button', { name: '收起时间轴视图' }).click();
+  await expect(f.canvas).toBeHidden();
+  await page.reload();
+  await f.open();
+  await expect(f.viewport).toHaveAttribute('data-span', '31000');
+  await page.evaluate(() => {
+    localStorage.setItem('swd-timeline-expanded-run', 'previous-run');
+    localStorage.setItem('swd-timeline-layered-run', 'previous-run');
+    localStorage.setItem('swd-timeline-span-run', JSON.stringify({run: 'previous-run', span: 31000}));
+  });
+  await page.reload();
+  await f.open();
+  await expect(f.viewport).toHaveAttribute('data-span', '1000000');
+  await expect(f.viewport).toHaveAttribute('data-layers', '1');
+  expect([...f.calls, ...other.calls].filter(call => call.path.startsWith('settings'))).toEqual([]);
+});
+
+test('invalid zoom falls back to the default and unavailable storage keeps local controls usable', async ({ page }) => {
+  const f = await setup(page, 5);
+  await page.evaluate(() => localStorage.setItem('swd-timeline-span-run', JSON.stringify({run: 'browser-fixture-token', span: -1})));
+  await page.reload();
+  await f.open();
+  await expect(f.viewport).toHaveAttribute('data-span', '1000000');
+  await page.evaluate(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError'); } }));
+  await f.panel.getByRole('button', { name: '分层显示' }).click();
+  await f.panel.getByRole('button', { name: '放大时间轴' }).click();
+  await f.panel.getByRole('button', { name: '收起时间轴视图' }).click();
+  await f.open();
+  await expect(f.viewport).toHaveAttribute('data-layers', '3');
+  await expect(f.viewport).toHaveAttribute('data-span', '666667');
+});
+
 test('follow and layers toggle independently while zoom buttons act once per click', async ({ page }) => {
   const f = await setup(page); await f.open();
   const follow = f.panel.getByRole('button', { name: '跟随现在' });

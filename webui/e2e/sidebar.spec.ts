@@ -81,6 +81,25 @@ test('narrow left drawer traps focus, restores trigger on Escape, and follows se
   await page.screenshot({path:info.outputPath('drawer-forced-colors.png'),animations:'disabled'});
 });
 
+test('desktop collapse follows the program run independently of the narrow drawer',async({page,context})=>{
+  await mockAPI(page);await page.goto('/#/home');
+  const expand=page.getByRole('button',{name:'展开页面导航',exact:true});
+  const collapse=page.getByRole('button',{name:'收起页面导航',exact:true});
+  await collapse.click();
+  await page.reload();await expect(expand).toBeVisible();
+  const other=await context.newPage();await mockAPI(other);await other.goto('/#/about');
+  await expect(other.getByRole('button',{name:'展开页面导航'})).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  await expand.click();await expect(collapse).toBeVisible();
+  await page.reload();await expect(expand).toBeVisible();
+  await page.setViewportSize({width:1280,height:900});
+  await expect(expand).toBeVisible();
+  await other.getByRole('button',{name:'展开页面导航'}).click();
+  await expect(collapse).toBeVisible();
+  await page.evaluate(()=>localStorage.setItem('swd-navigation-collapsed-run','previous-run'));
+  await page.reload();await expect(collapse).toBeVisible();
+});
+
 test('desktop content resizes throughout sidebar collapse and expansion',async({page})=>{
   await mockAPI(page);
   await page.emulateMedia({reducedMotion:'no-preference'});

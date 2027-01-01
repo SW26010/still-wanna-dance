@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { SidebarMotion, useNavigationIndicator } from './navigation-motion';
 import { FluentProvider, webLightTheme, webDarkTheme, Card, CardHeader, Image, Subtitle1, Subtitle2, Link, MessageBar, MessageBarBody, ProgressBar, NavDrawer, NavDrawerHeader, NavDrawerBody, NavItem, Hamburger, useRestoreFocusTarget } from '@fluentui/react-components';
 import { bootstrap } from './bootstrap';
+import {useRunToggle} from './run-preferences';
 import { Badge, Button, Tooltip, Toaster, Toast, ToastTitle, ToastBody, ToastFooter, ToastTrigger, useToastController, useId, Popover, PopoverTrigger, PopoverSurface } from '@fluentui/react-components';
 import { InfoRegular, DismissRegular, CheckmarkCircleRegular, DismissCircleRegular, WarningRegular, ClockRegular, SubtractCircleRegular } from '@fluentui/react-icons';
 
@@ -90,7 +91,8 @@ export function pageHref(page:typeof consolePages[number][0]|DocumentPage) {
 export const sectionHref=(id:string)=>(bootstrap.page==='console'?'#':'/#')+id;
 type NavigationEntry={value:string;label:string;href?:string;disabled?:boolean;onClick?:()=>void};
 export function NavigationLayout({children,items,selected,label='页面导航'}:PropsWithChildren<{items:NavigationEntry[];selected:string;label?:string}>) {
-  const [narrow,setNarrow]=useState(()=>matchMedia('(max-width: 640px)').matches), [open,setOpen]=useState(false), [expanded,setExpanded]=useState(true);
+  const [narrow,setNarrow]=useState(()=>matchMedia('(max-width: 640px)').matches), [open,setOpen]=useState(false);
+  const [collapsed,toggleCollapsed]=useRunToggle('swd-navigation-collapsed-run'), expanded=!collapsed;
   const layout=useRef<HTMLDivElement>(null);
   useNavigationIndicator(layout, selected, !narrow && expanded);
   const restoreFocusTarget=useRestoreFocusTarget();
@@ -109,7 +111,7 @@ export function NavigationLayout({children,items,selected,label='页面导航'}:
   },[]);
   return <div className="navigation-layout" ref={layout}>
     <div className="navigation-sidebar">
-      <div className="navigation-toggle"><Hamburger {...restoreFocusTarget} aria-label={(!narrow&&expanded?'收起':'展开')+label} aria-expanded={narrow?open:expanded} onClick={()=>narrow?setOpen(true):setExpanded(value=>!value)}/></div>
+      <div className="navigation-toggle"><Hamburger {...restoreFocusTarget} aria-label={(!narrow&&expanded?'收起':'展开')+label} aria-expanded={narrow?open:expanded} onClick={()=>narrow?setOpen(true):toggleCollapsed()}/></div>
       <NavDrawer className={narrow?undefined:'inline-navigation'} type={narrow?'overlay':'inline'} position="start" open={narrow?open:expanded}
         surfaceMotion={narrow?undefined:{children:(_,props)=><SidebarMotion {...props}/>}}
         selectedValue={selected} onOpenChange={(_,data)=>setOpen(data.open)} onNavItemSelect={()=>setOpen(false)} aria-label={label}>

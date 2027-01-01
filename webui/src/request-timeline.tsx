@@ -1,4 +1,5 @@
-import {useCallback,useEffect,useLayoutEffect,useRef,useState,type Ref} from 'react';
+import {useCallback,useLayoutEffect,useRef,useState,type Ref,type RefObject} from 'react';
+import {useRunToggle} from './run-preferences';
 import {Button,Checkbox,Field,Input,Link,MessageBar,MessageBarBody,Spinner,Subtitle2,Tooltip,makeStyles,typographyStyles,TableCellLayout} from '@fluentui/react-components';
 import {useApp,useFocusRecovery,useResource,type ResourceSubscription} from './hooks';
 import {Notification,RecordDetails} from './ui';
@@ -42,10 +43,14 @@ export function RequestTimeline({visible}:{visible:boolean}) {
   const [range,setRange]=useState<Range>(()=>({from:localDate(Date.now()-24*3600000),to:''}));
   const [applied,setApplied]=useState(range),[cursors,setCursors]=useState(['']),[error,setError]=useState(''),[queryRevision,setQueryRevision]=useState(0);
   const [sort,setSort]=useState<TableSort>({sort:'time',direction:'descending'});
-  const [hideAdjacentCanceled,setHideAdjacentCanceled]=useState(true);
-  const sortFocus=useRef(false);
-  const previousStorage=useRef(storage);
-  useEffect(()=>{if(previousStorage.current!==storage){previousStorage.current=storage;setCursors(['']);}},[storage]);
+  const [showAdjacentCanceled,toggleAdjacentCanceled]=useRunToggle('swd-history-show-adjacent-canceled-run');
+  const hideAdjacentCanceled=!showAdjacentCanceled;
+  const sortFocus=useRef(false),resultsHadFocus=useRef(false);
+  // A remote filter change must never send a cursor from the previous query.
+  const [scope,setScope]=useState({storage,hideAdjacentCanceled});
+  if(scope.storage!==storage||scope.hideAdjacentCanceled!==hideAdjacentCanceled){
+    setScope({storage,hideAdjacentCanceled});setCursors(['']);setQueryRevision(0);
+  }
   const live=cursors.length===1&&!applied.to&&sort.direction==='descending';
   const readStatistics=useRef<()=>void>(()=>{});
   const subscribeStatistics=useCallback<ResourceSubscription>(read=>{
@@ -74,13 +79,13 @@ export function RequestTimeline({visible}:{visible:boolean}) {
       <Field label="开始" orientation="horizontal"><Input type="datetime-local" value={range.from} onChange={(_,v)=>{setRange({...range,from:v.value});setError('');}}/></Field>
       <Field label="结束" orientation="horizontal" validationState={error?'error':'none'} validationMessage={error||undefined}><Input type="datetime-local" value={range.to} onChange={(_,v)=>{setRange({...range,to:v.value});setError('');}}/></Field>
       </div><div className="inline history-actions"><div className="inline"><Button type="submit" disabled={app.unavailable}>查询历史</Button><Button disabled={app.unavailable} onClick={()=>{sortFocus.current=false;const all={from:'',to:''};setRange(all);setApplied(all);setCursors(['']);setQueryRevision(v=>v+1);setError('');}}>查询全部记录</Button></div>
-      <Tooltip positioning="above" content="同一视频的前一次请求中断、后一次完成，通常是游戏播放器的正常行为。" relationship="description">{({onPointerEnter,onPointerLeave,ref,...trigger})=><Checkbox {...trigger} className="history-option" ref={ref as Ref<HTMLInputElement>} root={{onPointerEnter,onPointerLeave}} label="隐藏相邻中断请求" checked={hideAdjacentCanceled} onChange={(_,v)=>{sortFocus.current=false;setHideAdjacentCanceled(!!v.checked);setCursors(['']);setQueryRevision(0);}}/>}</Tooltip></div>
+      <Tooltip positioning="above" content="同一视频的前一次请求中断、后一次完成，通常是游戏播放器的正常行为。" relationship="description">{({onPointerEnter,onPointerLeave,ref,...trigger})=><Checkbox {...trigger} className="history-option" ref={ref as Ref<HTMLInputElement>} root={{onPointerEnter,onPointerLeave}} label="隐藏相邻中断请求" checked={hideAdjacentCanceled} onChange={toggleAdjacentCanceled}/>}</Tooltip></div>
     </form>
-    <HistoryPage onRead={onHistoryRead} focusOnMount={queryRevision>0} focusSort={sortFocus.current} sort={sort} onSortChange={next=>{sortFocus.current=true;setSort(next);setCursors(['']);setQueryRevision(v=>v+1);}} key={storage+':'+query+':'+queryRevision} query={query.toString()} visible={visible} pageNumber={cursors.length} live={live} previous={()=>{sortFocus.current=false;setCursors(v=>v.slice(0,-1));setQueryRevision(v=>v+1);}} next={cursor=>{sortFocus.current=false;setCursors(v=>[...v,cursor]);setQueryRevision(v=>v+1);}}/>
+    <HistoryPage resultsHadFocus={resultsHadFocus} onRead={onHistoryRead} focusOnMount={queryRevision>0} focusSort={sortFocus.current} sort={sort} onSortChange={next=>{sortFocus.current=true;setSort(next);setCursors(['']);setQueryRevision(v=>v+1);}} key={storage+':'+query+':'+queryRevision} query={query.toString()} visible={visible} pageNumber={cursors.length} live={live} previous={()=>{sortFocus.current=false;setCursors(v=>v.slice(0,-1));setQueryRevision(v=>v+1);}} next={cursor=>{sortFocus.current=false;setCursors(v=>[...v,cursor]);setQueryRevision(v=>v+1);}}/>
   </section></div>;
 }
 
-function HistoryPage({onRead,query,visible,pageNumber,live,focusOnMount,focusSort,sort,onSortChange,previous,next}:{onRead:()=>void;focusOnMount:boolean;focusSort:boolean;sort:TableSort;onSortChange:(sort:TableSort)=>void;query:string;visible:boolean;pageNumber:number;live:boolean;previous:()=>void;next:(cursor:string)=>void}) {
+function HistoryPage({resultsHadFocus,onRead,query,visible,pageNumber,live,focusOnMount,focusSort,sort,onSortChange,previous,next}:{resultsHadFocus:RefObject<boolean>;onRead:()=>void;focusOnMount:boolean;focusSort:boolean;sort:TableSort;onSortChange:(sort:TableSort)=>void;query:string;visible:boolean;pageNumber:number;live:boolean;previous:()=>void;next:(cursor:string)=>void}) {
   const app=useApp(),focus=useFocusRecovery();
   const [connectionError,setConnectionError]=useState('');
   const subscribe=useCallback<ResourceSubscription>(invalidate=>{
@@ -95,7 +100,18 @@ function HistoryPage({onRead,query,visible,pageNumber,live,focusOnMount,focusSor
     });
   },[]);
   const history=useResource<History>('history?'+query,visible&&!app.stopped,app.revision,0,false,live?subscribe:undefined,onRead);
-  useLayoutEffect(()=>{if(focusOnMount&&visible){const target=focusSort?focus.ref.current?.querySelector<HTMLElement>('th[aria-sort="ascending"] [role="button"],th[aria-sort="descending"] [role="button"]'):focus.ref.current;target?.focus({preventScroll:true});if(!focusSort)target?.scrollIntoView({block:'start'});}},[]);
+  useLayoutEffect(()=>{
+    const results=focus.ref.current!;
+    if(visible&&focusOnMount){
+      const target=focusSort?results.querySelector<HTMLElement>('th[aria-sort="ascending"] [role="button"],th[aria-sort="descending"] [role="button"]'):results;
+      target?.focus({preventScroll:true});
+      if(!focusSort)target?.scrollIntoView({block:'start'});
+    }else if(visible&&resultsHadFocus.current&&document.activeElement===document.body){
+      results.focus({preventScroll:true});
+    }
+    // Capture focus before React removes the keyed results on a remote filter change.
+    return ()=>{resultsHadFocus.current=results.contains(document.activeElement);};
+  },[]);
   const disabled=app.unavailable||(history.loading&&!history.data);
   const columns:RecordColumn<RequestRecord>[]=[
     {columnId:'time',label:'收到时间',sortable:true,defaultDirection:'descending',renderCell:r=><TableCellLayout description={r.completedAt==null?'结束：未知':date(r.completedAt)}>{date(r.at)}</TableCellLayout>},

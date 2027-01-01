@@ -26,28 +26,6 @@ export function useElementVisible(ref: RefObject<Element | null>) {
   return visible;
 }
 
-// A browser preference shared across tabs, valid only for this SWD run.
-export function useRunToggle(key:string) {
-  const read=useCallback(()=>{
-    try {return localStorage.getItem(key)===bootstrap.token;}
-    catch {return false;}
-  },[key]);
-  const [value,setValue]=useState(read);
-  useEffect(()=>{
-    const sync=(event:StorageEvent)=>{if(event.key===key||event.key===null)setValue(read());};
-    addEventListener('storage',sync);
-    return()=>removeEventListener('storage',sync);
-  },[key,read]);
-  const toggle=()=>{
-    const next=!value;setValue(next);
-    try {
-      if(next)localStorage.setItem(key,bootstrap.token);
-      else localStorage.removeItem(key);
-    }catch{/* Keep the in-page choice if browser storage is unavailable. */}
-  };
-  return [value,toggle] as const;
-}
-
 // When an update removes or hides the focused control, return to its region.
 export function useFocusRecovery() {
   const ref=useRef<HTMLDivElement>(null), focused=useRef<HTMLElement>(null);

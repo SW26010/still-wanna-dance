@@ -101,7 +101,7 @@ test('preview is lazy, uses the selected entry, and releases its native source',
   expect(await resourcePlayer!.evaluate(v=>v.getAttribute('src'))).toBeNull();
 });
 
-test('preview starts at half volume and remembers adjustments for the current program run',async({page,context})=>{
+test('preview remembers volume and mute independently for the current program run',async({page,context})=>{
   const storageKey='swd-library-preview-volume-run';
   const sampleRate=8000;
   const wav=Buffer.alloc(44+sampleRate*2);
@@ -118,32 +118,39 @@ test('preview starts at half volume and remembers adjustments for the current pr
     await tab.route('**/api/library/preview',route=>route.fulfill({json:{url:'/media/preview?volume'}}));
     await tab.route('**/media/preview?volume',route=>route.fulfill({contentType:'audio/wav',body:wav}));
     await tab.addInitScript(()=>document.addEventListener('playing',event=>{
-      if(event.target instanceof HTMLVideoElement)event.target.dataset.startVolume=String(event.target.volume);
+      if(event.target instanceof HTMLVideoElement){
+        event.target.dataset.startVolume=String(event.target.volume);
+        event.target.dataset.startMuted=String(event.target.muted);
+      }
     },{capture:true}));
     await tab.goto('/#/library');
   };
-  const open=async(tab:Page,volume:number,table='曲库歌曲')=>{
+  const open=async(tab:Page,volume:number,table='曲库歌曲',muted=false)=>{
     await tab.getByRole('table',{name:table}).getByRole('button',{name:'预览',exact:true}).first().click();
     const player=tab.getByLabel('曲库预览播放器');
     await expect(player).toHaveAttribute('data-start-volume',String(volume));
+    await expect(player).toHaveAttribute('data-start-muted',String(muted));
     return player;
   };
   const close=(tab:Page)=>tab.getByRole('button',{name:'关闭预览',exact:true}).click();
 
   await prepare(page);
   const player=await open(page,0.5);
-  await player.evaluate((video:HTMLVideoElement)=>{video.volume=0.18;});
+  await player.evaluate((video:HTMLVideoElement)=>{video.volume=0.18;video.muted=true;});
   await close(page);
   await page.getByRole('tab',{name:'按资源',exact:true}).click();
-  await open(page,0.18,'曲库资源');
+  await open(page,0.18,'曲库资源',true);
   await page.reload();
-  await open(page,0.18,'曲库资源');
+  await open(page,0.18,'曲库资源',true);
   await page.close();
 
   const reopened=await context.newPage();
   await prepare(reopened);
-  const reopenedPlayer=await open(reopened,0.18);
-  await reopenedPlayer.evaluate((video:HTMLVideoElement)=>{video.volume=0;});
+  const reopenedPlayer=await open(reopened,0.18,'曲库歌曲',true);
+  await reopenedPlayer.evaluate((video:HTMLVideoElement)=>{video.muted=false;});
+  await close(reopened);
+  const unmuted=await open(reopened,0.18);
+  await unmuted.evaluate((video:HTMLVideoElement)=>{video.volume=0;});
   const other=await context.newPage();
   await prepare(other);
   await open(other,0);
@@ -151,9 +158,20 @@ test('preview starts at half volume and remembers adjustments for the current pr
   await other.evaluate(key=>{
     const saved=JSON.parse(localStorage.getItem(key)!);
     localStorage.setItem(key,JSON.stringify({...saved,run:'previous-run'}));
+    localStorage.setItem('swd-library-preview-muted-run','previous-run');
   },storageKey);
+  await other.addInitScript(()=>{
+    const write=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){
+      if(key.startsWith('swd-library-preview-'))throw new DOMException('Storage full','QuotaExceededError');
+      write.call(this,key,value);
+    };
+  });
   await other.reload();
-  await open(other,0.5);
+  const fallback=await open(other,0.5);
+  await fallback.evaluate((video:HTMLVideoElement)=>{video.volume=0.4;video.muted=true;});
+  await close(other);
+  await open(other,0.4,'曲库歌曲',true);
 });
 
 for(const close of ['Escape','button','backdrop'])test(`preview restores focus after ${close} dismissal`,async({page})=>{

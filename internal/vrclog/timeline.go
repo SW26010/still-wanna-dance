@@ -76,6 +76,7 @@ type PlayerTimeline struct {
 type PlaybackChange struct {
 	SelectedSong *int64 // nil: no selection event; zero: no identifiable queue member.
 	Stopped      bool   // The room stopped without continuing into a selection.
+	CatalogLoad  bool   // Fresh room-player route or start for a catalog song.
 }
 
 // QueueRoomSong returns the catalog route following this snapshot in the
@@ -177,6 +178,7 @@ func (p *PlayerTimeline) Observe(event Event, received time.Time) (change Playba
 	current := p.Anchor.media()
 	switch e.Kind {
 	case "route", "room-route":
+		change.CatalogLoad = e.SongID > 0
 		if e.Kind == "room-route" {
 			delete(p.previews, e.SongID)
 			if media.known() && media != current {
@@ -193,6 +195,7 @@ func (p *PlayerTimeline) Observe(event Event, received time.Time) (change Playba
 			p.previewCallbacks = nil
 		}
 	case "start":
+		change.CatalogLoad = e.SongID > 0
 		if e.external != 0 {
 			if media != current {
 				p.Anchor = PlaybackAnchor{external: e.external, Started: e.At, At: e.At}

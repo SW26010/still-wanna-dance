@@ -51,7 +51,8 @@ func (s *Server) RestoreRoomLog(room vrclog.RoomSnapshot) {
 
 // ObservePlaybackLog applies the supplied events in file order. The caller owns
 // the timeline and serializes delivery and shutdown for this gateway run.
-func (s *Server) ObservePlaybackLog(t *vrclog.PlayerTimeline, events []vrclog.Event, now time.Time) {
+// It reports fresh catalog loads even before the room clock is established.
+func (s *Server) ObservePlaybackLog(t *vrclog.PlayerTimeline, events []vrclog.Event, now time.Time) (catalogLoad bool) {
 	for _, e := range events {
 		if e.EnteredRoom {
 			s.mu.Lock()
@@ -61,6 +62,7 @@ func (s *Server) ObservePlaybackLog(t *vrclog.PlayerTimeline, events []vrclog.Ev
 		}
 		role, anchor := t.Role, t.Anchor
 		change := t.Observe(e, now)
+		catalogLoad = catalogLoad || change.CatalogLoad
 		if change.SelectedSong != nil {
 			s.mu.Lock()
 			s.selectedRoomSong = *change.SelectedSong
@@ -82,6 +84,7 @@ func (s *Server) ObservePlaybackLog(t *vrclog.PlayerTimeline, events []vrclog.Ev
 			s.mu.Unlock()
 		}
 	}
+	return catalogLoad
 }
 
 func (s *Server) endPlaybackFromLog(role vrclog.PlayerRole) {

@@ -78,9 +78,9 @@ func showStartupToast() {
 	}
 }
 
-func showAccelerationToast(channel string, show func(string, string) error) {
-	if err := show("加速已生效", "正在为游戏提供视频。"); err != nil && !errors.Is(err, vrtoast.ErrUnavailable) {
-		slog.Warn("加速生效通知投递失败", "event_name", "acceleration_toast_failed", "channel", channel, "error", err)
+func showAccelerationToast(channel string, show func(string, string) error, title, body string) {
+	if err := show(title, body); err != nil && !errors.Is(err, vrtoast.ErrUnavailable) {
+		slog.Warn("加速通知投递失败", "event_name", "acceleration_toast_failed", "channel", channel, "error", err)
 	}
 }
 
@@ -294,9 +294,9 @@ func run() (runErr error) {
 	var background sync.WaitGroup
 	var notifications vrtoast.Sender
 	if !*noTray {
-		c.SetAccelerationNotifier(func() {
-			background.Go(func() { showAccelerationToast("windows", toast.Show) })
-			background.Go(func() { showAccelerationToast("steamvr", notifications.Show) })
+		c.SetAccelerationNotifier(func(title, body string) {
+			background.Go(func() { showAccelerationToast("windows", toast.Show, title, body) })
+			background.Go(func() { showAccelerationToast("steamvr", notifications.Show, title, body) })
 		})
 	}
 	var shutdownErr error

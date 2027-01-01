@@ -40,13 +40,14 @@ type queueTask struct {
 	updateMu sync.Mutex // acquired before mu; serializes engine source updates
 	mu       sync.Mutex
 	QueueStatus
-	generation    uint64
-	waiters       map[int64]*queueWaiter
-	prepared      map[int64]bool
-	updateSources func([]int64, bool, int64)
-	cancel        context.CancelFunc
-	done          chan struct{}
-	logFault      func(error) // protected by mu; observes retry results only
+	generation      uint64
+	waiters         map[int64]*queueWaiter
+	prepared        map[int64]bool
+	updateSources   func([]int64, bool, int64)
+	cancel          context.CancelFunc
+	done            chan struct{}
+	logFault        func(error)                           // protected by mu; observes retry results only
+	observePlayback func(now time.Time, catalogLoad bool) // installed before startup
 }
 
 func (q *queueTask) setLogFaultObserver(observe func(error)) {
@@ -368,11 +369,14 @@ func (q *queueTask) runRoomLog(ctx context.Context, tail *vrclog.Tail, engine *c
 			if err != nil {
 				q.LogError = "日志读取失败：" + readError
 			}
+			catalogLoad := false
 			for i, e := range updates {
 				fromLog := i >= firstEvent && i < eventEnd
 				if e.Playback != nil || e.EnteredRoom {
 					q.mu.Unlock()
-					engine.ObservePlaybackLog(&timeline, updates[i:i+1], received)
+					if engine.ObservePlaybackLog(&timeline, updates[i:i+1], received) {
+						catalogLoad = true
+					}
 					q.mu.Lock()
 					continue
 				}
@@ -397,6 +401,9 @@ func (q *queueTask) runRoomLog(ctx context.Context, tail *vrclog.Tail, engine *c
 			}
 			q.mu.Unlock()
 			q.updateMu.Unlock()
+			if q.observePlayback != nil && ctx.Err() == nil {
+				q.observePlayback(received, catalogLoad)
+			}
 			q.observeLogFault(err)
 		}
 	}

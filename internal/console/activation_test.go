@@ -86,6 +86,55 @@ func TestActivationRecordsPlaybackArrivalOnResolutionFailure(t *testing.T) {
 	}
 }
 
+func TestNilAccelerationNotifierDisablesPlaybackObserver(t *testing.T) {
+	c := &Console{}
+	c.SetAccelerationNotifier(func(_, _ string) { t.Fatal("unexpected notification") })
+	c.SetAccelerationNotifier(nil)
+	if c.queue.observePlayback != nil || c.notifyAcceleration != nil {
+		t.Fatal("acceleration notifications still enabled")
+	}
+}
+
+func TestMissingRequestWarningPerActivation(t *testing.T) {
+	c := testConsole(t)
+	var sent atomic.Int32
+	c.SetAccelerationNotifier(func(_, _ string) { sent.Add(1) })
+	start := func() time.Time {
+		t.Helper()
+		if err := c.enableAcceleration(func() HostsStatus { return HostsStatus{Ready: true} }, nil); err != nil {
+			t.Fatal(err)
+		}
+		return c.activation.ReadyAt
+	}
+	for _, delay := range []time.Duration{0, 14 * time.Second} {
+		ready := start()
+		if delay != 0 {
+			c.observePlayback(ready, true)
+		}
+		c.beginVideoRequest(ready.Add(delay))()
+		c.observePlayback(ready.Add(15*time.Second), true)
+		c.observePlayback(ready.Add(time.Minute), false)
+	}
+	ready := start()
+	late := c.beginVideoRequest(ready)
+	c.observePlayback(ready, true)
+	if err := c.stop(); err != nil {
+		t.Fatal(err)
+	}
+	c.observePlayback(ready.Add(time.Minute), false)
+	ready = start()
+	late()
+	c.observePlayback(ready.Add(time.Minute), false)
+	if sent.Load() != 0 {
+		t.Fatal("unexpected warning with traffic, after stop or without a fresh load")
+	}
+	c.observePlayback(ready.Add(time.Minute), true)
+	c.observePlayback(ready.Add(75*time.Second), false)
+	if sent.Load() != 1 {
+		t.Fatal("missing warning after restart")
+	}
+}
+
 func TestAccelerationConfirmedByGatewayVideoBody(t *testing.T) {
 	c := testConsole(t)
 	c.settings.VideoStorageMode = "unlimited"
@@ -97,7 +146,7 @@ func TestAccelerationConfirmedByGatewayVideoBody(t *testing.T) {
 		t.Fatal(err)
 	}
 	var sent atomic.Int32
-	c.SetAccelerationNotifier(func() { sent.Add(1) })
+	c.SetAccelerationNotifier(func(_, _ string) { sent.Add(1) })
 	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}, Timeout: 5 * time.Second}
 	for cycle := range 2 {
 		if err := c.enableAcceleration(func() HostsStatus { return HostsStatus{Ready: true} }, nil); err != nil {
@@ -142,7 +191,7 @@ func TestAccelerationConfirmedByGatewayVideoBody(t *testing.T) {
 func TestAccelerationConfirmedOnceAcrossConcurrentAndStaleRequests(t *testing.T) {
 	c := testConsole(t)
 	sent := 0
-	c.SetAccelerationNotifier(func() { sent++ })
+	c.SetAccelerationNotifier(func(_, _ string) { sent++ })
 	if err := c.enableAcceleration(func() HostsStatus { return HostsStatus{Ready: true} }, nil); err != nil {
 		t.Fatal(err)
 	}

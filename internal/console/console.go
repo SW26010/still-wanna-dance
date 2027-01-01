@@ -60,7 +60,7 @@ type Console struct {
 	activationMu           sync.Mutex // rejects duplicate acceleration requests, including across tabs
 	activation             Activation // protected by mu; never persisted
 	activationGeneration   uint64     // protected by mu; distinguishes same-clock-tick retries
-	notifyAcceleration     func()
+	notifyAcceleration     func(title, body string)
 	// Acquire lifecycleMu before mu; state readers never wait on lifecycleMu.
 	lifecycleMu         sync.Mutex
 	inventoryMu         sync.Mutex

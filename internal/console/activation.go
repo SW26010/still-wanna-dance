@@ -17,6 +17,8 @@ type Activation struct {
 	ConnectionError          string    `json:"connectionError,omitempty"`
 	restorePermissionMissing bool      // identifies the current connection error without parsing its message
 	confirmed                bool      // first successful video write, independent of FirstRequest
+	requestCheckAt           time.Time // shared by all rooms in this activation
+	requestWarningSent       bool
 }
 
 func (c *Console) activationPhase(phase string) {
@@ -172,9 +174,36 @@ func (c *Console) stopAcceleration(restoreDirect bool) (bool, error) {
 }
 
 // SetAccelerationNotifier installs the desktop notification trigger before serving.
-// It runs under c.mu and must only schedule delivery, never wait for it.
-func (c *Console) SetAccelerationNotifier(notify func()) {
+// Pass nil to disable notifications. The callback runs under c.mu and must
+// only schedule delivery, never wait for it.
+func (c *Console) SetAccelerationNotifier(notify func(title, body string)) {
 	c.notifyAcceleration = notify
+	c.queue.observePlayback = nil
+	if notify != nil {
+		c.queue.observePlayback = c.observePlayback
+	}
+}
+
+// The existing log poll drives the grace period, including polls with no new
+// lines. Only a new activation resets the check, even if the player changes rooms.
+func (c *Console) observePlayback(now time.Time, catalogLoad bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	a := &c.activation
+	if c.closing || c.httpServer == nil || a.Phase != "waiting" || now.Before(a.ReadyAt) ||
+		!a.FirstRequest.IsZero() || a.requestWarningSent {
+		return
+	}
+	if a.requestCheckAt.IsZero() {
+		if catalogLoad {
+			a.requestCheckAt = now.Add(15 * time.Second)
+		}
+		return
+	}
+	if !now.Before(a.requestCheckAt) {
+		a.requestWarningSent = true
+		c.notifyAcceleration("游戏可能未使用 SWD 加速", "已检测到播放事件，但未收到游戏请求。\n请检查游戏加速器或代理程序。")
+	}
 }
 
 func (c *Console) confirmAcceleration(arrived time.Time) {
@@ -186,7 +215,7 @@ func (c *Console) confirmAcceleration(arrived time.Time) {
 		return
 	}
 	c.activation.confirmed = true
-	c.notifyAcceleration()
+	c.notifyAcceleration("加速已生效", "正在为游戏提供视频。")
 }
 
 func (c *Console) beginVideoRequest(arrived time.Time) func() bool {

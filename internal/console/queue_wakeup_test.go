@@ -208,6 +208,82 @@ func TestStartQueueRestoresOnlyFinalSnapshot(t *testing.T) {
 	})
 }
 
+func TestRoomLogMissingRequestWarning(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		engine, _ := failingQueueEngine(t)
+		dir := t.TempDir()
+		path := filepath.Join(dir, "output_log_2026-11-19.txt")
+		f, err := os.Create(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		write := func(at time.Time, line string) {
+			t.Helper()
+			if _, err := fmt.Fprintln(f, at.Local().Format("2006.01.02 15:04:05"), "Debug -", line); err != nil {
+				t.Fatal(err)
+			}
+		}
+		const join = "[Behaviour] Successfully joined room"
+		const player = "[USharpVideo (WannaDance)] "
+		const song = "http://api.udon.dance/Api/Songs/play?id=1"
+		const route = player + "LoadRoutedURL: " + song
+		write(time.Now(), join)
+		write(time.Now(), route)
+		tail, room, err := vrclog.OpenRoomLog(dir, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := &Console{httpServer: &http.Server{}, activation: Activation{Phase: "waiting", ReadyAt: time.Now()}}
+		var titles []string
+		c.SetAccelerationNotifier(func(title, body string) { titles = append(titles, title) })
+		c.queue.start(tail, engine, room)
+		defer c.queue.stop()
+		advance := func(d time.Duration, want int) {
+			t.Helper()
+			synctest.Wait()
+			time.Sleep(d)
+			synctest.Wait()
+			c.mu.Lock() // notification callbacks append under this lock
+			defer c.mu.Unlock()
+			if len(titles) != want {
+				t.Fatalf("got %v, want %d notifications", titles, want)
+			}
+		}
+		advance(21*time.Second, 0) // historical room recovery
+		write(time.Now().Add(-time.Minute), route)
+		write(time.Now(), player+"Playing synced https://example.org/external")
+		write(time.Now(), "[VideoListManager] PreviewVideo: 1")
+		write(time.Now(), route)
+		write(time.Now(), player+"Started video: "+song)
+		advance(21*time.Second, 0)
+
+		// Stall the reader after one poll so the next tick is already one
+		// interval late when it actually reads the room load.
+		c.queue.setLogFaultObserver(func(error) {
+			c.queue.setLogFaultObserver(nil)
+			time.Sleep(2 * vrclog.PollInterval)
+		})
+		advance(2*vrclog.PollInterval, 0)
+		write(time.Now(), player+"Playing synced "+song)
+		advance(vrclog.PollInterval, 0)
+		write(time.Now(), route)
+		advance(14*time.Second, 0)
+		advance(time.Second, 1) // repeated loads don't postpone the check
+		write(time.Now(), "[Behaviour] OnLeftRoom")
+		write(time.Now(), join)
+		write(time.Now(), route)
+		advance(21*time.Second, 1)
+		c.beginVideoRequest(time.Now())()
+		c.confirmAcceleration(time.Now())
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if len(titles) != 2 || titles[0] != "游戏可能未使用 SWD 加速" || titles[1] != "加速已生效" {
+			t.Fatal(titles)
+		}
+	})
+}
+
 func TestRoomLogAppliesPlaybackAndQueueAndClearsBothOnStop(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		engine, _ := failingQueueEngine(t)

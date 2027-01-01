@@ -14,6 +14,7 @@
 #include <chrono>
 #include <cstdio>
 #include <string>
+#include <string_view>
 #include <utility>
 using namespace winrt;
 using namespace winrt::Windows::Graphics::Capture;
@@ -105,7 +106,13 @@ com_ptr<IDXGIAdapter> getSteamVRAdapter()
     return adapter;
 }
 
-PageResult runPage(Dashboard &dash, HWND h, const std::wstring &url, uint64_t &keyboardSequence)
+bool isLocalUrl(const wchar_t *uri, const std::wstring &baseUrl)
+{
+    return uri && std::wstring_view(uri).starts_with(baseUrl);
+}
+
+PageResult runPage(Dashboard &dash, HWND h, const std::wstring &baseUrl, std::wstring &pageUrl,
+                   uint64_t &keyboardSequence)
 {
     auto shown = GetTickCount64();
     report("info steamvr_visible SteamVR面板已显示");
@@ -193,9 +200,9 @@ PageResult runPage(Dashboard &dash, HWND h, const std::wstring &url, uint64_t &k
     EventRegistrationToken navigation{};
     check_hresult(web->add_NavigationStarting(
         Callback<ICoreWebView2NavigationStartingEventHandler>(
-            [url](ICoreWebView2 *, ICoreWebView2NavigationStartingEventArgs *args) -> HRESULT {
+            [baseUrl](ICoreWebView2 *, ICoreWebView2NavigationStartingEventArgs *args) -> HRESULT {
                 LPWSTR dest = nullptr;
-                if (FAILED(args->get_Uri(&dest)) || !dest || wcsncmp(dest, url.c_str(), url.size()) != 0)
+                if (FAILED(args->get_Uri(&dest)) || !isLocalUrl(dest, baseUrl))
                     args->put_Cancel(TRUE);
                 CoTaskMemFree(dest);
                 return S_OK;
@@ -233,7 +240,7 @@ PageResult runPage(Dashboard &dash, HWND h, const std::wstring &url, uint64_t &k
         [&](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
             PWSTR source = nullptr, raw = nullptr;
             if (FAILED(args->get_Source(&source))) return S_OK;
-            bool local = source && wcsncmp(source, url.c_str(), url.size()) == 0;
+            bool local = isLocalUrl(source, baseUrl);
             CoTaskMemFree(source);
             if (!local || FAILED(args->TryGetWebMessageAsString(&raw)) || !raw) return S_OK;
             std::wstring msg(raw);
@@ -284,7 +291,7 @@ PageResult runPage(Dashboard &dash, HWND h, const std::wstring &url, uint64_t &k
     if(!running())return PageResult::stop;
     check_hresult(injected);
 
-    check_hresult(web->Navigate(url.c_str()));
+    check_hresult(web->Navigate(pageUrl.c_str()));
     auto ext = web.as<ICoreWebView2_3>();
     com_ptr<ID3D11Texture2D> target;
     HANDLE sharedHandle{}; // Borrowed from the texture. Do not call CloseHandle.
@@ -416,6 +423,10 @@ PageResult runPage(Dashboard &dash, HWND h, const std::wstring &url, uint64_t &k
             capture();
         else if (GetTickCount64() >= closeAt)
         {
+            // Keep the top-level URL (including the WebUI route) across WebView rebuilds.
+            PWSTR source = nullptr;
+            pageUrl = SUCCEEDED(web->get_Source(&source)) && isLocalUrl(source, baseUrl) ? source : baseUrl.c_str();
+            CoTaskMemFree(source);
             check_hresult(ctl->Close());
             return PageResult::idleTimeout;
         }
@@ -445,8 +456,8 @@ try
     if (port != std::string::npos && (port + 1 == address.size() ||
                                       address.find_first_not_of("0123456789", port + 1) != std::string::npos))
         return 1;
-    std::wstring url(address.begin(), address.end());
-    url += L"/";
+    const std::wstring baseUrl = std::wstring(address.begin(), address.end()) + L"/";
+    std::wstring pageUrl = baseUrl;
 
     init_apartment(apartment_type::single_threaded);
     winrt::Windows::System::DispatcherQueueController q{nullptr};
@@ -472,7 +483,7 @@ try
     uint64_t keyboardSequence = 0;
     while (running() && waitForPanel(dash))
     {
-        auto result = runPage(dash, h, url, keyboardSequence);
+        auto result = runPage(dash, h, baseUrl, pageUrl, keyboardSequence);
         if (result == PageResult::browserFailure)
             return 6;
         if (result == PageResult::stop)

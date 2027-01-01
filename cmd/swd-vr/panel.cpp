@@ -52,17 +52,11 @@ static void report(const char *format, ...)
 }
 #include "overlay.h"
 
-bool running()
-{
-    DWORD available = 0;
-    return PeekNamedPipe(GetStdHandle(STD_INPUT_HANDLE), nullptr, 0, nullptr, &available, nullptr) != FALSE;
-}
-
 bool waitForPanel(Dashboard &dash)
 {
     while (!dash.visible)
     {
-        if (!running())
+        if (!dash.pollInput())
             return false;
         vr::VREvent_t event{};
         while (dash.pollEvent(event))
@@ -148,9 +142,9 @@ PageResult runPage(Dashboard &dash, HWND h, const std::wstring &baseUrl, std::ws
                 return S_OK;
             })
             .Get()));
-    for (int i = 0; i < 500 && !env && status == E_PENDING && running(); i++)
+    for (int i = 0; i < 500 && !env && status == E_PENDING && dash.pollInput(); i++)
         pump(20);
-    if (!running()) return PageResult::stop;
+    if (!dash.pollInput()) return PageResult::stop;
     check_hresult(status);
     if (!env) throw_hresult(E_POINTER);
     stage = "webview_controller";
@@ -163,9 +157,9 @@ PageResult runPage(Dashboard &dash, HWND h, const std::wstring &baseUrl, std::ws
                    return S_OK;
                })
                .Get()));
-    for (int i = 0; i < 500 && !comp && status == E_PENDING && running(); i++)
+    for (int i = 0; i < 500 && !comp && status == E_PENDING && dash.pollInput(); i++)
         pump(20);
-    if (!running()) return PageResult::stop;
+    if (!dash.pollInput()) return PageResult::stop;
     check_hresult(status);
     if (!comp) throw_hresult(E_POINTER);
     auto ctl = comp.as<ICoreWebView2Controller>();
@@ -287,8 +281,8 @@ PageResult runPage(Dashboard &dash, HWND h, const std::wstring &baseUrl, std::ws
     HRESULT injected = E_PENDING;
     check_hresult(web->AddScriptToExecuteOnDocumentCreated(script.c_str(),Callback<ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler>(
         [&](HRESULT hr,LPCWSTR){injected=hr;return S_OK;}).Get()));
-    while(injected==E_PENDING && running())pump(10);
-    if(!running())return PageResult::stop;
+    while(injected==E_PENDING && dash.pollInput())pump(10);
+    if(!dash.pollInput())return PageResult::stop;
     check_hresult(injected);
 
     check_hresult(web->Navigate(pageUrl.c_str()));
@@ -344,7 +338,7 @@ PageResult runPage(Dashboard &dash, HWND h, const std::wstring &baseUrl, std::ws
     constexpr ULONGLONG idleTimeoutMs = 60'000;
     ULONGLONG closeAt = 0;
     bool active = true, quit = false;
-    while (!quit && running() && !browserFailed)
+    while (!quit && dash.pollInput() && !browserFailed)
     {
         if (active)
         {
@@ -446,7 +440,8 @@ PageResult runPage(Dashboard &dash, HWND h, const std::wstring &baseUrl, std::ws
 int main(int argc, char **argv)
 try
 {
-    if (argc != 2 || !running())
+    Dashboard dash;
+    if (argc != 2 || !dash.pollInput())
         return 1;
     std::string address = argv[1];
     auto port = address.find(':', 7);
@@ -468,7 +463,6 @@ try
                              nullptr, nullptr, GetModuleHandle(nullptr), nullptr);
 
     stage = "openvr";
-    Dashboard dash;
     vr::EVRInitError error;
     if (!dash.start(error))
     {
@@ -481,7 +475,7 @@ try
         return 5;
     }
     uint64_t keyboardSequence = 0;
-    while (running() && waitForPanel(dash))
+    while (dash.pollInput() && waitForPanel(dash))
     {
         auto result = runPage(dash, h, baseUrl, pageUrl, keyboardSequence);
         if (result == PageResult::browserFailure)

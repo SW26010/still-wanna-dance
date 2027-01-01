@@ -26,6 +26,7 @@ import (
 	"still-wanna-dance/internal/cacheproxy"
 	"still-wanna-dance/internal/console"
 	"still-wanna-dance/internal/desktop"
+	"still-wanna-dance/internal/desktop/vrtoast"
 	"still-wanna-dance/internal/faults"
 	"still-wanna-dance/internal/legal"
 )
@@ -322,8 +323,9 @@ func run() (runErr error) {
 	// Keep the console and tray usable while automatic acceleration waits for UAC.
 	url := desktop.WebUIURL(l.Addr().String())
 	if !*noTray {
+		var notifications vrtoast.Sender
 		background.Add(1)
-		go func() { defer background.Done(); runDashboard(ctx, exe, url) }()
+		go func() { defer background.Done(); runDashboard(ctx, exe, url, &notifications) }()
 		if !*noOpen && c.OpenWebUIOnLaunch() {
 			incidentCenter.Open()
 		}

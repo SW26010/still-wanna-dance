@@ -4,6 +4,23 @@ Windows x64 桌面程序在托盘模式下，从 `SWD.exe` 所在目录查找 `r
 
 SteamVR 关闭时，合成器进程可能比面板晚退出。此时若重连收到 OpenVR 的 `VRInitError_Init_ShuttingDown`（119），面板记录 `steamvr_shutting_down` 并正常退出。其他初始化失败仍记录 `steamvr_init_failed` 警告并返回退出码 5。主程序继续按原有规则监测和重连。
 
+## 原生通知
+
+桌面主程序持有的 [`vrtoast.Sender`](../../internal/desktop/vrtoast) 提供 `Show(title, body) error`，目前没有业务调用方。调用时复用已注册的面板和图标，由 SteamVR 展示临时通知，无需打开 Dashboard 或创建 WebView2。标题必填，正文可省略。各行空白合并为空格，标题和正文以换行分隔，合计按 UTF-8 字符边界截到 255 字节。日志只记录投递结果，不含通知内容。
+
+调用方应避开界面线程和播放请求路径。返回成功表示 OpenVR 已接受通知，实际显示和声音由运行时决定。面板未连接或版本不支持时返回 `ErrUnavailable`。同一时间只投递一条，等待回执期间的其他调用返回 `ErrBusy`。写入后等待回执最多 2 秒，超时后仍可能显示，收到迟到的回执或面板断开后解除忙状态。断开后不重发。
+
+普通测试不发送通知。单独验证时，先按下文构建面板，确认 SteamVR 正在运行且没有其他 SWD 面板占用菜单入口。在仓库根目录执行以下命令。测试会启动面板、请求一条中文通知、核对投递回执并关闭面板。可同时在头显中查看显示效果。
+
+```powershell
+$env:SWD_VR_TOAST_PANEL = (Resolve-Path ./artifacts/steamvr-panel/SWD/runtime/steamvr/SWD-VR.exe).Path
+try {
+    ./scripts/with-test-temp.ps1 node scripts/go-patches.mjs test -tags=no_easytier ./cmd/still-wanna-dance-console -run '^TestNativeSteamVRNotification$' -count=1 -v
+} finally {
+    Remove-Item Env:SWD_VR_TOAST_PANEL
+}
+```
+
 ## 面板显隐与画面更新
 
 注册时读取一次主面板可见性，之后从同一条 OpenVR 事件队列接收显隐和手柄输入。面板可见时，宿主通过 `WaitFrameSync` 跟随 SteamVR 的更新节奏。每轮先处理消息和输入，再从双缓冲捕获池取最新可用帧，有新帧才提交一次纹理。同步等待最长 50 ms，以便合成帧暂停时仍能处理隐藏和退出事件。

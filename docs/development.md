@@ -41,6 +41,8 @@ Windows 本地通知组件 [desktop/toast](../internal/desktop/toast) 暂无业�
 
 普通测试不发送通知。在允许通知的 Windows 桌面会话中设置 `SWD_TOAST_EVIDENCE=1`，运行 `./scripts/with-test-temp.ps1 node scripts/go-patches.mjs test -tags=no_easytier ./internal/desktop/toast -run '^TestNativeToast$' -count=1 -v`。测试使用随机应用 ID 投递一条静音通知，核对该 ID 的通知历史，清除后复查并删除测试注册项。
 
+SteamVR 原生通知组件 [desktop/vrtoast](../internal/desktop/vrtoast) 暂无业务调用方。桌面主程序将 `vrtoast.Sender` 绑定到当前面板进程。调用方式、返回值和独立测试见[面板原生通知](../cmd/swd-vr/README.md#原生通知)。
+
 启动配置修复的真实进程／浏览器检查可设置 `SWD_RECOVERY_BROWSER_EVIDENCE` 为隔离输出目录，再执行 `./scripts/with-test-temp.ps1 node scripts/go-patches.mjs test -tags=no_easytier ./cmd/still-wanna-dance-console -run '^TestApplicationRecoveryAfterInvalidConfiguration$' -count=1 -v`。覆盖损坏 JSON 只读、预算矛盾与多个无效字段保留原值、保存、重启到新会话、320px 布局与退出。替代进程不接受条款，不启动游戏或修改 hosts；普通 Go 测试不设置此变量时仅验证恢复入口与退出且保持配置不变。
 
 恢复页与正常设置共用表单的操作联调可设置 `SWD_RECOVERY_SETTINGS_BROWSER_EVIDENCE`，执行 `./scripts/with-test-temp.ps1 node scripts/go-patches.mjs test '-tags=no_easytier,with_mihomo' ./internal/console -run '^TestRecoverySharedSettingsBrowser$' -count=1 -v`。隔离目录替代路径选择结果，真实创建数据库及校验／加密保存 Mihomo 配置；权限助手使用私有 hosts 夹具，验证取消后保留草稿、重试提交及退出清理，不触及系统 hosts。

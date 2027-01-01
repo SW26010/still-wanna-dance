@@ -2,18 +2,26 @@ package main
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"still-wanna-dance/internal/desktop"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
+
+	"still-wanna-dance/internal/desktop"
+	"still-wanna-dance/internal/desktop/vrtoast"
 )
 
 // A private pipe carries short single-line events, never browser output.
-type panelLog struct{ pending string }
+type panelLog struct {
+	pending       string
+	input         io.Writer
+	notifications *vrtoast.Sender
+}
 
 func (p *panelLog) Write(b []byte) (int, error) {
 	p.pending += string(b)
@@ -34,6 +42,17 @@ func (p *panelLog) Write(b []byte) (int, error) {
 		for _, field := range f[3:] {
 			if k, v, ok := strings.Cut(field, "="); ok {
 				args = append(args, k, v)
+				switch f[1] {
+				case "steamvr_registered":
+					// Older panels only check stdin for EOF.
+					if field == "notifications=1" {
+						p.notifications.SetPanel(p.input)
+					}
+				case "steamvr_notification":
+					if code, err := strconv.Atoi(v); k == "code" && err == nil {
+						p.notifications.Result(code)
+					}
+				}
 			}
 		}
 		switch f[0] {
@@ -46,24 +65,28 @@ func (p *panelLog) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
-func startPanel(ctx context.Context, path, url string) (<-chan error, context.CancelFunc) {
+func startPanel(ctx context.Context, path, url string, notifications *vrtoast.Sender) (<-chan error, context.CancelFunc) {
 	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan error, 1)
 	cmd := exec.CommandContext(ctx, path, url)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	cmd.Stdout = &panelLog{}
 	input, err := cmd.StdinPipe()
 	if err != nil {
 		done <- err
 		return done, cancel
 	}
+	cmd.Stdout = &panelLog{input: input, notifications: notifications}
 	cmd.Cancel = func() error { return input.Close() }
 	cmd.WaitDelay = 4 * time.Second
-	go func() { defer input.Close(); done <- cmd.Run() }()
+	go func() {
+		err := cmd.Run()
+		notifications.SetPanel(nil)
+		done <- err
+	}()
 	return done, cancel
 }
 
-func runDashboard(ctx context.Context, exe, url string) {
+func runDashboard(ctx context.Context, exe, url string, notifications *vrtoast.Sender) {
 	path := filepath.Join(filepath.Dir(exe), "runtime", "steamvr", "SWD-VR.exe")
 	if _, err := os.Stat(path); err != nil {
 		if !os.IsNotExist(err) {
@@ -110,7 +133,7 @@ func runDashboard(ctx context.Context, exe, url string) {
 				slog.Info("正在连接 SteamVR", "event_name", "steamvr_connecting", "compositor_pid", pid)
 
 				started = time.Now()
-				done, cancel = startPanel(ctx, path, url)
+				done, cancel = startPanel(ctx, path, url, notifications)
 			}
 		}
 		select {

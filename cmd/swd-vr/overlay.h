@@ -62,7 +62,41 @@ struct Dashboard
         DeleteDC(dc);
         check(result);
         visible = o->IsOverlayVisible(panel);
-        report("info steamvr_registered SteamVR菜单入口已注册");
+        report("info steamvr_registered SteamVR菜单入口已注册 notifications=1");
+        return true;
+    }
+    // The parent signals shutdown by closing stdin. Read at most one
+    // NUL-padded UTF-8 frame per iteration, including while the page is closed.
+    static_assert(vr::k_unNotificationTextMaxSize == 256,
+                  "Keep notification frame size in sync with Go vrtoast");
+    char notification[vr::k_unNotificationTextMaxSize]{};
+    DWORD received = 0;
+    bool pollInput()
+    {
+        HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+        DWORD available = 0;
+        if (!PeekNamedPipe(input, nullptr, 0, nullptr, &available, nullptr))
+            return false;
+        if (!panel || !available)
+            return true;
+        DWORD count = 0;
+        if (!ReadFile(input, notification + received, std::min<DWORD>(available, sizeof(notification) - received),
+                      &count, nullptr))
+            return false;
+        received += count;
+        if (received != sizeof(notification))
+            return true;
+        received = 0;
+        notification[sizeof(notification) - 1] = 0;
+        auto api = vr::VRNotifications();
+        vr::VRNotificationId id{};
+        auto code = api ? api->CreateNotification(panel, 0, vr::EVRNotificationType_Transient, notification,
+                                                  vr::EVRNotificationStyle_Application, nullptr, &id)
+                        : vr::VRNotificationError_ServiceUnavailable;
+        if (code == vr::VRNotificationError_OK)
+            report("info steamvr_notification SteamVR已接受通知 code=0");
+        else
+            report("warn steamvr_notification SteamVR通知投递失败 code=%d", (int)code);
         return true;
     }
     bool pollEvent(vr::VREvent_t &event)

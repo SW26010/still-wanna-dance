@@ -2,6 +2,10 @@
 
 package main
 
-import "context"
+import (
+	"context"
 
-func runDashboard(context.Context, string, string) {}
+	"still-wanna-dance/internal/desktop/vrtoast"
+)
+
+func runDashboard(context.Context, string, string, *vrtoast.Sender) {}

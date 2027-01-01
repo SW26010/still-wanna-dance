@@ -39,6 +39,35 @@ test('system resolution changes only the game connection badge while acceleratio
   expect(api.calls.filter(c=>/^(activation|hosts|queue)\//.test(c.path)).map(c=>c.path)).toEqual(['activation/enable']);
 });
 
+test('missing game requests warn until the first request and preserve other connection issues',async({page})=>{
+  const api=await mockAPI(page);
+  api.state.running=true;
+  api.state.activation={phase:'waiting'};
+  api.state.hosts={ready:true,message:'播放 API 已接入本地。'};
+  await page.clock.install();
+  await page.goto('/');
+  const connection=page.getByRole('status',{name:'游戏连接',exact:true});
+  const tip=page.getByRole('tooltip');
+  await expect(connection).toHaveText('游戏连接：已接入');
+  api.state.missingGameRequest=true;
+  await expectWithClock(page,()=>connection.textContent()).toBe('游戏连接：需检查');
+  await connection.focus();await page.clock.runFor(500);
+  await expect(tip).toContainText('尚未收到游戏请求');
+  await expect(tip).toContainText('请检查游戏加速器或代理程序');
+  await expect(tip).not.toContainText(api.state.hosts.message);
+  await expect(page.getByRole('heading',{name:'加速运行中'})).toBeVisible();
+  api.state.gameResolution={issue:'mismatch'};
+  await expectWithClock(page,()=>connection.textContent()).toBe('游戏连接：接入失败');
+  await expect(tip).toContainText('未解析到本地视频服务');
+  await expect(tip).toContainText('尚未收到游戏请求');
+  delete api.state.missingGameRequest;
+  await expectWithClock(page,()=>tip.textContent()).not.toContain('尚未收到游戏请求');
+  await expect(connection).toHaveText('游戏连接：接入失败');
+  api.state.gameResolution={};
+  await expectWithClock(page,()=>connection.textContent()).toBe('游戏连接：已接入');
+  await expect(tip).toContainText(api.state.hosts.message);
+});
+
 test('the heading follows the gateway and an unmapped game connection stays neutral',async({page})=>{
   const api=await mockAPI(page);
   await page.clock.install();

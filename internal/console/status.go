@@ -24,6 +24,7 @@ type consoleStatusResponse struct {
 	RestartRequired       bool                         `json:"restartRequired"`
 	Hosts                 hostsResponse                `json:"hosts"`
 	GameResolution        *gameResolution              `json:"gameResolution,omitempty"`
+	MissingGameRequest    bool                         `json:"missingGameRequest,omitempty"`
 	PortOK                bool                         `json:"portOK"`
 	CDNError              string                       `json:"cdnError"`
 	StorageError          string                       `json:"storageError,omitempty"`
@@ -94,6 +95,7 @@ func (c *Console) serveStatus(w http.ResponseWriter, r *http.Request) {
 		Running: running, Settings: saved, ActiveSettings: c.settings,
 		Hosts:                hostsResponse{HostsStatus: hosts, ReadFailed: hosts.readErr != nil},
 		GameResolution:       c.gameResolution,
+		MissingGameRequest:   running && c.activation.Phase == "waiting" && c.activation.requestTimedOut && c.activation.FirstRequest.IsZero(),
 		RestartRequired:      saved != c.settings,
 		VideoImportSuggested: c.videoImportSuggestion,
 		ProxyModeMigrated:    c.proxyModeMigrated,

@@ -34,12 +34,13 @@ export function Home({visible}: {visible:boolean}) {
   const connectionError=a.connectionError||(s.hosts.conflict?s.hosts.message:'');
   const resolutionIssue=s.running?s.gameResolution?.issue:undefined;
   const connectionFailed=resolutionIssue==='mismatch'||!!connectionError&&!s.hosts.ready;
-  const needsCheck=s.hosts.readFailed||!!connectionError||needsExitPreparation||!!resolutionIssue;
+  const needsCheck=s.hosts.readFailed||!!connectionError||needsExitPreparation||!!resolutionIssue||s.missingGameRequest;
   const connectionReason=connectionError||(needsExitPreparation?'尚未取得恢复权限，停止或退出时无法恢复直连。':'');
-  const hostsMessage=resolutionIssue&&s.hosts.ready?'':s.hosts.message;
+  const hostsMessage=(resolutionIssue||s.missingGameRequest)&&s.hosts.ready?'':s.hosts.message;
   const reasonIncludesHosts=!!hostsMessage&&connectionReason.includes(hostsMessage);
   const connectionDescription=[
     resolutionIssue&&resolutionReasons[resolutionIssue],
+    s.missingGameRequest&&'游戏可能未使用 SWD 加速。已检测到播放事件，但尚未收到游戏请求。请检查游戏加速器或代理程序。',
     hostsMessage&&`hosts：${reasonIncludesHosts?connectionReason:hostsMessage}`,
     !reasonIncludesHosts&&connectionReason,
     !app.authorizationPending&&!s.hosts.ready&&!needsCheck&&activationPermissionHint,

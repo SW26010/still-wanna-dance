@@ -86,12 +86,41 @@ func TestActivationRecordsPlaybackArrivalOnResolutionFailure(t *testing.T) {
 	}
 }
 
-func TestNilAccelerationNotifierDisablesPlaybackObserver(t *testing.T) {
-	c := &Console{}
+func TestMissingGameRequestStatusWithoutNotifier(t *testing.T) {
+	c := testConsole(t)
 	c.SetAccelerationNotifier(func(_, _ string) { t.Fatal("unexpected notification") })
 	c.SetAccelerationNotifier(nil)
-	if c.queue.observePlayback != nil || c.notifyAcceleration != nil {
-		t.Fatal("acceleration notifications still enabled")
+	if c.queue.observePlayback == nil {
+		t.Fatal("missing playback observer without desktop notifications")
+	}
+	check := func(want bool) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		c.ServeHTTP(w, httptest.NewRequest("GET", "http://"+c.address+"/api/status?view=summary", nil))
+		var status struct{ MissingGameRequest bool }
+		if err := json.Unmarshal(w.Body.Bytes(), &status); err != nil || w.Code != http.StatusOK || status.MissingGameRequest != want {
+			t.Fatalf("status=%d missingGameRequest=%v, want %v, err=%v", w.Code, status.MissingGameRequest, want, err)
+		}
+	}
+	for round := range 2 {
+		if err := c.enableAcceleration(func() HostsStatus { return HostsStatus{Ready: true} }, nil); err != nil {
+			t.Fatal(err)
+		}
+		ready := c.activation.ReadyAt
+		c.queue.observePlayback(ready, true)
+		c.queue.observePlayback(ready.Add(14*time.Second), false)
+		check(false)
+		c.queue.observePlayback(ready.Add(15*time.Second), false)
+		check(true)
+		if round == 0 {
+			if err := c.stop(); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			c.beginVideoRequest(ready.Add(16 * time.Second))()
+			c.queue.observePlayback(ready.Add(time.Minute), true)
+		}
+		check(false)
 	}
 }
 

@@ -235,6 +235,7 @@ func TestRoomLogMissingRequestWarning(t *testing.T) {
 			t.Fatal(err)
 		}
 		c := &Console{httpServer: &http.Server{}, activation: Activation{Phase: "waiting", ReadyAt: time.Now()}}
+		c.queue.observePlayback = c.observePlayback
 		var titles []string
 		c.SetAccelerationNotifier(func(title, body string) { titles = append(titles, title) })
 		c.queue.start(tail, engine, room)

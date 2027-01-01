@@ -122,7 +122,7 @@ SWD 在当前实例根目录下的 `diagnostics/` 中生成 ZIP。默认配置�
 | `game_resolution_transient` / `game_resolution_recovered`（Info） | 前者表示异常未获确认即复查正常，后者表示已确认的异常恢复。`elapsed_ms` 从本段首次未匹配算到再次仅返回目标地址，包含复查间隔。持续相同结果不刷屏，停止检查不记恢复 |
 | `first_playback_request`（Info） | 每轮接入就绪后只记录最先通过本地校验的播放 GET 或 HEAD，`arrived_at` 为该请求的到达时间。并发校验若乱序完成，诊断快照的 `firstRequest` 会回填更早的有效到达时间，日志不补发。通过请求标识关联 `request_finished`。上游失败也算到达，预览、预取和 HTTPS 透传不计入 |
 
-解析记录反映 SWD 进程看到的系统结果。收到请求不能证明来源进程或实际播放成功。尚未收到请求不触发警告。
+解析记录反映 SWD 进程看到的系统结果。收到请求不能证明来源进程或实际播放成功。尚未收到请求本身不记录警告日志。检测到播放事件后仍未收到请求时的界面提示见[开始加速](console.md#开始加速)。
 
 WebUI、托盘、自动加速和退出清理沿用 `console_action_failed`、`tray_action_failed`、`auto_acceleration_failed` 和 `hosts_cleanup_failed`。涉及 hosts 时，`hosts_enable`、`hosts_prepare`、`hosts_disable`、`hosts_rollback`、`hosts_close` 分别标明接入、准备恢复、恢复直连、撤销本次接入和退出清理。每组记录 `stage` 和能取得的数字 `error_code`，原操作和回滚同时失败时分别保留。比如 `hosts_enable.stage=open hosts_enable.error_code=32` 表示打开时遇到共享冲突，无法据此确认占用程序。`concurrent_change` 表示操作期间文件变化，`replace` 表示最终替换失败。普通状态读取不写这些事件。
 

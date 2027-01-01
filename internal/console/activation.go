@@ -18,7 +18,7 @@ type Activation struct {
 	restorePermissionMissing bool      // identifies the current connection error without parsing its message
 	confirmed                bool      // first successful video write, independent of FirstRequest
 	requestCheckAt           time.Time // shared by all rooms in this activation
-	requestWarningSent       bool
+	requestTimedOut          bool
 }
 
 func (c *Console) activationPhase(phase string) {
@@ -178,10 +178,6 @@ func (c *Console) stopAcceleration(restoreDirect bool) (bool, error) {
 // only schedule delivery, never wait for it.
 func (c *Console) SetAccelerationNotifier(notify func(title, body string)) {
 	c.notifyAcceleration = notify
-	c.queue.observePlayback = nil
-	if notify != nil {
-		c.queue.observePlayback = c.observePlayback
-	}
 }
 
 // The existing log poll drives the grace period, including polls with no new
@@ -191,7 +187,7 @@ func (c *Console) observePlayback(now time.Time, catalogLoad bool) {
 	defer c.mu.Unlock()
 	a := &c.activation
 	if c.closing || c.httpServer == nil || a.Phase != "waiting" || now.Before(a.ReadyAt) ||
-		!a.FirstRequest.IsZero() || a.requestWarningSent {
+		!a.FirstRequest.IsZero() || a.requestTimedOut {
 		return
 	}
 	if a.requestCheckAt.IsZero() {
@@ -201,8 +197,10 @@ func (c *Console) observePlayback(now time.Time, catalogLoad bool) {
 		return
 	}
 	if !now.Before(a.requestCheckAt) {
-		a.requestWarningSent = true
-		c.notifyAcceleration("游戏可能未使用 SWD 加速", "已检测到播放事件，但未收到游戏请求。\n请检查游戏加速器或代理程序。")
+		a.requestTimedOut = true
+		if c.notifyAcceleration != nil {
+			c.notifyAcceleration("游戏可能未使用 SWD 加速", "已检测到播放事件，但未收到游戏请求。\n请检查游戏加速器或代理程序。")
+		}
 	}
 }
 

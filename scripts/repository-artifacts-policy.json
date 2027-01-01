@@ -2621,6 +2621,13 @@
       "bytes": 1330952,
       "sha256": "361cc88f4be0cbc77d04f70f75bb101191c738b1c86a50ca099413f4d85c1265",
       "reason": "离线 WebUI 通过生命周期连接同步管理员授权弹窗，连接中断后独立重试。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1331286,
+      "sha256": "af6b8e21fb8bb471708aeedc94710fab6f550e935ea4558788978103942bcb89",
+      "reason": "离线 WebUI 在游戏连接徽章中显示检测到播放事件后仍未收到游戏请求的警告。"
     }
   ]
 }

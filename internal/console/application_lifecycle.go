@@ -2,6 +2,7 @@ package console
 
 import (
 	"context"
+	"crypto/rand"
 	"log/slog"
 	"net/http"
 	"sync"
@@ -22,15 +23,17 @@ const (
 // A single immutable decision drives the owner, acknowledgements and observers.
 // Closing the transport without a decision does not claim a planned exit.
 type applicationLifecycle struct {
-	once          sync.Once
-	action        ShutdownAction // published by closing requested; never changed again
-	requested     chan struct{}
-	mu            sync.Mutex
-	closing       bool
-	stop          chan struct{}
-	drained       chan struct{}
-	clients       map[context.Context]context.CancelFunc
-	clientChanged chan struct{}
+	once                 sync.Once
+	action               ShutdownAction // published by closing requested; never changed again
+	requested            chan struct{}
+	mu                   sync.Mutex
+	closing              bool
+	stop                 chan struct{}
+	drained              chan struct{}
+	clients              map[context.Context]context.CancelFunc
+	clientChanged        chan struct{}
+	authorizationPending string
+	authorizationChanged chan struct{}
 }
 
 func newApplicationLifecycle() *applicationLifecycle {
@@ -44,6 +47,31 @@ func (l *applicationLifecycle) snapshot() ShutdownAction {
 	default:
 		return "running"
 	}
+}
+
+// Hosts operations are serialized. An ID lets a page dismiss just this wait,
+// including across reconnects. This is independent of successful authorization.
+func (l *applicationLifecycle) setAuthorizing(waiting bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if waiting {
+		l.authorizationPending = rand.Text()
+	} else {
+		l.authorizationPending = ""
+	}
+	if l.authorizationChanged != nil {
+		close(l.authorizationChanged)
+		l.authorizationChanged = nil
+	}
+}
+
+func (l *applicationLifecycle) authorizationSnapshot() (string, <-chan struct{}) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.authorizationChanged == nil {
+		l.authorizationChanged = make(chan struct{})
+	}
+	return l.authorizationPending, l.authorizationChanged
 }
 
 func (l *applicationLifecycle) request(action ShutdownAction, acknowledge func(ShutdownAction)) {
@@ -194,6 +222,7 @@ func serveLifecycle(w http.ResponseWriter, r *http.Request, address string, life
 		_, _, _ = conn.Reader(ctx)
 	}()
 	for {
+		pending, changed := lifecycle.authorizationSnapshot()
 		action := lifecycle.snapshot()
 		select {
 		case <-lifecycle.stop:
@@ -204,10 +233,14 @@ func serveLifecycle(w http.ResponseWriter, r *http.Request, address string, life
 			}
 		default:
 		}
+		if action != "running" {
+			pending = ""
+		}
 		writeCtx, cancel := context.WithTimeout(ctx, lifecycleWriteTimeout)
 		err := wsjson.Write(writeCtx, conn, struct {
-			Action ShutdownAction `json:"action"`
-		}{action})
+			Action               ShutdownAction `json:"action"`
+			AuthorizationPending string         `json:"authorizationPending,omitempty"`
+		}{action, pending})
 		cancel()
 		if err != nil {
 			return
@@ -220,6 +253,7 @@ func serveLifecycle(w http.ResponseWriter, r *http.Request, address string, life
 		select {
 		case <-ctx.Done():
 			return
+		case <-changed:
 		case <-lifecycle.requested:
 		case <-lifecycle.stop:
 		}

@@ -14,7 +14,7 @@ import { RequestTimeline } from './request-timeline';
 import { bootstrap } from './bootstrap';
 import { request } from './api';
 import { exitConnectionMessage } from './types';
-import { HostsAuthorizationNotice, VideoImportSuggestion } from './hosts-notice';
+import { HostsAuthorizationDialog, HostsAuthorizationNotice, VideoImportSuggestion } from './hosts-notice';
 import { VRCXProvider } from './vrcx';
 import { RuntimeStatus } from './runtime-status';
 import { SpeedTestSuggestion } from './speed-test-notice';
@@ -196,6 +196,7 @@ export function App() {
       </VRCXProvider>}
       <div data-page-body hidden={page!=='about'}><AboutPage visible={page==='about'} anchor={anchor} onTabSelect={selectTab} paths={s?{...bootstrap.paths,Database:s.activeSettings.databasePath,Videos:s.activeSettings.videoDir}:bootstrap.paths||{}} update={s?.update} refreshUpdate={model.refresh} updateUnavailable={!accepted||!s||!!model.status.error||model.stopped}/></div>
       </main>
-    </NavigationLayout>{model.dialog}{!accepted&&<TermsConsent onAccepted={()=>setAccepted(true)}/> }
+    </NavigationLayout>{model.dialog}
+    {accepted?<HostsAuthorizationDialog/>:<TermsConsent onAccepted={()=>setAccepted(true)}/>}
   </div></ConsoleContext.Provider>;
 }

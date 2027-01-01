@@ -17,7 +17,15 @@ export async function mockAPI(page: Page,{libraryView,firstUse=false}:{libraryVi
     if(view==='list')localStorage.setItem('swd-library-list-run','browser-fixture-token');
     else localStorage.removeItem('swd-library-list-run');
   },libraryView);
-  await page.routeWebSocket('**/api/lifecycle',socket=>socket.send(JSON.stringify({action:'running'})));
+  let lifecycle:WebSocketRoute|undefined,authorizationPending:string|undefined;
+  const setAuthorizationPending=(id?:string)=>{
+    authorizationPending=id;
+    lifecycle?.send(JSON.stringify({action:'running',authorizationPending}));
+  };
+  await page.routeWebSocket('**/api/lifecycle',socket=>{
+    lifecycle=socket;
+    setAuthorizationPending(authorizationPending);
+  });
   const fixtureID=crypto.randomUUID();
   await page.context().addCookies([{name:'fixture-id',value:fixtureID,url:'http://127.0.0.1:18473'}]);
   const state = statusFixture(), calls: {path:string;body:Record<string,unknown>;token?:string}[] = [];
@@ -115,7 +123,7 @@ export async function mockAPI(page: Page,{libraryView,firstUse=false}:{libraryVi
     await route.fulfill({json:data,headers:{'Set-Cookie':`fixture-gate=${terms.accepted?'0':'1'}; Path=/`}});
   });
   const historyChanged=()=>page.request.post('/__fixture/events',{data:{id:fixtureID,kind:'history',state:{closed:false}}});
-  return {state,calls,files,coverFiles,terms,diagnostics,emit,fixtureID,historyChanged,diagnosticSockets,disconnectDiagnostics};
+  return {state,calls,files,coverFiles,terms,diagnostics,emit,fixtureID,historyChanged,diagnosticSockets,disconnectDiagnostics,setAuthorizationPending};
 }
 
 export function statisticsFixture(overrides:Partial<RequestStatistics>={}):RequestStatistics {return {from:Date.now()-72*3600000,to:Date.now(),oldestAt:null,limit:10000,requests:0,sourceSamples:0,sources:{downloadBytes:0,cacheBytes:0,localBytes:0},blocking:{samples:0,p50MS:null,p95MS:null},ready:{samples:0,p50MS:null,p95MS:null},...overrides};}

@@ -2607,6 +2607,13 @@
       "bytes": 1330028,
       "sha256": "8b4f64471b93244ec5d0d4ee8b75a59627be59b1572b3e7f78da70e3ff594d12",
       "reason": "离线 WebUI 在本次运行内记忆时间轴视图、桌面侧栏、历史筛选和曲库预览静音。"
+    },
+    {
+      "path": "internal/console/assets/webui/app.js",
+      "kind": "large-text",
+      "bytes": 1330960,
+      "sha256": "a1760fca2762a3c842985d28cb4192b2aa2c1bc78a970adb4902459cf4cd1a34",
+      "reason": "离线 WebUI 通过生命周期连接同步管理员授权等待状态，复用 Fluent 弹窗和进度条。"
     }
   ]
 }

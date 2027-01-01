@@ -44,12 +44,14 @@ func newManagementToken() (string, error) {
 	return hex.EncodeToString(token[:]), nil
 }
 
-func newSettingsEditor(identity desktop.Identity, transaction *sync.Mutex) *settingsEditor {
+func newSettingsEditor(identity desktop.Identity, transaction *sync.Mutex, setAuthorizing func(bool)) *settingsEditor {
 	if transaction == nil {
 		transaction = new(sync.Mutex)
 	}
 	return &settingsEditor{identity: identity, configPath: identity.Config, lifecycleMu: transaction,
-		hosts: newHostsController(hostsPath(), launchHostsSession)}
+		hosts: newHostsController(hostsPath(), func(ctx context.Context) (hostsConnection, error) {
+			return launchHostsSession(ctx, setAuthorizing)
+		})}
 }
 
 func (c *settingsEditor) files() apppaths.Paths { return apppaths.ForConfig(c.configPath) }

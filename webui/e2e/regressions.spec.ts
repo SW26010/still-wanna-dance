@@ -31,7 +31,7 @@ test('saved settings stay locked until a fresh status arrives, including failed 
 
 test('acceleration waits for UAC and reports a timed out result as unconfirmed',async({page})=>{
   // The single acceleration action owns authorization.
-  await mockAPI(page);
+  const api=await mockAPI(page);
   // Route AbortSignal timeout through the browser clock; no real two-minute wait.
   await page.addInitScript(()=>{AbortSignal.timeout=(ms:number)=>{const c=new AbortController();setTimeout(()=>c.abort(new DOMException('Timed out','TimeoutError')),ms);return c.signal;};});
   let release=()=>{};const waiting=new Promise<void>(resolve=>{release=resolve;});
@@ -40,7 +40,14 @@ test('acceleration waits for UAC and reports a timed out result as unconfirmed',
   await page.clock.install();await page.goto('/');
   const button=page.getByRole('button',{name:'开始加速'});
   await button.click();await expect.poll(()=>calls).toBe(1);await page.clock.fastForward(20000);
-  await expect(button).toBeDisabled();await expect(page.getByRole('listitem',{name:/最多等待 120 秒/})).toBeVisible();
+  const dialog=page.getByRole('dialog',{name:'等待管理员授权'});
+  await expect(button).toBeDisabled();await expect(dialog).toHaveCount(0);
+  api.setAuthorizationPending('start');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('progressbar')).toBeVisible();
+  api.setAuthorizationPending();
+  await expect(dialog).toBeHidden();
+  await expect(button).toBeDisabled();
   release();await expect(page.getByRole('listitem',{name:'视频加速已开启。',exact:true})).toBeVisible();
   await page.route('**/api/activation/enable',()=>{});
   await button.click();await page.clock.fastForward(119000);await expect(button).toBeDisabled();
@@ -72,7 +79,13 @@ for(const outcome of ['approved','timeout'] as const)test('exit policy save wait
   await restore.check();await save.click();await expect.poll(()=>calls).toBe(1);
   await page.clock.fastForward(40000);
   await expect(save).toBeDisabled();await expect(restore).toBeDisabled();
-  await expect(page.getByRole('listitem',{name:'正在准备退出恢复权限，请留意管理员授权。',exact:true})).toBeVisible();
+  api.setAuthorizationPending('save');
+  const dialog=page.getByRole('dialog',{name:'等待管理员授权'});
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button',{name:'收起授权提示'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(save).toBeDisabled();
+  api.setAuthorizationPending();
   if(outcome==='approved'){
     release();await expect(page.getByRole('listitem',{name:'设置已保存。',exact:true})).toBeVisible();
     expect(api.state.activeSettings.restoreHostsOnStopOrExit).toBe(true);

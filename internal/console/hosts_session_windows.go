@@ -21,14 +21,14 @@ import (
 
 const hostsPipePrefix = `\\.\pipe\SWD-hosts-`
 
-func launchHostsSession(ctx context.Context) (hostsConnection, error) {
-	return connectHostsSession(ctx, elevateHostsHelper)
+func launchHostsSession(ctx context.Context, setAuthorizing func(bool)) (hostsConnection, error) {
+	return connectHostsSession(ctx, setAuthorizing, elevateHostsHelper)
 }
 
 // The listener belongs to the ordinary application. The elevated client uses
 // anonymous impersonation level (go-winio's default), so the server cannot
 // impersonate it. Both ends verify the kernel-reported peer PID.
-func connectHostsSession(ctx context.Context, launch func(context.Context, string) (uint32, error)) (hostsConnection, error) {
+func connectHostsSession(ctx context.Context, setAuthorizing func(bool), launch func(context.Context, string) (uint32, error)) (hostsConnection, error) {
 	user, err := windows.GetCurrentProcessToken().GetTokenUser()
 	if err != nil {
 		return nil, err
@@ -46,7 +46,9 @@ func connectHostsSession(ctx context.Context, launch func(context.Context, strin
 	}
 	defer listener.Close()
 	// UAC is allowed only here, from an explicit operation after preflight.
+	setAuthorizing(true)
 	pid, err := launch(ctx, pipe)
+	setAuthorizing(false)
 	if err != nil {
 		return nil, err
 	}

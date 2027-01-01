@@ -93,14 +93,30 @@ func TestHostsSessionChildProcess(t *testing.T) {
 	os.Exit(0)
 }
 
+func TestWindowsHostsAuthorizationEndsOnLaunchFailure(t *testing.T) {
+	lifecycle := newApplicationLifecycle()
+	for _, failure := range []error{errHostsAuthorizationCanceled, errors.New("launch failed"), context.Canceled} {
+		_, err := connectHostsSession(t.Context(), lifecycle.setAuthorizing, func(context.Context, string) (uint32, error) {
+			if pending, _ := lifecycle.authorizationSnapshot(); pending == "" {
+				t.Fatal("missing wait during elevation")
+			}
+			return 0, failure
+		})
+		if pending, _ := lifecycle.authorizationSnapshot(); pending != "" || !errors.Is(err, failure) {
+			t.Fatalf("pending=%q, err=%v, want cleared wait and %v", pending, err, failure)
+		}
+	}
+}
+
 func TestWindowsHostsSessionRealProcessAndPipe(t *testing.T) {
 	for _, restore := range []bool{false, true} {
 		for _, disconnect := range []bool{false, true} {
 			path, launches := hostsFixture(t, hostsBaseline), 0
 			var child *exec.Cmd
 			done := make(chan error, 1)
+			var waits []bool
 			h := newHostsController(path, func(ctx context.Context) (hostsConnection, error) {
-				return connectHostsSession(ctx, func(ctx context.Context, pipe string) (uint32, error) {
+				return connectHostsSession(ctx, func(waiting bool) { waits = append(waits, waiting) }, func(ctx context.Context, pipe string) (uint32, error) {
 					launches++
 					child = exec.Command(os.Args[0], "-test.run=^TestHostsSessionChildProcess$")
 					child.Env = append(os.Environ(), "SWD_TEST_HOSTS_PIPE="+pipe, "SWD_TEST_HOSTS_FILE="+path, "SWD_TEST_HOSTS_PARENT="+strconv.Itoa(os.Getpid()))
@@ -116,6 +132,9 @@ func TestWindowsHostsSessionRealProcessAndPipe(t *testing.T) {
 			}
 			if err := h.change("enable", restore); err != nil {
 				t.Fatal(err)
+			}
+			if len(waits) != 2 || !waits[0] || waits[1] {
+				t.Fatalf("expected one authorization across both changes, got %v", waits)
 			}
 			if disconnect {
 				if err := h.session.close(); err != nil {

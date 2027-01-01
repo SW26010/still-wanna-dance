@@ -35,7 +35,8 @@ func NewRecovery(address string, identity desktop.Identity, reason string) (*Rec
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &Recovery{editor: newSettingsEditor(identity, nil), address: address, token: token, lifecycle: newApplicationLifecycle(), identity: identity, reason: reason, ctx: ctx, cancel: cancel}
+	r := &Recovery{address: address, token: token, lifecycle: newApplicationLifecycle(), identity: identity, reason: reason, ctx: ctx, cancel: cancel}
+	r.editor = newSettingsEditor(identity, nil, r.lifecycle.setAuthorizing)
 	r.openSettings()
 	return r, nil
 }

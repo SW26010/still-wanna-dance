@@ -125,6 +125,13 @@ test('terms allow retrying restoration without accepting or accessing business d
   await expect(restore).toBeDisabled();await expect(exit).toBeDisabled();
   await expect(dialog.getByRole('button',{name:'同意完整条款'})).toBeDisabled();
   await expect(dialog).toContainText('正在恢复游戏直连');
+  api.setAuthorizationPending('terms');
+  const authorization=dialog.getByRole('progressbar',{name:'正在等待 Windows 授权结果'});
+  await expect(authorization).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  api.setAuthorizationPending();
+  await expect(authorization).toBeHidden();
   release();
   await expect(dialog).toContainText('管理员授权已取消');
   await expect(restore).toBeEnabled();

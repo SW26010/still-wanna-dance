@@ -45,6 +45,46 @@ test('external exit reaches every page, including a hidden page, and survives fa
   }
 });
 
+test('authorization follows live snapshots even without a local operation or status poll',async({page})=>{
+  const api=await mockAPI(page),sockets=await lifecycle(page);
+  await page.clock.install();await page.goto('/');
+  const dialog=page.getByRole('dialog',{name:'等待管理员授权'});
+  const connection=page.getByRole('status',{name:'游戏连接',exact:true});
+  await expect(connection).toBeVisible();
+  await expect.poll(()=>sockets.length).toBe(1);
+  const pending=JSON.stringify({action:'running',authorizationPending:'auto'});
+  sockets[0].send(pending);
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(connection).toHaveText('游戏连接：等待管理员授权');
+  await sockets[0].close();
+  await expect(connection).toHaveText('游戏连接：未接入');
+  await page.clock.fastForward(5100);
+  await expect.poll(()=>sockets.length).toBe(2);
+  sockets[1].send(pending);
+  await expect(connection).toHaveText('游戏连接：等待管理员授权');
+  await expect(dialog).toBeHidden();
+  sockets[1].send(JSON.stringify({action:'running',authorizationPending:'next'}));
+  await expect(dialog).toBeVisible();
+  sockets[1].send(JSON.stringify({action:'exit'}));
+  await expect(dialog).toBeHidden();
+  expect(api.calls.some(call=>call.path==='activation/enable')).toBe(false);
+});
+
+for(const width of [320,1280])test('an already pending authorization clears on the next idle snapshot at '+width,async({page},info)=>{
+  const api=await mockAPI(page);
+  api.setAuthorizationPending('tray');
+  await page.setViewportSize({width,height:720});
+  await page.goto('/');
+  const dialog=page.getByRole('dialog',{name:'等待管理员授权'});
+  await expect(dialog.getByRole('button',{name:'收起授权提示'})).toBeInViewport();
+  await expect(dialog.getByRole('progressbar')).toBeInViewport();
+  await page.screenshot({path:info.outputPath('authorization.png'),animations:'disabled'});
+  api.setAuthorizationPending();
+  await expect(dialog).toBeHidden();
+});
+
 test('unexpected notification disconnect keeps polling and reconnects on its next success',async({page})=>{
   const api=await mockAPI(page),sockets=await lifecycle(page);
   await page.clock.install();await page.goto('/#/home');await expect(badge(page)).toHaveText('后台程序：已连接');
@@ -80,6 +120,29 @@ test('late status and action responses cannot overwrite an accepted external exi
   await expect(badge(page)).toHaveText('后台程序：未连接');release();
   await expect(page.getByRole('listitem',{name:/操作结果尚未确认/})).toHaveCount(0);
   await page.clock.fastForward(5100);await expect(badge(page)).toHaveText('后台程序：未连接');
+});
+
+for(const recovery of [false,true])test(`unconfirmed restart keeps the lifecycle connection until a tray decision (recovery: ${recovery})`,async({page})=>{
+  const api=await mockAPI(page),sockets=await lifecycle(page);
+  api.state.restartRequired=true;
+  if(recovery)await page.route('**/api/recovery/settings',route=>route.fulfill({json:api.state}));
+  await page.route('**/api/restart',route=>route.abort('connectionreset'));
+  await page.clock.install();
+  await page.goto(recovery?'/?recovery#preferences':'/#preferences');
+  await expect.poll(()=>sockets.length).toBe(1);
+  let closed=false;
+  sockets[0].onClose(()=>{closed=true;});
+  await page.getByRole('button',{name:'重启并应用',exact:true}).click();
+  await expect(page.getByRole('listitem',{name:/重启响应未确认/})).toBeVisible();
+  sockets[0].send(JSON.stringify({action:'running',authorizationPending:'late'}));
+  await page.clock.fastForward(1000);
+  await expect(page.getByRole('dialog',{name:'等待管理员授权'})).toHaveCount(0);
+  expect(closed).toBe(false);
+  sockets[0].send(JSON.stringify({action:'exit'}));
+  await expect(page.getByRole('listitem',{name:'正在退出应用并处理游戏连接。',exact:true})).toBeVisible();
+  await expect.poll(()=>closed).toBe(true);
+  await page.clock.fastForward(61000);
+  await expect(page.getByText(/60 秒内未连接到新进程/)).toHaveCount(0);
 });
 
 test('exit acknowledgement follows the winning restart and starts only one reconnect loop',async({page})=>{

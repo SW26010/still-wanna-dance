@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, createContext, useContext, type ReactNode, type FocusEvent, type RefObject } from 'react';
 import { Button, Dialog, DialogSurface, DialogBody, DialogTitle, DialogContent, DialogActions } from '@fluentui/react-components';
-import { APIError, request, hostsActionTimeout, hostsActionPending, unconfirmedAction } from './api';
+import { APIError, request, hostsActionTimeout, unconfirmedAction } from './api';
 import { bootstrap } from './bootstrap';
 import { active, type Status } from './types';
 import { usePageFeedback } from './page-feedback';
@@ -155,7 +155,10 @@ export function useConsole(enabled: boolean, page: string) {
       return waitForRestart();
     }
   }
-  useLifecycle(shutdown.current!==null,status.data,action=>{void acceptShutdown(action);});
+  // An unconfirmed restart pauses business activity but still needs the final
+  // decision. The socket also keeps an open recovery page counted as present.
+  const pending=useLifecycle(shutdown.current!==null,status.data,action=>{void acceptShutdown(action);});
+  const authorizationPending=stopped?'':pending;
   const refresh = () => { setRevision(v => v + 1); };
   const confirmation = useConfirmation();
   async function action(path: string, body: unknown = {}, onError?:(error:APIError)=>boolean): Promise<boolean> {
@@ -166,9 +169,10 @@ export function useConsole(enabled: boolean, page: string) {
     const hosts = path === 'activation/enable';
     const restoreDirect = path === 'activation/restore';
     const restorePermission = path === 'hosts/prepare' || path === 'settings' && typeof body === 'object' && body !== null && 'restoreHostsOnStopOrExit' in body && body.restoreHostsOnStopOrExit === true && status.data?.settings.restoreHostsOnStopOrExit !== true;
-    setMessage(hosts ? hostsActionPending : restoreDirect ? '正在恢复游戏直连，请留意管理员授权。' : restorePermission ? '正在准备退出恢复权限，请留意管理员授权。' : '正在处理…');
+    const mayAuthorize=hosts||restorePermission||restoreDirect;
+    setMessage(restoreDirect&&!enabled?'正在恢复游戏直连…':mayAuthorize?'':'正在处理…');
     try {
-      const result=await request<{action?:unknown;restored?:boolean}>(path, body, AbortSignal.timeout(hosts || restorePermission || restoreDirect ? hostsActionTimeout : 30000));
+      const result=await request<{action?:unknown;restored?:boolean}>(path, body, AbortSignal.timeout(mayAuthorize ? hostsActionTimeout : 30000));
       if(shutdown.current)return true;
       if(path==='exit'||path==='restart'){
         if(!isShutdownAction(result.action))throw new Error('Invalid shutdown acknowledgement');
@@ -194,7 +198,7 @@ export function useConsole(enabled: boolean, page: string) {
     } finally { lock.current = false; setBusy(false); refresh(); }
   }
   return { status, revision, busy, stopped, dirtySettings, setSettingsDirty, message, messageError, setMessage, refresh, action, confirm: confirmation.confirm, dialog: confirmation.dialog,
-    unavailable: busy || stopped || !status.data || !!status.error || active(status.data) };
+    authorizationPending, unavailable: busy || !!authorizationPending || stopped || !status.data || !!status.error || active(status.data) };
 }
 type ConsoleModel = ReturnType<typeof useConsole>;
 export const ConsoleContext = createContext<ConsoleModel | null>(null);

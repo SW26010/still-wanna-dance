@@ -42,9 +42,10 @@ export function Home({visible}: {visible:boolean}) {
     resolutionIssue&&resolutionReasons[resolutionIssue],
     hostsMessage&&`hosts：${reasonIncludesHosts?connectionReason:hostsMessage}`,
     !reasonIncludesHosts&&connectionReason,
-    !s.hosts.ready&&!needsCheck&&activationPermissionHint,
+    !app.authorizationPending&&!s.hosts.ready&&!needsCheck&&activationPermissionHint,
   ].filter(Boolean).join(' ');
   const [connectionPhase,connectionColor]:[string,ComponentProps<typeof StatusBadge>['color']]=
+    app.authorizationPending?['等待管理员授权','brand']:
     uncertain?['待确认','informative']:
     s.hosts.conflict?['接入冲突','danger']:
     connectionFailed?['接入失败','danger']:

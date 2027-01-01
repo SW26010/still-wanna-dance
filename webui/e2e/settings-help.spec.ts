@@ -121,8 +121,12 @@ test('uninstall recovery disables repeat submissions and reports canceled or fai
   await page.goto('/#/help');
   const restore=page.getByRole('button',{name:'恢复游戏直连',exact:true});
   await restore.click();await expect(restore).toBeDisabled();
-  await expect(page.getByRole('listitem',{name:'正在恢复游戏直连，请留意管理员授权。',exact:true})).toBeVisible();
+  api.setAuthorizationPending('restore');
+  const dialog=page.getByRole('dialog',{name:'等待管理员授权'});
+  await expect(dialog).toBeVisible();
   await page.keyboard.press('Enter');expect(attempts).toBe(1);
+  api.setAuthorizationPending();
+  await expect(dialog).toBeHidden();
   release();
   await expect(page.getByRole('listitem',{name:'管理员授权已取消',exact:true})).toBeVisible();
   await expect(restore).toBeEnabled();expect(api.state.running).toBe(true);expect(api.state.hosts.managed).toBe(true);

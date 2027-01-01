@@ -37,13 +37,45 @@ func lifecycleClient(t *testing.T, server *httptest.Server) *websocket.Conn {
 	return conn
 }
 
-func readLifecycle(t *testing.T, conn *websocket.Conn, want ShutdownAction) {
+func readLifecycle(t *testing.T, conn *websocket.Conn, want ShutdownAction) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
-	var value struct{ Action ShutdownAction }
+	var value struct {
+		Action               ShutdownAction
+		AuthorizationPending string
+	}
 	if err := wsjson.Read(ctx, conn, &value); err != nil || value.Action != want {
 		t.Fatalf("lifecycle = %q, want %q: %v", value.Action, want, err)
+	}
+	return value.AuthorizationPending
+}
+
+func TestLifecycleAuthorizationSnapshots(t *testing.T) {
+	c, server := lifecycleServer(t)
+	first := lifecycleClient(t, server)
+	if readLifecycle(t, first, "running") != "" {
+		t.Fatal("unexpected initial authorization")
+	}
+	c.lifecycle.setAuthorizing(true)
+	id := readLifecycle(t, first, "running")
+	late := lifecycleClient(t, server)
+	if id == "" || readLifecycle(t, late, "running") != id {
+		t.Fatal("late subscriber did not see the current wait")
+	}
+	c.lifecycle.setAuthorizing(false)
+	for _, client := range []*websocket.Conn{first, late} {
+		if readLifecycle(t, client, "running") != "" {
+			t.Fatal("authorization did not clear")
+		}
+	}
+	c.lifecycle.setAuthorizing(true)
+	if next := readLifecycle(t, first, "running"); next == "" || next == id {
+		t.Fatal("next wait must have a fresh ID")
+	}
+	c.RequestExit()
+	if readLifecycle(t, first, ShutdownExit) != "" {
+		t.Fatal("shutdown retained pending authorization")
 	}
 }
 

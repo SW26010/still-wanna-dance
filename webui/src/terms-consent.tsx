@@ -4,6 +4,7 @@ import {request} from './api';
 import {useApp,useFocusRecovery,useResource} from './hooks';
 import {Feedback} from './ui';
 import {TermsArticle} from './terms-article';
+import {AuthorizationProgress} from './hosts-notice';
 
 interface Terms {text:string;version:string;sha256:string;accepted:boolean;hostsManaged?:boolean|null;needsConfirmation?:boolean;versionChanged?:boolean;receiptReadError?:string}
 
@@ -11,7 +12,7 @@ export function TermsConsent({onAccepted}:{onAccepted:()=>void}) {
   const app=useApp(), [terms,setTerms]=useState<Terms>(), [loading,setLoading]=useState(true), [busy,setBusy]=useState(false), [error,setError]=useState('');
   const mounted=useRef(true), lock=useRef(false);
   const {ref:feedback,onFocusCapture}=useFocusRecovery();
-  const disabled=busy||app.busy||app.stopped;
+  const disabled=busy||app.busy||!!app.authorizationPending||app.stopped;
   const hostsUnknown=terms?.hostsManaged===null, shouldRecheck=hostsUnknown&&!disabled;
   const {data:recheck}=useResource<Terms>('terms/current',shouldRecheck);
   useEffect(()=>{
@@ -22,7 +23,7 @@ export function TermsConsent({onAccepted}:{onAccepted:()=>void}) {
     }
   },[shouldRecheck,recheck,onAccepted]);
   const termsError=app.stopped?'':error;
-  const message=termsError||app.message;
+  const message=app.authorizationPending?'等待管理员授权':termsError||app.message;
   async function load() {
     setLoading(true);setError('');
     try {
@@ -66,7 +67,9 @@ export function TermsConsent({onAccepted}:{onAccepted:()=>void}) {
       {loading?<p>正在读取条款…</p>:terms&&<TermsArticle text={terms.text}/>}
       <p>同意后，SWD 会按启动设置运行。开启加速可能需要管理员授权。</p>
       <div className="actions"><Link href="/terms.txt" target="_blank" rel="noopener">查看／保存纯文本</Link><Link href="/help" target="_blank" rel="noopener">使用帮助（新窗口）</Link></div>
-      <div ref={feedback} tabIndex={-1}><Feedback error={!!termsError||app.messageError}>{message}</Feedback></div>
+      <div ref={feedback} tabIndex={-1}><Feedback error={!app.authorizationPending&&(!!termsError||app.messageError)}>
+        {app.authorizationPending?<><strong>{message}</strong><AuthorizationProgress/></>:message}
+      </Feedback></div>
     </DialogContent>
     {(terms?.hostsManaged||hostsUnknown)&&<DialogActions position="start" onFocusCapture={onFocusCapture}>
       {hostsUnknown?<Tooltip content="暂时无法确认游戏接入状态" relationship="description">{restoreButton}</Tooltip>:restoreButton}

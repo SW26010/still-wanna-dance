@@ -1,7 +1,6 @@
 import { bootstrap } from './bootstrap';
 
 export const hostsActionTimeout = 120_000;
-export const hostsActionPending = '正在检查 hosts；需要修改时请允许系统管理员权限提示，最多等待 120 秒。';
 export const unconfirmedAction = '操作结果尚未确认，后台可能仍在执行或已完成，请核对当前状态，勿重复提交。';
 const requestTimeout = 15_000;
 

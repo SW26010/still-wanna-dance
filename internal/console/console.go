@@ -164,7 +164,7 @@ func newConsoleWithWorkError(configPath, address string, dns directResolver, wor
 	c := &Console{address: address, identity: identity, configPath: identity.Config, token: token, lifecycle: newApplicationLifecycle()}
 	c.openLocation = desktop.OpenLocation
 	c.lookupGameHost = net.DefaultResolver.LookupNetIP
-	c.editor = newSettingsEditor(identity, &c.lifecycleMu)
+	c.editor = newSettingsEditor(identity, &c.lifecycleMu, c.lifecycle.setAuthorizing)
 	c.editor.termsAccepted = func() bool { c.mu.Lock(); defer c.mu.Unlock(); return c.terms.valid() }
 	c.editor.onSaved = func(s Settings, commit func()) {
 		c.mu.Lock()

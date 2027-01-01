@@ -1,7 +1,30 @@
 import {useEffect,useRef,useState} from 'react';
+import {Button,Dialog,DialogBody,DialogContent,DialogSurface,DialogTitle,DialogTrigger} from '@fluentui/react-components';
+import {Dismiss20Regular} from '@fluentui/react-icons';
 import {request} from './api';
 import {useApp} from './hooks';
-import {Notification} from './ui';
+import {Notification,Progress} from './ui';
+
+export function AuthorizationProgress() {
+  return <>
+    <p>请在 Windows 授权窗口中选择「是」继续，或选择「否」取消。</p>
+    <Progress label="正在等待 Windows 授权结果"/>
+  </>;
+}
+
+export function HostsAuthorizationDialog() {
+  const {authorizationPending}=useApp();
+  const [dismissed,setDismissed]=useState('');
+  return <Dialog open={!!authorizationPending&&authorizationPending!==dismissed}
+    onOpenChange={(_,data)=>{if(!data.open)setDismissed(authorizationPending);}}>
+    <DialogSurface><DialogBody>
+      <DialogTitle action={<DialogTrigger action="close">
+        <Button appearance="subtle" icon={<Dismiss20Regular/>} aria-label="收起授权提示"/>
+      </DialogTrigger>}>等待管理员授权</DialogTitle>
+      <DialogContent><AuthorizationProgress/></DialogContent>
+    </DialogBody></DialogSurface>
+  </Dialog>;
+}
 
 export function VideoImportSuggestion() {
   const app=useApp();

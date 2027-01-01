@@ -37,7 +37,7 @@ WebUI 使用锁定版本的 Prettier，可用 `pnpm --dir webui exec prettier --
 
 Windows 路径选择器的普通检查包含实际 Shell 选项、初始目录回退、助手错误协议及 DPI 失败恢复，不显示窗口。设置 `SWD_PATH_PICKER_EVIDENCE=1` 后，通过同一临时目录入口运行 `node scripts/go-patches.mjs test -tags=no_easytier ./internal/desktop -run '^TestPathDialogNative$' -count=1 -v`，自动选择或取消临时资料，检查打开文件、选择数据库、选择目录、SWD 图标、PMv2 和请求取消后的窗口／进程清理；日志记录进程启动到可见窗口的采样耗时，不设 CI 时间阈值。默认运行测试进程内的真实助手实现；可另设 `SWD_PATH_PICKER_EXE` 为当前构建的桌面 EXE 绝对路径，验证实际内部入口及相同原生行为。需要普通 Windows 桌面权限；遇到环境限制时保留失败并在普通用户权限下复验，不修改用户窗口或系统设置。
 
-Windows 本地通知组件 [desktop/toast](../internal/desktop/toast) 暂无业务调用方。`toast.Show(title, body)` 同步投递静音纯文本，调用方应避开界面线程和播放请求路径。调用时才初始化系统 WinRT，并在当前用户的注册表中查找应用 ID `SW26010.StillWannaDance`。组件新建的应用 ID 项会随用户注册表配置单元卸载而消失。显示名称匹配的既有项会被复用，保留原有的持久性。无需安装快捷方式或登记 EXE 路径，未提供点击激活。返回成功只说明系统接受了投递，横幅是否出现由 Windows 决定。
+Windows 本地通知组件 [desktop/toast](../internal/desktop/toast) 用于[桌面启动提示](settings-lifecycle.md)。`toast.Show(title, body)` 同步投递静音纯文本，调用方应避开界面线程和播放请求路径。调用时才初始化系统 WinRT，并在当前用户的注册表中查找应用 ID `SW26010.StillWannaDance`。组件新建的应用 ID 项会随用户注册表配置单元卸载而消失。显示名称匹配的既有项会被复用，保留原有的持久性。无需安装快捷方式或登记 EXE 路径，未提供点击激活。返回成功只说明系统接受了投递，横幅是否出现由 Windows 决定。
 
 普通测试不发送通知。在允许通知的 Windows 桌面会话中设置 `SWD_TOAST_EVIDENCE=1`，运行 `./scripts/with-test-temp.ps1 node scripts/go-patches.mjs test -tags=no_easytier ./internal/desktop/toast -run '^TestNativeToast$' -count=1 -v`。测试使用随机应用 ID 投递一条静音通知，核对该 ID 的通知历史，清除后复查并删除测试注册项。
 

@@ -26,6 +26,7 @@ import (
 	"still-wanna-dance/internal/cacheproxy"
 	"still-wanna-dance/internal/console"
 	"still-wanna-dance/internal/desktop"
+	"still-wanna-dance/internal/desktop/toast"
 	"still-wanna-dance/internal/desktop/vrtoast"
 	"still-wanna-dance/internal/faults"
 	"still-wanna-dance/internal/legal"
@@ -68,6 +69,12 @@ func main() {
 			}
 		}
 		os.Exit(1)
+	}
+}
+
+func showStartupToast() {
+	if err := toast.Show("SWD 已启动", "可通过系统托盘打开 WebUI。"); err != nil {
+		slog.Warn("启动通知投递失败", "event_name", "startup_toast_failed", "error", err)
 	}
 }
 
@@ -322,12 +329,17 @@ func run() (runErr error) {
 	go func() { done <- h.Serve(l); stop() }()
 	// Keep the console and tray usable while automatic acceleration waits for UAC.
 	url := desktop.WebUIURL(l.Addr().String())
+	var onTrayReady func()
 	if !*noTray {
 		var notifications vrtoast.Sender
 		background.Add(1)
 		go func() { defer background.Done(); runDashboard(ctx, exe, url, &notifications) }()
-		if !*noOpen && c.OpenWebUIOnLaunch() {
-			incidentCenter.Open()
+		if !*noOpen {
+			if c.OpenWebUIOnLaunch() {
+				incidentCenter.Open()
+			} else {
+				onTrayReady = func() { background.Go(showStartupToast) }
+			}
 		}
 		background.Add(1)
 		go func() {
@@ -342,7 +354,7 @@ func run() (runErr error) {
 	slog.Info("WebUI 服务已就绪", "event_name", "console_ready", "url", url)
 	fmt.Printf("Still Wanna Dance WebUI：%s\n同意条款后关闭浏览器不会退出程序；未同意时关闭条款页会尝试在 60 秒后退出。退出按当前设置处理游戏连接，不再请求管理员权限。\n", url)
 	if !*noTray {
-		err = desktop.Run(ctx, desktop.Options{URL: url, State: c.DesktopState, Command: c.DesktopCommand, CommandReportsErrors: true, ReportFault: incidentCenter.Set, RequestExit: c.RequestExit, Shutdown: shutdown, EndSession: endSession})
+		err = desktop.Run(ctx, desktop.Options{URL: url, Ready: onTrayReady, State: c.DesktopState, Command: c.DesktopCommand, CommandReportsErrors: true, ReportFault: incidentCenter.Set, RequestExit: c.RequestExit, Shutdown: shutdown, EndSession: endSession})
 	} else {
 		<-ctx.Done()
 	}

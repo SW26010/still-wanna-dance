@@ -1,12 +1,18 @@
 package toast
 
 import (
+	"bytes"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sync"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
+
+	"still-wanna-dance/internal/branding"
+	"still-wanna-dance/internal/workfiles"
 )
 
 const (
@@ -56,11 +62,36 @@ func ensureIdentity(id string) error {
 		if current != displayName {
 			return fmt.Errorf("toast: application ID %q already in use", id)
 		}
-		return nil
-	}
-	if err := key.SetStringValue("DisplayName", displayName); err != nil {
+	} else if err := key.SetStringValue("DisplayName", displayName); err != nil {
 		registry.DeleteKey(parent, id)
 		return err
 	}
+	// Artwork is optional so cache failures do not suppress notifications.
+	if path, err := notificationIcon(); err == nil {
+		current, kind, _ := key.GetStringValue("IconUri")
+		if current != path || kind != registry.EXPAND_SZ {
+			_ = key.SetExpandStringValue("IconUri", path)
+		}
+	}
 	return nil
+}
+
+func notificationIcon() (string, error) {
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return "", err
+	}
+	// The 128px frame in the executable icon is a complete PNG.
+	data, err := branding.IconResource(128, false)
+	if err != nil {
+		return "", err
+	}
+	path := filepath.Join(cache, "SWD", "notification.png")
+	if current, err := os.ReadFile(path); err == nil && bytes.Equal(current, data) {
+		return path, nil
+	}
+	if err := workfiles.Write(path, data); err != nil {
+		return "", err
+	}
+	return path, nil
 }

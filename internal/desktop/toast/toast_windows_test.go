@@ -2,6 +2,7 @@ package toast
 
 import (
 	"errors"
+	"image/png"
 	"os"
 	"runtime"
 	"strings"
@@ -42,6 +43,7 @@ func TestNativeToast(t *testing.T) {
 	if os.Getenv("SWD_TOAST_EVIDENCE") != "1" {
 		t.Skip("requires an interactive Windows session with notifications enabled")
 	}
+	t.Setenv("LOCALAPPDATA", t.TempDir())
 	id := testIdentity(t)
 	path := appIDs + "\\" + id
 	t.Cleanup(func() {
@@ -97,6 +99,26 @@ func TestNativeToast(t *testing.T) {
 		}
 		waitHistorySize(t, reader, app, 0)
 	}()
+	key, err := registry.OpenKey(registry.CURRENT_USER, path, registry.QUERY_VALUE)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer key.Close()
+	icon, kind, err := key.GetStringValue("IconUri")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kind != registry.EXPAND_SZ {
+		t.Fatalf("IconUri registry type = %d, want REG_EXPAND_SZ", kind)
+	}
+	file, err := os.Open(icon)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	if _, err := png.Decode(file); err != nil {
+		t.Fatal(err)
+	}
 	if err := ensureIdentity(id); err != nil {
 		t.Fatal(err)
 	}

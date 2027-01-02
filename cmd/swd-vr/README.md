@@ -10,7 +10,7 @@ SteamVR 关闭时，合成器进程可能比面板晚退出。此时若重连收
 
 调用方应避开界面线程和播放请求路径。返回成功表示 OpenVR 已接受通知，实际显示和声音由运行时决定。面板未连接或版本不支持时返回 `ErrUnavailable`。同一时间只投递一条，等待回执期间的其他调用返回 `ErrBusy`。写入后等待回执最多 2 秒，超时后仍可能显示，收到迟到的回执或面板断开后解除忙状态。断开后不重发。
 
-普通测试不发送通知。单独验证时，先按下文构建面板，确认 SteamVR 正在运行且没有其他 SWD 面板占用菜单入口。在仓库根目录执行以下命令。测试会启动面板、请求一条中文通知、核对投递回执并关闭面板。可同时在头显中查看显示效果。
+通知图标、标题和正文的合成效果优先按下节的[虚拟头显验证](#虚拟头显验证)检查。普通测试不发送通知。使用已连接的实体头显时，先按下文构建面板，确认 SteamVR 正在运行且没有其他 SWD 面板占用菜单入口。在仓库根目录执行以下命令。测试会启动面板、请求一条中文通知、核对投递回执并关闭面板。可同时在头显中查看显示效果。
 
 ```powershell
 $env:SWD_VR_TOAST_PANEL = (Resolve-Path ./artifacts/steamvr-panel/SWD/runtime/steamvr/SWD-VR.exe).Path
@@ -20,6 +20,10 @@ try {
     Remove-Item Env:SWD_VR_TOAST_PANEL
 }
 ```
+
+## 虚拟头显验证
+
+验证 SteamVR 行为时优先使用本机运行时和隔离的 `null` 驱动。遇到 `HmdNotFound` 时先检查隔离会话。按[虚拟头显验证指南](../../docs/steamvr-validation.md)选择[面板点击与重开](../../docs/steamvr-validation.md#面板点击与重开)、[通知显示](../../docs/steamvr-validation.md#通知显示)、[画面更新与滚动](../../docs/steamvr-validation.md#画面更新与滚动)或[显卡选择](../../docs/steamvr-validation.md#显卡选择)流程。
 
 ## 面板显隐与画面更新
 

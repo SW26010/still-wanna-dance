@@ -1,6 +1,6 @@
 # 开发环境
 
-SteamVR Dashboard 面板使用 MSVC x64 独立构建，随两个便携版安装。构建和输入测试入口见[面板开发说明](../cmd/swd-vr/README.md)。
+SteamVR Dashboard 面板使用 MSVC x64 独立构建，随两个便携版安装。构建和输入测试入口见[面板开发说明](../cmd/swd-vr/README.md)。面板交互、显隐恢复、合成画面、通知及显卡选择见[SteamVR 虚拟头显验证](steamvr-validation.md)。
 
 Still Wanna Dance 使用 Go，管理 UI 采用 React + TypeScript + Fluent UI React v9，资源编译进 EXE 后在本地浏览器运行。
 

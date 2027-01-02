@@ -6,6 +6,9 @@ import (
 	"errors"
 	"log/slog"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -61,6 +64,14 @@ func TestNativeSteamVRNotification(t *testing.T) {
 	if path == "" {
 		t.Skip("requires a running SteamVR session and the test panel executable")
 	}
+	mirror := os.Getenv("SWD_VR_TEST_MIRROR")
+	logDir := os.Getenv("VR_LOG_PATH")
+	if mirror != "" {
+		// The outer runner can still identify our child if this test times out.
+		if err := os.WriteFile(filepath.Join(logDir, "panel-parent.pid"), []byte(strconv.Itoa(os.Getpid())), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	var sender vrtoast.Sender
 	done, cancel := startPanel(t.Context(), path, "http://127.0.0.1", &sender)
 	defer func() {
@@ -84,5 +95,15 @@ func TestNativeSteamVRNotification(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	// Keep the overlay alive while SteamVR presents the transient notification.
-	time.Sleep(6 * time.Second)
+	if mirror != "" {
+		time.Sleep(time.Second)
+		path := filepath.Join(logDir, "notification.png")
+		cmd := exec.CommandContext(t.Context(), mirror, path)
+		if output, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("capture right eye: %v: %s", err, output)
+		}
+		t.Logf("Right-eye capture: %s", path)
+	} else {
+		time.Sleep(6 * time.Second)
+	}
 }

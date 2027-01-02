@@ -81,6 +81,17 @@ add_custom_target(test-init
     COMMAND node "${CMAKE_CURRENT_SOURCE_DIR}/test-init.cjs" "$<TARGET_FILE:SWD-VR>" "$<TARGET_FILE_DIR:init-runtime>/.."
     DEPENDS SWD-VR init-runtime VERBATIM)
 
+# Interactive, opt-in test using the installed SteamVR compositor and its null driver.
+add_executable(test-mirror EXCLUDE_FROM_ALL test-mirror.cpp)
+target_compile_features(test-mirror PRIVATE cxx_std_17)
+target_compile_definitions(test-mirror PRIVATE OPENVR_BUILD_STATIC NOMINMAX)
+target_link_libraries(test-mirror PRIVATE openvr_api64 d3d11 dxgi gdiplus)
+add_custom_target(test-virtual-headset
+    COMMAND pwsh -NoProfile -File "${CMAKE_CURRENT_SOURCE_DIR}/test-virtual-headset.ps1"
+        "$<TARGET_FILE:SWD-VR>" "$<TARGET_FILE:test-mirror>"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../.."
+    DEPENDS SWD-VR test-mirror USES_TERMINAL VERBATIM)
+
 # Keep the license embedded in Valve's amalgamated JsonCpp source in sync.
 file(READ "${openvr}/src/jsoncpp.cpp" jsoncpp LIMIT 8192)
 string(FIND "${jsoncpp}" "// End of content of file: LICENSE" end)
